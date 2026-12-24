@@ -1,0 +1,251 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Trading BTC và vàng</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="description" content="Biểu đồ BTC và vàng: nến ngày, tuần, tháng, MACD, RSI, kênh ATR, Entry theo Elder. Tự lấy giá mới mỗi lần mở.">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#131722">
+<meta name="robots" content="noindex">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-32.png" sizes="32x32" type="image/png">
+<link rel="icon" href="icons/icon-192.png" sizes="192x192" type="image/png">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Trading">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div class="app">
+<div class="inst" id="inst" hidden><span id="instTx"></span><button class="tb fill" id="instGo" type="button" hidden>Cài app</button><button class="tb" id="instX" type="button" aria-label="Đóng dòng này"><svg class="i" viewBox="0 0 20 20"><path d="M5.5 5.5l9 9M14.5 5.5l-9 9"/></svg></button></div>
+<div class="hdr">
+<div class="head">
+  <button class="st" data-sym="btc" aria-pressed="true" title="Bitcoin / Tether, hợp đồng vĩnh cửu USDⓈ-M trên Binance Futures (BTCUSDT.P)"><span class="coin" aria-hidden="true">₿</span><span>BTC</span><small>BTCUSDT.P</small></button>
+  <button class="st" data-sym="xau" aria-pressed="false" title="Vàng / Tether, hợp đồng vĩnh cửu USDⓈ-M trên Binance Futures (XAUUSDT.P, 1 XAU = 1 ounce vàng)"><span class="coin au" aria-hidden="true">Au</span><span>Vàng</span><small>XAUUSDT.P</small></button>
+  <span class="sep"></span>
+</div>
+<header class="top" role="toolbar" aria-label="Thanh công cụ biểu đồ">
+  <button class="tb" data-tf="1d" aria-pressed="true" title="Nến ngày">1D</button>
+  <button class="tb" data-tf="1w" aria-pressed="false" title="Nến tuần">1W</button>
+  <button class="tb" data-tf="1M" aria-pressed="false" title="Nến tháng">1M</button>
+  <span class="sep"></span>
+  <button class="tb" data-type="candle" aria-pressed="true" title="Biểu đồ nến" aria-label="Biểu đồ nến"><svg class="i" viewBox="0 0 20 20"><path d="M6 2.5v3M6 14.5v3M14 3.5v2M14 12.5v3.5"/><rect x="3.8" y="5.5" width="4.4" height="9" rx=".6"/><rect x="11.8" y="5.5" width="4.4" height="7" rx=".6" fill="currentColor"/></svg><span class="t t2">Nến</span></button>
+  <button class="tb" data-type="line" aria-pressed="false" title="Biểu đồ đường (giá đóng cửa)" aria-label="Biểu đồ đường"><svg class="i" viewBox="0 0 20 20"><path d="M2.5 14.5l4.3-5.2 3.6 3.2 7.1-8"/></svg><span class="t t2">Đường</span></button>
+  <span class="sep"></span>
+  <button class="tb" id="bInd" aria-haspopup="true" aria-expanded="false" aria-controls="pInd" title="Bật, tắt chỉ báo" aria-label="Chỉ báo"><svg class="i" viewBox="0 0 20 20"><path d="M3 16.5c2.4-.2 3.1-2.2 3.9-6.6S8.4 3 10.8 3"/><path d="M4.8 8.6h5"/><path d="M12 10.5l5 6M17 10.5l-5 6"/></svg><span class="t">Chỉ báo</span></button>
+  <button class="tb" id="bSet" aria-haspopup="dialog" aria-expanded="false" aria-controls="pSet" title="Thông số chỉ báo" aria-label="Thông số chỉ báo"><svg class="i" viewBox="0 0 20 20"><path d="M3 5h8M15 5h2M3 10h2M9 10h8M3 15h10"/><circle cx="13" cy="5" r="2"/><circle cx="7" cy="10" r="2"/><circle cx="15" cy="15" r="2"/></svg><span class="t t2">Thông số</span></button>
+  <span class="sep"></span>
+  <button class="tb" id="bReplay" aria-pressed="false" title="Phát lại từng nến" aria-label="Phát lại"><svg class="i" viewBox="0 0 20 20"><path d="M4.5 10a5.5 5.5 0 1 0 1.8-4.1"/><path d="M4.5 3v3.6h3.6"/><path d="M9 7.6l3.6 2.4L9 12.4z" fill="currentColor"/></svg><span class="t">Phát lại</span></button>
+</header>
+<button class="upd" id="upd" type="button"><span id="updTx" role="status"></span><svg class="i" viewBox="0 0 20 20" aria-hidden="true"><path d="M15.6 8.2A6 6 0 1 0 16 10.6"/><path d="M16.2 4v4.4h-4.4"/></svg></button>
+<button class="tb" id="bHelp" aria-haspopup="dialog" aria-expanded="false" aria-controls="pHelp" title="Hướng dẫn và nguồn dữ liệu" aria-label="Hướng dẫn"><svg class="i" viewBox="0 0 20 20"><circle cx="10" cy="10" r="7.5"/><path d="M10 9v5"/><circle cx="10" cy="6.3" r=".5" fill="currentColor"/></svg></button>
+</div>
+
+<div class="mid">
+  <nav class="rail" role="toolbar" aria-label="Công cụ vẽ" aria-orientation="vertical">
+    <button class="tb" data-tool="cursor" aria-pressed="true" title="Con trỏ: chọn, kéo, sửa hình (Esc)" aria-label="Con trỏ"><svg class="i" viewBox="0 0 20 20"><path d="M5 3l10.5 6.3-4.6 1.2-2.4 4.7z"/></svg></button>
+    <button class="tb" data-tool="line" aria-pressed="false" title="Đường thẳng" aria-label="Đường thẳng"><svg class="i" viewBox="0 0 20 20"><path d="M4.5 15.5l11-11"/><circle cx="4.5" cy="15.5" r="1.7"/><circle cx="15.5" cy="4.5" r="1.7"/></svg></button>
+    <button class="tb" data-tool="arrow" aria-pressed="false" title="Mũi tên (ghi số nến)" aria-label="Mũi tên"><svg class="i" viewBox="0 0 20 20"><path d="M4 16L15.5 4.5"/><path d="M8.5 4.5h7v7"/></svg></button>
+    <button class="tb" data-tool="hline" aria-pressed="false" title="Đường ngang (mức giá hoặc mức chỉ báo)" aria-label="Đường ngang"><svg class="i" viewBox="0 0 20 20"><path d="M2.5 10h15"/><circle cx="10" cy="10" r="1.7"/></svg></button>
+    <button class="tb" data-tool="order" aria-pressed="false" title="Lệnh: bấm giá vào lệnh (Entry) rồi giá cắt lỗ (SL); tự đặt TP và tính khối lượng theo số tiền rủi ro" aria-label="Lệnh: Entry, SL, TP"><svg class="i" viewBox="0 0 20 20"><rect x="3.5" y="3" width="13" height="14" rx="1"/><path d="M3.5 10.5h13"/><path d="M7.4 7.6L10 5.2l2.6 2.4"/><path d="M7.4 13.8h5.2"/></svg></button>
+    <hr>
+    <button class="tb" id="bMag" aria-pressed="false" title="Nam châm: điểm vẽ bám vào giá mở, cao, thấp, đóng (trên MACD, RSI thì bám vào giá trị chỉ báo)" aria-label="Nam châm"><svg class="i" viewBox="0 0 20 20"><path d="M5 3.5v6.5a5 5 0 0 0 10 0V3.5"/><path d="M5 7h3.2M11.8 7H15"/><path d="M8.2 3.5V10a1.8 1.8 0 0 0 3.6 0V3.5"/></svg></button>
+    <hr>
+    <button class="tb" id="bUndo" title="Hoàn tác (Ctrl+Z)" aria-label="Hoàn tác" disabled><svg class="i" viewBox="0 0 20 20"><path d="M7.5 4.5L4 8l3.5 3.5"/><path d="M4 8h7.5a4.5 4.5 0 0 1 0 9H9"/></svg></button>
+    <button class="tb" id="bClear" title="Xóa tất cả hình vẽ" aria-label="Xóa tất cả hình vẽ"><svg class="i" viewBox="0 0 20 20"><path d="M4 6h12M8 6V4h4v2M5.8 6l.9 10.5h6.6L14.2 6"/><path d="M8.5 9.5l3 4M11.5 9.5l-3 4"/></svg></button>
+  </nav>
+  <main class="cwrap" id="wrap">
+    <div id="chart"></div>
+    <div id="lgs"></div>
+    <div id="rsts"></div>
+    <div class="selbar" id="selbar" hidden role="toolbar" aria-label="Hình đang chọn">
+      <button class="sw" data-color="blue" style="--c:var(--dblue)" title="Xanh dương" aria-label="Màu xanh dương"><i></i></button>
+      <button class="sw" data-color="red" style="--c:var(--down)" title="Đỏ" aria-label="Màu đỏ"><i></i></button>
+      <button class="sw" data-color="amber" style="--c:var(--amber)" title="Cam" aria-label="Màu cam"><i></i></button>
+      <button class="sw" data-color="teal" style="--c:var(--up)" title="Xanh lá" aria-label="Màu xanh lá"><i></i></button>
+      <button class="sw" data-color="ink" style="--c:var(--ink)" title="Màu chữ" aria-label="Màu chữ"><i></i></button>
+      <span class="vsep"></span>
+      <button class="tb" id="bDel" title="Xóa hình này (Delete)" aria-label="Xóa hình đang chọn"><svg class="i" viewBox="0 0 20 20"><path d="M4 6h12M8 6V4h4v2M5.8 6l.9 10.5h6.6L14.2 6"/></svg></button>
+    </div>
+    <div class="hint" id="hint" role="status" hidden></div>
+    <div class="load" id="load"><p id="loadTx">Đang mở biểu đồ…</p></div>
+  </main>
+</div>
+
+<div class="rbar" id="rbar" hidden>
+  <div class="rgrp" id="rbPick">
+    <strong>Chọn điểm bắt đầu:</strong><span>bấm vào một nến trên biểu đồ, hoặc chọn ngày</span>
+    <input type="date" id="rDate" aria-label="Ngày bắt đầu phát lại">
+    <button class="tb fill" id="rGo">Bắt đầu</button><button class="tb" id="rCancel">Hủy</button>
+  </div>
+  <div class="rgrp" id="rbPlay">
+    <span class="rtag">PHÁT LẠI</span>
+    <button class="tb" id="rBack" title="Lùi 1 nến (phím ←)" aria-label="Lùi 1 nến"><svg class="i" viewBox="0 0 20 20"><path d="M15 4.5l-8 5.5 8 5.5z" fill="currentColor"/><path d="M5 4.5v11"/></svg></button>
+    <button class="tb fill" id="rPlay" title="Phát hoặc dừng (phím cách)"><svg class="i" viewBox="0 0 20 20" id="rPlayIc"><path d="M6 4l10 6-10 6z" fill="currentColor"/></svg><span id="rPlayTx">Phát</span></button>
+    <button class="tb" id="rFwd" title="Tiến 1 nến (phím →)" aria-label="Tiến 1 nến"><svg class="i" viewBox="0 0 20 20"><path d="M5 4.5l8 5.5-8 5.5z" fill="currentColor"/><path d="M15 4.5v11"/></svg></button>
+    <select id="rSpeed" aria-label="Tốc độ phát lại">
+      <option value="0.5">1 nến / 2 giây</option><option value="1">1 nến / giây</option><option value="2" selected>2 nến / giây</option><option value="4">4 nến / giây</option><option value="8">8 nến / giây</option><option value="16">16 nến / giây</option>
+    </select>
+    <input type="range" id="rPos" min="1" max="2" value="1" aria-label="Vị trí phát lại">
+    <span class="rinfo" id="rInfo"></span>
+    <button class="tb" id="rRepick">Chọn lại điểm</button><button class="tb" id="rExit">Thoát phát lại</button>
+  </div>
+</div>
+
+<footer class="bot" role="toolbar" aria-label="Khoảng thời gian và thang giá">
+  <button class="tb" data-range="3m" title="3 tháng gần nhất"><span class="lf">3 tháng</span><span class="sf">3T</span></button>
+  <button class="tb" data-range="6m" title="6 tháng gần nhất"><span class="lf">6 tháng</span><span class="sf">6T</span></button>
+  <button class="tb" data-range="ytd" title="Từ đầu năm nay"><span class="lf">Từ đầu năm</span><span class="sf">Đầu năm</span></button>
+  <button class="tb" data-range="1y" title="1 năm gần nhất"><span class="lf">1 năm</span><span class="sf">1N</span></button>
+  <button class="tb" data-range="2y" title="2 năm gần nhất"><span class="lf">2 năm</span><span class="sf">2N</span></button>
+  <button class="tb" data-range="all" title="Toàn bộ các nến đang có">Tất cả</button>
+  <span class="grow"></span>
+  <button class="tb" id="bLog" aria-pressed="false" title="Thang logarit: khoảng cách bằng nhau ứng với % thay đổi bằng nhau">log</button>
+  <button class="tb" id="bAuto" aria-pressed="true" title="Tự động (Alt+R): đưa biểu đồ về dạng mặc định, trục giá tự co giãn vừa khung. Chữ sáng màu là đang ở dạng mặc định; phóng to, thu nhỏ, kéo biểu đồ hoặc kéo trục thì chữ tắt.">auto</button>
+</footer>
+</div>
+
+<div class="pop menu" id="pInd" hidden role="menu" aria-label="Chỉ báo">
+  <div class="mh" id="indHd">Chỉ báo</div>
+  <button class="mi" role="menuitemcheckbox" aria-checked="true" data-show="m"><span class="ck"><svg viewBox="0 0 12 12"><path d="M2.5 6.2l2.3 2.3 4.7-5"/></svg></span>MACD trung bình<span class="pv" data-pv="m"></span></button>
+  <button class="mi" role="menuitemcheckbox" aria-checked="false" data-show="f"><span class="ck"><svg viewBox="0 0 12 12"><path d="M2.5 6.2l2.3 2.3 4.7-5"/></svg></span>MACD nhanh<span class="pv" data-pv="f"></span></button>
+  <button class="mi" role="menuitemcheckbox" aria-checked="false" data-show="s"><span class="ck"><svg viewBox="0 0 12 12"><path d="M2.5 6.2l2.3 2.3 4.7-5"/></svg></span>MACD chậm<span class="pv" data-pv="s"></span></button>
+  <button class="mi" role="menuitemcheckbox" aria-checked="true" data-show="rsi"><span class="ck"><svg viewBox="0 0 12 12"><path d="M2.5 6.2l2.3 2.3 4.7-5"/></svg></span>RSI<span class="pv" data-pv="rsi"></span></button>
+  <button class="mi" role="menuitemcheckbox" aria-checked="true" data-show="sma"><span class="ck"><svg viewBox="0 0 12 12"><path d="M2.5 6.2l2.3 2.3 4.7-5"/></svg></span>Đường trung bình SMA<span class="pv" data-pv="sma"></span></button>
+  <button class="mi" role="menuitemcheckbox" aria-checked="true" data-show="vol"><span class="ck"><svg viewBox="0 0 12 12"><path d="M2.5 6.2l2.3 2.3 4.7-5"/></svg></span>Khối lượng</button>
+  <button class="mi" role="menuitemcheckbox" aria-checked="true" data-show="atr"><span class="ck"><svg viewBox="0 0 12 12"><path d="M2.5 6.2l2.3 2.3 4.7-5"/></svg></span>Kênh ATR (Elder)<span class="pv" data-pv="atr"></span></button>
+  <button class="mi" role="menuitemcheckbox" aria-checked="true" data-show="dots"><span class="ck"><svg viewBox="0 0 12 12"><path d="M2.5 6.2l2.3 2.3 4.7-5"/></svg></span>Chấm SL gợi ý<span class="pv" data-pv="dots"></span></button>
+  <button class="mi" role="menuitemcheckbox" aria-checked="true" data-show="en"><span class="ck"><svg viewBox="0 0 12 12"><path d="M2.5 6.2l2.3 2.3 4.7-5"/></svg></span>Entry theo Elder<span class="pv" data-pv="en"></span></button>
+  <div class="msep"></div>
+  <button class="mi" id="mSet"><svg class="i" viewBox="0 0 20 20"><path d="M3 5h8M15 5h2M3 10h2M9 10h8M3 15h10"/><circle cx="13" cy="5" r="2"/><circle cx="7" cy="10" r="2"/><circle cx="15" cy="15" r="2"/></svg>Đổi thông số…</button>
+  <p class="mnote" id="indNote">App nhớ các chỉ báo đã bật cho lần mở sau.</p>
+</div>
+
+<div class="pop pset" id="pSet" hidden role="dialog" aria-label="Thông số chỉ báo">
+  <h3><span id="setHd">Thông số chỉ báo</span> <span class="sub" id="setNote"></span></h3>
+  <div class="pcols">
+  <section class="psec">
+    <h4>MACD <span>chỉ vẽ cột histogram</span></h4>
+    <div class="pgrid">
+      <span class="hd">Hiện bộ nào</span><span class="hd">EMA nhanh</span><span class="hd">EMA chậm</span><span class="hd">Tín hiệu</span>
+      <label class="pck"><input type="checkbox" data-c="m">Trung bình</label><input id="p_m0" type="number" min="1" max="400" inputmode="numeric" aria-label="MACD trung bình, EMA nhanh"><input id="p_m1" type="number" min="2" max="400" inputmode="numeric" aria-label="MACD trung bình, EMA chậm"><input id="p_m2" type="number" min="1" max="400" inputmode="numeric" aria-label="MACD trung bình, tín hiệu">
+      <label class="pck"><input type="checkbox" data-c="f">Nhanh</label><input id="p_f0" type="number" min="1" max="400" inputmode="numeric" aria-label="MACD nhanh, EMA nhanh"><input id="p_f1" type="number" min="2" max="400" inputmode="numeric" aria-label="MACD nhanh, EMA chậm"><input id="p_f2" type="number" min="1" max="400" inputmode="numeric" aria-label="MACD nhanh, tín hiệu">
+      <label class="pck"><input type="checkbox" data-c="s">Chậm</label><input id="p_s0" type="number" min="1" max="400" inputmode="numeric" aria-label="MACD chậm, EMA nhanh"><input id="p_s1" type="number" min="2" max="400" inputmode="numeric" aria-label="MACD chậm, EMA chậm"><input id="p_s2" type="number" min="1" max="400" inputmode="numeric" aria-label="MACD chậm, tín hiệu">
+    </div>
+    <p class="note">Mỗi bộ được chọn là một ô histogram riêng. App nhớ các bộ đã bật cho lần mở sau.</p>
+  </section>
+  <section class="psec tall">
+    <h4>RSI</h4>
+    <div class="pgrid">
+      <span class="hd"></span><span class="hd">Độ dài</span><span class="hd">Quá mua</span><span class="hd">Quá bán</span>
+      <label class="pck"><input type="checkbox" data-c="rsi">Hiện RSI</label><input id="p_r0" type="number" min="2" max="200" inputmode="numeric" aria-label="RSI, độ dài"><input id="p_r1" type="number" min="51" max="99" inputmode="numeric" aria-label="RSI, ngưỡng quá mua"><input id="p_r2" type="number" min="1" max="49" inputmode="numeric" aria-label="RSI, ngưỡng quá bán">
+    </div>
+    <div class="pchk">
+      <label><input type="checkbox" data-o="band">Tô nền giữa hai ngưỡng</label>
+      <label><input type="checkbox" data-o="zone">Tô màu khi RSI vượt ngưỡng quá mua, quá bán</label>
+      <label><input type="checkbox" data-o="mid">Kẻ đường giữa 50</label>
+    </div>
+    <div class="prow">
+      <label for="p_ma">Đường trung bình của RSI</label>
+      <select id="p_ma"><option value="none">Không</option><option value="sma">SMA</option><option value="ema">EMA</option></select>
+      <input id="p_maLen" type="number" min="2" max="200" inputmode="numeric" aria-label="Độ dài đường trung bình của RSI">
+    </div>
+    <div class="prow">
+      <label for="p_w">Độ dày đường RSI</label>
+      <select id="p_w"><option value="1">Mảnh</option><option value="2">Vừa</option><option value="3">Dày</option></select>
+    </div>
+  </section>
+  <section class="psec">
+    <h4>Biểu đồ giá</h4>
+    <div class="pgrid">
+      <span class="hd"></span><span class="hd">Đường 1</span><span class="hd">Đường 2</span><span></span>
+      <label class="pck"><input type="checkbox" data-c="sma">SMA</label><input id="p_a0" type="number" min="2" max="400" inputmode="numeric" aria-label="SMA đường 1"><input id="p_a1" type="number" min="2" max="400" inputmode="numeric" aria-label="SMA đường 2"><span></span>
+    </div>
+    <div class="pchk">
+      <label><input type="checkbox" data-c="vol">Khối lượng</label>
+      <label><input type="checkbox" data-o="year">Dải màu đánh dấu đầu năm (nến ngày 1/1)</label>
+    </div>
+  </section>
+  <section class="psec tall">
+    <h4>Kênh ATR <span>theo Elder</span></h4>
+    <div class="pgrid">
+      <span class="hd"></span><span class="hd">EMA</span><span class="hd">ATR</span><span class="hd">Hệ số</span>
+      <label class="pck"><input type="checkbox" data-c="atr">Kênh</label><input id="p_c0" type="number" min="2" max="400" inputmode="numeric" aria-label="Kênh ATR, độ dài EMA"><input id="p_c1" type="number" min="1" max="400" inputmode="numeric" aria-label="Kênh ATR, độ dài ATR"><span class="pfix">±1 ±2 ±3</span>
+      <label class="pck"><input type="checkbox" data-c="dots">Chấm SL</label><span class="pfix">đóng cửa</span><input id="p_d1" type="number" min="1" max="400" inputmode="numeric" aria-label="Chấm SL, độ dài ATR"><input id="p_d0" type="number" min="0.1" max="10" step="0.1" inputmode="decimal" aria-label="Chấm SL, hệ số nhân ATR">
+    </div>
+    <div class="prow">
+      <label for="p_side">Chấm SL cho</label>
+      <select id="p_side"><option value="short">Lệnh bán (SL đỏ trên giá)</option><option value="long">Lệnh mua (SL xanh dưới giá)</option><option value="both">Cả hai</option></select>
+    </div>
+    <p class="note">Chấm SL của mỗi nến = giá đóng cửa nến trước ± hệ số × ATR. Hệ số và ATR này cũng là khoảng SL của Entry theo Elder.</p>
+  </section>
+  <section class="psec">
+    <h4>Entry theo Elder <span>tính ngược từ TP và SL</span></h4>
+    <div class="pgrid">
+      <span class="hd"></span><span class="hd"></span><span class="hd">TP ở đường</span><span class="hd">Lời ÷ lỗ</span>
+      <label class="pck"><input type="checkbox" data-c="en">Hiện</label><span class="pfix">kênh ATR</span><select id="p_e0" aria-label="Entry theo Elder, TP ở đường kênh nào"><option value="2">±2</option><option value="3">±3</option></select><input id="p_e1" type="number" min="1" max="5" step="0.5" inputmode="decimal" aria-label="Entry theo Elder, tỉ lệ lời chia lỗ (R:R)">
+    </div>
+    <p class="note">Entry = TP − (lời ÷ lỗ) × khoảng SL với lệnh mua, cộng với lệnh bán. Mặc định TP ở đường ±3 ATR, SL cách Entry 2 ATR 26, lời gấp 2 lần lỗ, nên Entry nằm gần đường ±1 ATR. <span id="setEn"></span></p>
+  </section>
+  <section class="psec">
+    <h4>Lệnh <span>nút Lệnh ở cột trái</span></h4>
+    <div class="prow">
+      <label for="p_risk">Rủi ro mỗi lệnh (USDT)</label>
+      <input id="p_risk" class="wide" type="number" min="0.01" step="any" inputmode="decimal">
+    </div>
+    <div class="prow">
+      <label for="p_rr">TP cách Entry bao nhiêu lần rủi ro (R)</label>
+      <input id="p_rr" type="number" min="0.5" max="20" step="0.5" inputmode="decimal">
+    </div>
+    <p class="note">Khối lượng = rủi ro ÷ khoảng cách từ Entry tới SL. Elder: mỗi lệnh không rủi ro quá 2% tài khoản, tổng các lệnh đang mở không quá 6%.</p>
+  </section>
+  </div>
+  <div class="pfoot"><p class="perr" id="pErr"></p><span><button class="tb" id="pReset">Khôi phục mặc định</button> <button class="tb fill" id="pClose">Xong</button></span></div>
+</div>
+
+<div class="pop help" id="pHelp" hidden role="dialog" aria-label="Hướng dẫn">
+  <div class="hhead"><h3>Hướng dẫn</h3><button class="tb" id="hClose" title="Đóng (Esc)" aria-label="Đóng hướng dẫn"><svg class="i" viewBox="0 0 20 20"><path d="M5.5 5.5l9 9M14.5 5.5l-9 9"/></svg></button></div>
+  <h4>Cập nhật giá</h4>
+  <p>Mỗi lần mở app, app tự lấy giá mới của BTC và vàng thẳng từ Binance; để app chạy nền rồi mở lại cũng vậy. Góc trên bên phải ghi biểu đồ đã có tới nến ngày nào và lấy lúc mấy giờ. Muốn lấy lại ngay thì bấm vào dòng đó. Chữ màu cam nghĩa là chưa lấy được giá mới; khi đó app vẫn mở được với số liệu của lần trước.</p>
+  <h4>BTC và vàng</h4>
+  <p>Nút <b>BTC</b> và <b>Vàng</b> đổi giữa hai biểu đồ: BTCUSDT.P và XAUUSDT.P, đều là hợp đồng vĩnh cửu trên Binance Futures.</p>
+  <p><b>Hai biểu đồ độc lập với nhau.</b> Mỗi mã nhớ riêng khung 1D, 1W, 1M, kiểu nến hay đường, các chỉ báo đang bật, mọi con số trong <b>Thông số</b>, thang log, hình vẽ và lệnh, kể cả cho lần mở sau. Ví dụ BTC để MACD chậm còn vàng để MACD nhanh; chỉnh bên này thì bên kia không đổi theo. Đổi sang mã kia rồi quay lại, biểu đồ vẫn ở đúng đoạn đang xem. Menu <b>Chỉ báo</b> và bảng <b>Thông số</b> ghi rõ đang chỉnh cho mã nào; nút <b>Khôi phục mặc định</b> chỉ đưa mã đang xem về mặc định. Chỉ có nam châm và màu vẽ là dùng chung.</p>
+  <h4>Nến và đường</h4>
+  <p>Nến tăng (đóng cửa cao hơn mở cửa) viền đen lõi trắng, nến giảm viền đen lõi đen. Nút <b>Đường</b> ở thanh trên đổi sang biểu đồ đường nối các giá đóng cửa. Nút <b>1D</b>, <b>1W</b>, <b>1M</b> chọn nến ngày, tuần, tháng; nến tuần và tháng gộp từ nến ngày. Khung ngày và tuần hiện từ 1/1/2023, khung tháng hiện toàn bộ lịch sử (BTC từ 9/2019, vàng từ 8/2020). Chụm hai ngón tay để phóng to, thu nhỏ, vuốt ngang để cuộn; chạm giữ vào một nến để xem số của nến đó; các nút ở thanh dưới chọn nhanh 3 tháng, 6 tháng, 1 năm, 2 năm hoặc tất cả.</p>
+  <h4>Nút auto</h4>
+  <p>Nút <b>auto</b> ở góc dưới bên phải đưa biểu đồ về dạng mặc định: khung thời gian như lúc mở app, hoặc như nút khoảng thời gian vừa bấm ở thanh dưới, và trục giá của mọi ô tự co giãn vừa khung. Chữ auto sáng màu khi biểu đồ đang ở dạng mặc định; khi phóng to, thu nhỏ, kéo biểu đồ hay kéo trục giá thì chữ tắt. Chạm hai lần vào trục giá đưa riêng trục đó về tự co giãn; chạm hai lần vào trục thời gian đưa riêng khung thời gian về mặc định.</p>
+  <p>Mỗi ô còn có nút <b>auto</b> nhỏ của riêng nó, hiện ở góc dưới trục giá của ô khi ô đó không còn ở dạng mặc định. Ô MACD, ô RSI: nút hiện khi kéo giãn trục của ô, bấm thì riêng ô đó tự co giãn lại. Ô giá: nút hiện khi kéo giãn trục giá hoặc khi phóng to, thu nhỏ, kéo khung thời gian; bấm thì ô giá về như lúc mở app. Khung thời gian dùng chung cho mọi ô, nên phóng to, thu nhỏ ở ô nào thì cũng dùng nút của ô giá hoặc nút auto dưới cùng để đưa về.</p>
+  <h4>MACD (chỉ vẽ cột histogram)</h4>
+  <p>MACD = EMA nhanh − EMA chậm của giá đóng cửa; đường tín hiệu là EMA của MACD; cột = MACD − tín hiệu. Cột trên 0 và đậm màu: đà tăng đang mạnh lên; cột nhạt màu: đà đang yếu đi. Mặc định là bộ trung bình 12·26·9 (thông số chuẩn trên hầu hết phần mềm). Bộ nhanh 8·17·9 và chậm 19·39·9 bật thêm trong <b>Chỉ báo</b> hoặc <b>Thông số</b>, mỗi bộ một ô riêng. App nhớ các bộ đã bật cho lần mở sau, riêng cho từng mã; nút <b>Khôi phục mặc định</b> trong Thông số đưa mã đang xem về chỉ bộ trung bình.</p>
+  <h4>RSI 14</h4>
+  <p>So mức tăng và mức giảm trung bình của 14 nến (làm trơn kiểu Wilder), cho ra số từ 0 đến 100. Trên 70 thường gọi là quá mua, dưới 30 là quá bán; trong xu hướng mạnh RSI có thể nằm lâu ở các vùng này. Trong <b>Thông số</b> có thể đổi ngưỡng, tô nền, tô màu khi RSI vượt ngưỡng, kẻ đường 50, thêm đường trung bình của RSI (SMA hoặc EMA) và đổi độ dày đường.</p>
+  <h4>Kênh ATR và chấm SL (theo Elder)</h4>
+  <p>Kênh vẽ lại chỉ báo Entry_SL_TP trên TradingView: đường tím là EMA 26 của giá đóng cửa; ba đường xanh phía trên và ba đường đỏ phía dưới cách EMA 1, 2 và 3 lần ATR 13 (biên độ dao động thật trung bình, làm trơn kiểu Wilder như TradingView). Theo Elder, vùng quanh EMA là vùng giá trị, nơi nên tìm điểm vào lệnh theo xu hướng; giá chạm ±2 ATR là đã đi xa, ±3 ATR là vùng cực đoan, giá ít khi vượt qua và ở lâu. Dòng chú thích <b>Kênh ATR</b> ghi giá của từng mức ở nến đang chạm giữ.</p>
+  <p>Chấm đỏ trên giá là mức cắt lỗ (SL) gợi ý cho lệnh bán: giá đóng cửa nến trước cộng 2 lần ATR 26. Trong <b>Thông số</b> có thể đổi sang chấm xanh dưới giá cho lệnh mua (đóng cửa nến trước trừ 2 ATR) hoặc hiện cả hai. SL đặt ngoài biên dao động thường ngày như vậy thì ít bị nhiễu quét.</p>
+  <p>Mỗi dòng chú thích trên ô giá (Entry, kênh ATR, chấm SL, SMA, khối lượng) có nút con mắt để ẩn hoặc hiện lớp đó như TradingView: ẩn rồi thì dòng vẫn còn, chữ mờ, bấm con mắt lần nữa để hiện lại. Menu <b>Chỉ báo</b> và bảng <b>Thông số</b> cũng bật, tắt được từng lớp. Nút mũi tên nhỏ cạnh tên mã ở dòng đầu thu gọn chú thích cho thoáng biểu đồ, chỉ giữ dòng giá và dòng Entry; bấm lần nữa để mở đủ các dòng. Trên điện thoại, chú thích thu gọn sẵn. App nhớ lựa chọn này.</p>
+  <h4>Entry theo Elder: tính ngược từ TP và SL</h4>
+  <p>Elder dặn trước mỗi lệnh phải viết ra ba con số Entry, TP, SL, và chỉ vào lệnh khi phần lời tới TP gấp ít nhất 2 lần phần lỗ tới SL. Trên biểu đồ này TP là đường ±3 ATR của kênh, còn SL cách Entry 2 lần ATR 26, cùng khoảng cách với chấm SL. Hai con số đó đã có, nên tính ngược ra con số thứ ba: lệnh mua thì <b>Entry = TP − 2 × khoảng SL</b>, lệnh bán thì Entry = TP + 2 × khoảng SL. Với thông số mặc định, Entry nằm gần đường −1 ATR khi tìm điểm mua và gần đường +1 ATR khi tìm điểm bán. Mua ở giá đó hoặc thấp hơn (bán ở giá đó hoặc cao hơn) thì lời ít nhất gấp 2 lần lỗ; đây cũng là ý "mua dưới vùng giá trị, bán trên vùng giá trị" của Elder.</p>
+  <p>Chiều lệnh lấy từ khung lớn hơn một bậc, chỉ dùng nến khung lớn đã đóng: xem 1D thì khung lớn là tuần, xem 1W thì khung lớn là tháng. EMA 26 khung lớn đi lên và Impulse khung lớn không đỏ thì chỉ tìm điểm mua; EMA 26 đi xuống và Impulse không xanh thì chỉ tìm điểm bán; còn lại thì đứng ngoài. Impulse là bộ kiểm duyệt của Elder: xanh khi EMA 13 và cột MACD 12·26·9 cùng tăng, đỏ khi cùng giảm. Nến liền trước có Impulse đỏ thì nến này chưa mua, Impulse xanh thì chưa bán. Khung 1M không có Entry vì không còn khung lớn hơn để lọc.</p>
+  <p><b>Chấm xanh dương</b> là mức Entry của từng nến, tính từ nến trước nên biết trước khi nến mở cửa. Đoạn không có chấm là lúc quy tắc bảo đứng ngoài; chạm giữ vào nến, dòng chú thích <b>Entry</b> ghi lý do. Dòng này cũng ghi kế hoạch của nến đó: chờ mua hay chờ bán ở giá nào, SL, TP, lời gấp mấy lần lỗ. SL ở dòng Entry đo 2 ATR từ mức Entry, vì lệnh chờ vào ở Entry; còn chấm SL đỏ đo 2 ATR từ giá đóng cửa nến trước, dùng khi vào lệnh ngay ở giá đang chạy, nên hai con số khác nhau. Nút <b>Vẽ lệnh</b> vẽ kế hoạch của nến mới nhất thành một lệnh như công cụ Lệnh. <b>Mũi tên Mua, Bán</b> đánh dấu nến mà giá chạm mức Entry, tức là lệnh chờ khớp; giá mở cửa đã vượt qua mức chờ thì tính khớp ở giá mở cửa. Chấm tròn nhỏ ghi <b>TP</b> hoặc <b>SL</b> là nơi lệnh đó kết thúc. Mỗi lúc chỉ tính một lệnh, nên mũi tên mới chỉ hiện sau khi lệnh trước đã chạm TP hoặc SL. Bấm vào một mũi tên để vẽ lại lệnh đó.</p>
+  <p><span id="helpEn"></span> Cách tính: nến nào chạm cả SL và TP thì tính là chạm SL, chưa tính phí giao dịch, phí funding và trượt giá. Số lệnh ít nên chưa kết luận được gì chắc chắn. Đây là quy tắc trong sách tính lại trên dữ liệu cũ, không phải lời khuyên mua bán.</p>
+  <h4>Công cụ Lệnh: Entry, SL, TP</h4>
+  <p>Chọn nút <b>Lệnh</b> ở cột trái, bấm vào giá vào lệnh (Entry) rồi bấm giá cắt lỗ (SL); SL dưới Entry là lệnh mua, trên Entry là lệnh bán. TP tự đặt cách Entry 2 lần khoảng rủi ro (2R). Vùng đỏ là phần lỗ, vùng xanh là phần lời; nhãn ghi khối lượng (BTC hoặc XAU) và giá trị lệnh, SL cách Entry bao nhiêu % và bao nhiêu ATR (cùng độ dài ATR với chấm SL, mặc định 26), số USDT mất nếu chạm SL và lời nếu chạm TP. Khối lượng = rủi ro mỗi lệnh ÷ khoảng cách từ Entry tới SL; rủi ro mặc định 10 USDT, đổi trong <b>Thông số</b> (đổi số R ở đó thì TP về lại đúng số R mới).</p>
+  <p>Chạm vào lệnh để chọn, rồi kéo đường Entry, SL hoặc TP để chỉnh, kéo vùng giữa để dời cả lệnh. Bật nam châm thì điểm bấm bám vào giá mở, cao, thấp, đóng, các đường kênh ATR, chấm SL và chấm Entry. Mỗi mã mỗi lúc chỉ có một lệnh; đặt lệnh mới thì lệnh cũ được thay (bấm <b>Hoàn tác</b> ở cột trái để lấy lại). App chỉ tính toán, không gửi lệnh nào lên sàn. Nguyên tắc vốn của Elder: mỗi lệnh không rủi ro quá 2% tài khoản, tổng rủi ro các lệnh đang mở không quá 6%, và chỉ vào lệnh khi phần lời tới TP ít nhất gấp đôi phần rủi ro.</p>
+  <h4>Biểu đồ vàng</h4>
+  <p>XAUUSDT.P mới niêm yết trên Binance ngày 11/12/2025, những tuần đầu giao dịch còn thưa. Vì vậy các nến trước 1/1/2026 lấy từ PAXGUSDT giao ngay của Binance (vàng mã hóa, 1 PAXG ứng với 1 ounce vàng), từ 1/1/2026 trở đi là XAUUSDT.P. PAXG thường cao hơn XAUUSDT.P chừng 0,3%, khối lượng nhỏ hơn nhiều nên cột khối lượng trước 2026 rất thấp, và có vài nến bấc dài riêng của thị trường tiền mã hóa (ví dụ ngày 13/4/2024 và 10/10/2025). Vàng trên Binance giao dịch cả thứ Bảy, Chủ nhật.</p>
+  <h4>Dải màu đầu năm</h4>
+  <p>Dải vàng nhạt chạy dọc mọi ô đánh dấu nến ngày 1/1 của mỗi năm (khung tuần: nến tuần chứa ngày 1/1; khung tháng: nến tháng 1). Tắt hoặc bật lại trong <b>Thông số</b>.</p>
+  <h4>Phát lại</h4>
+  <p>Bấm <b>Phát lại</b>, rồi bấm vào nến muốn bắt đầu: các nến sau đó bị ẩn và hiện dần khi bấm Phát.</p>
+  <h4>Vẽ</h4>
+  <p>Chọn Đường thẳng, Mũi tên hoặc Đường ngang ở cột trái, rồi bấm điểm đầu và điểm cuối (hoặc kéo) trên ô giá, ô MACD hay ô RSI. Mũi tên ghi số nến giữa hai đầu, nhãn đặt ở đuôi mũi tên. Chạm vào hình để chọn: thanh nhỏ phía trên cho đổi màu hoặc xóa; hình đang chọn thì kéo được. Lỡ tay thì bấm <b>Hoàn tác</b> ở cột trái. Nút nam châm làm điểm vẽ bám vào giá mở, cao, thấp, đóng; trên MACD và RSI thì bám vào giá trị chỉ báo. Hình vẽ, lệnh và thông số lưu ngay trong điện thoại này, không chung với bản trên máy tính.</p>
+  <p class="src">Dữ liệu: Binance Futures, hợp đồng vĩnh cửu BTCUSDT và XAUUSDT (trên TradingView là BTCUSDT.P, XAUUSDT.P); riêng vàng trước 1/1/2026 là PAXGUSDT giao ngay của Binance. Khi điện thoại không vào được Binance Futures, app tạm lấy nến đã đóng từ kho dữ liệu công khai của Binance (data.binance.vision), thường trễ một đến hai ngày. Lần lấy gần nhất của mã đang xem: <span id="helpAsOf">…</span> (giờ Việt Nam). Nến tính theo giờ UTC, nên nến ngày mở lúc 7:00 sáng giờ Việt Nam; nến tuần mở thứ Hai, nến tháng mở ngày 1, như trên Binance. Biểu đồ vẽ bằng thư viện Lightweight Charts™ của <a href="https://www.tradingview.com/" target="_blank" rel="noopener">TradingView</a>.</p>
+</div>
+
+<script src="lib/lightweight-charts-5.2.1.js"></script>
+<script src="nen.js"></script>
+<script src="app.js"></script>
+<script src="cai-dat.js"></script>
+</body>
+</html>
