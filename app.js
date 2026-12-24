@@ -1,0 +1,1807 @@
+{
+const LWC = window.LightweightCharts;
+const $ = s => document.querySelector(s);
+const $$ = s => [...document.querySelectorAll(s)];
+const FONT = '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Ubuntu, "Helvetica Neue", Arial, sans-serif';
+
+/* ---------- dữ liệu và cài đặt ---------- */
+const START = 1672531200;          // 1/1/2023 00:00 UTC: khung ngày và tuần hiện từ đây (nến trước đó chỉ để chỉ báo khởi động)
+const VN = 7 * 3600, DAY = 86400;
+// up: khung lớn hơn một bậc, dùng để chọn chiều lệnh của Entry theo Elder; sec của khung tháng là số trung bình, chỉ dùng để nội suy
+const TFS = {
+  '1d': { sec: 86400, name: 'ngày', short: '1D', up: '1w' },
+  '1w': { sec: 604800, name: 'tuần', short: '1W', up: '1M' },
+  '1M': { sec: 2629800, name: 'tháng', short: '1M', up: null }
+};
+// nến ngày lấy ở nen.js; app tự gộp nến tuần, nến tháng. inv: nghịch đảo bước giá; ld: số chữ số lẻ của các mức ở chú thích;
+// od: số chữ số lẻ của giá trên nhãn lệnh; unit: đơn vị khối lượng
+const SYMS = {
+  btc: { name: 'BTCUSDT.P', label: 'BTC', inv: 10, ld: 0, od: 1, unit: 'BTC' },
+  xau: { name: 'XAUUSDT.P', label: 'vàng', inv: 100, ld: 1, od: 2, unit: 'XAU' }
+};
+const MK = ['f', 'm', 's'];
+const CH = [3, 2, 1, 0, -1, -2, -3];   // các mức của kênh ATR, tính bằng số lần ATR cách EMA
+const MNAME = { f: 'MACD nhanh', m: 'MACD trung bình', s: 'MACD chậm' };
+const COLORS = ['blue', 'red', 'amber', 'teal', 'ink'];
+const PKEYS = ['price', 'f', 'm', 's', 'rsi'];   // các ô vẽ được: giá, ba bộ MACD, RSI
+// o: cách hiện RSI (nền giữa ngưỡng, tô vùng vượt ngưỡng, đường 50, đường trung bình, độ dày) và dải đầu năm
+// atr: [độ dài EMA, độ dài ATR] của kênh; sl: [hệ số, độ dài ATR] của chấm SL, cũng là khoảng SL của Entry theo Elder;
+// en: [TP ở đường kênh ±mấy ATR, lời gấp mấy lần lỗ] của Entry theo Elder; risk: số USDT chịu mất mỗi lệnh; rr: TP cách Entry bao nhiêu lần rủi ro
+// (kênh EMA 26 ± 1, 2, 3 ATR 13 và chấm đỏ = đóng cửa nến trước + 2 ATR 26 đo lại từ chỉ báo Entry_SL_TP trên TradingView, 4/12/2026)
+const DEF = { sym: 'btc', tf: '1d', type: 'candle', show: { f: false, m: true, s: false, rsi: true, sma: true, vol: true, atr: true, dots: true, en: true }, p: { f: [8, 17, 9], m: [12, 26, 9], s: [19, 39, 9], rsi: 14, ob: 70, os: 30, sma: [100, 200], atr: [26, 13], sl: [2, 26], en: [3, 2], risk: 10, rr: 2 }, o: { band: true, zone: false, mid: true, ma: 'none', maLen: 14, w: 1, year: true, side: 'short', lg: '' }, log: false, magnet: false, color: 'blue' };
+const SIDES = ['short', 'long', 'both'];
+const EL = { f: 13, s: 26, mp: [12, 26, 9] };   // Elder: Impulse = EMA 13 và cột MACD 12·26·9 cùng chiều; xu hướng khung lớn = độ dốc EMA 26
+const KEY = 'btcusdt-binance-chart:v1';    // bản lưu tới bản 18 (một bộ dùng chung cho hai mã); hình vẽ vẫn lưu dưới khóa này
+const KEY2 = 'btcusdt-binance-chart:v2';   // từ bản 19: { v: 2, sym, magnet, color, per: { btc: {phần riêng}, xau: {phần riêng} } }
+const clone = o => JSON.parse(JSON.stringify(o));
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+const isInt = (x, a, b) => Number.isInteger(x) && x >= a && x <= b;
+
+function store(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } }
+function fetchStore(k) { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } }
+
+// Riêng từng mã (chốt ngày 6/12/2026: BTC và vàng chạy độc lập, chỉnh bên này thì bên kia không đổi theo): khung thời gian,
+// kiểu nến hay đường, các ô và lớp đang bật, mọi thông số, cách hiện, thang log. Dùng chung: mã đang xem, nam châm, màu vẽ.
+const OWN = ['tf', 'type', 'show', 'p', 'o', 'log'];
+const isObj = o => !!o && typeof o === 'object';
+const has = (o, k) => typeof k === 'string' && Object.prototype.hasOwnProperty.call(o, k);
+// đọc phần riêng của một mã từ một bản đã lưu; giá trị nào thiếu hoặc sai thì lấy mặc định
+function ownOf(o) {
+  const s = {};
+  for (const k of OWN) s[k] = clone(DEF[k]);
+  if (!isObj(o)) return s;
+  if (has(TFS, o.tf)) s.tf = o.tf;
+  if (o.type === 'candle' || o.type === 'line') s.type = o.type;
+  // nhớ các ô đã bật, kể cả bộ MACD nhanh, chậm; lần đầu mở trang chỉ có bộ trung bình
+  if (isObj(o.show)) for (const k of ['m', 'f', 's', 'rsi', 'sma', 'vol', 'atr', 'dots', 'en']) if (typeof o.show[k] === 'boolean') s.show[k] = o.show[k];
+  if (isObj(o.p)) {
+    for (const k of MK) if (Array.isArray(o.p[k]) && validMacd(o.p[k])) s.p[k] = o.p[k];
+    if (isInt(o.p.rsi, 2, 200)) s.p.rsi = o.p.rsi;
+    if (isInt(o.p.ob, 51, 99)) s.p.ob = o.p.ob;
+    if (isInt(o.p.os, 1, 49)) s.p.os = o.p.os;
+    if (Array.isArray(o.p.sma) && o.p.sma.length === 2 && o.p.sma.every(x => isInt(x, 2, 400))) s.p.sma = o.p.sma;
+    if (Array.isArray(o.p.atr) && validAtr(o.p.atr)) s.p.atr = o.p.atr;
+    if (Array.isArray(o.p.sl) && validSl(o.p.sl)) s.p.sl = o.p.sl;
+    if (Array.isArray(o.p.en) && validEn(o.p.en)) s.p.en = o.p.en;
+    if (validRisk(o.p.risk)) s.p.risk = o.p.risk;
+    if (validRr(o.p.rr)) s.p.rr = o.p.rr;
+  }
+  if (isObj(o.o)) {
+    for (const k of ['band', 'zone', 'mid', 'year']) if (typeof o.o[k] === 'boolean') s.o[k] = o.o[k];
+    if (o.o.lg === 'min' || o.o.lg === 'full') s.o.lg = o.o.lg;
+    if (['none', 'sma', 'ema'].includes(o.o.ma)) s.o.ma = o.o.ma;
+    if (isInt(o.o.maLen, 2, 200)) s.o.maLen = o.o.maLen;
+    if ([1, 2, 3].includes(o.o.w)) s.o.w = o.o.w;
+    if (SIDES.includes(o.o.side)) s.o.side = o.o.side;
+  }
+  if (typeof o.log === 'boolean') s.log = o.log;
+  return clone(s);   // không dùng chung mảng với bản vừa đọc
+}
+const PER = {};    // phần riêng của từng mã; phần của mã đang xem cũng chính là S.tf, S.type, S.show, S.p, S.o, S.log
+const SEEN = {};   // phần riêng của từng mã như lần cuối trang này đọc hoặc ghi được vào bộ nhớ trình duyệt (chuỗi JSON)
+function loadState() {
+  let o = fetchStore(KEY2);
+  const v2 = isObj(o) && isObj(o.per);
+  if (!v2) o = fetchStore(KEY);   // chưa có bản lưu mới: bản lưu cũ là một bộ dùng chung, cả hai mã khởi đầu từ bộ đó rồi tách riêng từ đây
+  const ok = isObj(o);
+  for (const k in SYMS) {
+    PER[k] = ownOf(v2 ? o.per[k] : ok ? o : null);
+    if (v2 && isObj(o.per[k])) SEEN[k] = JSON.stringify(o.per[k]);
+  }
+  const s = { sym: ok && has(SYMS, o.sym) ? o.sym : DEF.sym, magnet: ok && typeof o.magnet === 'boolean' ? o.magnet : DEF.magnet, color: ok && COLORS.includes(o.color) ? o.color : DEF.color };
+  for (const k of OWN) s[k] = PER[s.sym][k];
+  return s;
+}
+function validMacd(a) { return a.length === 3 && isInt(a[0], 1, 400) && isInt(a[1], 2, 400) && isInt(a[2], 1, 400) && a[0] < a[1]; }
+function isNum(x, a, b) { return typeof x === 'number' && isFinite(x) && x >= a && x <= b; }
+function validAtr(a) { return a.length === 2 && isInt(a[0], 2, 400) && isInt(a[1], 1, 400); }
+function validSl(a) { return a.length === 2 && isNum(a[0], 0.1, 10) && isInt(a[1], 1, 400); }
+function validEn(a) { return a.length === 2 && (a[0] === 2 || a[0] === 3) && isNum(a[1], 1, 5); }
+function validRisk(x) { return isNum(x, 0.01, 1e9); }
+function validRr(x) { return isNum(x, 0.1, 20); }
+let S = loadState();
+// Lưu: chỉ ghi đè phần của mã đang xem. Phần của mã kia, nếu một cửa sổ khác của trang vừa sửa (bản đang lưu khác với bản mà trang
+// này đọc hoặc ghi lần cuối), thì nhận bản mới đó trước khi ghi, để hai cửa sổ BTC và vàng mở cạnh nhau không ghi đè lên nhau.
+function save() {
+  const own = PER[S.sym];
+  for (const k of OWN) own[k] = S[k];
+  const o = fetchStore(KEY2);
+  if (isObj(o) && isObj(o.per)) for (const k in SYMS) {
+    if (k === S.sym || !isObj(o.per[k])) continue;
+    const cur = JSON.stringify(o.per[k]);
+    if (cur !== SEEN[k]) { PER[k] = ownOf(o.per[k]); SEEN[k] = cur; }
+  }
+  if (store(KEY2, { v: 2, sym: S.sym, magnet: S.magnet, color: S.color, per: PER })) for (const k in SYMS) SEEN[k] = JSON.stringify(PER[k]);
+}
+
+const SY = () => SYMS[S.sym];
+const drawKey = () => KEY + ':draw' + (S.sym === 'btc' ? '' : ':' + S.sym);   // hình vẽ lưu riêng từng mã (BTC giữ khóa cũ)
+function loadDrawings() {
+  const o = fetchStore(drawKey());
+  if (!o || !Array.isArray(o.items)) return [];
+  const out = o.items.filter(d => d && ['line', 'arrow', 'hline', 'order'].includes(d.type) && d.a && d.b && isFinite(d.a.t) && isFinite(d.a.p) && isFinite(d.b.t) && isFinite(d.b.p)).map(d => {
+    const x = { id: String(d.id), type: d.type, pane: d.type === 'order' ? 'price' : PKEYS.includes(d.pane) ? d.pane : 'price', a: { t: +d.a.t, p: +d.a.p }, b: { t: +d.b.t, p: +d.b.p }, color: COLORS.includes(d.color) ? d.color : 'blue' };
+    if (d.type === 'order') x.tp = typeof d.tp === 'number' && isFinite(d.tp) ? d.tp : null;
+    return x;
+  }).filter(d => d.type !== 'order' || d.a.p !== d.b.p);
+  const ords = out.filter(d => d.type === 'order');   // mỗi lúc một lệnh
+  return ords.length > 1 ? out.filter(d => d.type !== 'order' || d === ords[ords.length - 1]) : out;
+}
+let drawings = loadDrawings();
+const saveDrawings = () => store(drawKey(), { items: drawings });
+
+/* ---------- định dạng số và giờ (kiểu Việt Nam) ---------- */
+const NF = {};
+const nf = d => NF[d] || (NF[d] = new Intl.NumberFormat('vi-VN', { minimumFractionDigits: d, maximumFractionDigits: d }));
+const fmt = (x, d = 2) => (x < 0 ? '−' : '') + nf(d).format(Math.abs(x));
+const fmtP = x => fmt(x, 2);
+const fmtI = x => fmt(x, Math.abs(x) >= 100 ? 1 : 2);
+const fmtK = x => fmt(x, Math.abs(x - Math.round(x)) < 1e-9 ? 0 : Math.abs(x * 10 - Math.round(x * 10)) < 1e-9 ? 1 : 2);   // hệ số, số R: 2 → "2", 2,5 → "2,5"
+const fmtU = x => { x = Math.round(x * 100) / 100; return fmt(x, Math.abs(x) >= 100 || Number.isInteger(x) ? 0 : 2); };   // số USDT
+const fmtQ = q => fmt(q, q >= 1 ? 3 : clamp(3 - Math.floor(Math.log10(q || 1e-9)), 3, 8));   // khối lượng (BTC, XAU), giữ 4 chữ số có nghĩa
+const fmtL = x => x === x ? fmt(x, SY().ld) : '–';   // các mức giá ở chú thích: BTC tròn đơn vị, vàng 1 chữ số lẻ
+const fmtLv = x => x > 0 ? fmtL(x) : '–';   // mức kênh từ 0 trở xuống không có nghĩa: ghi gạch
+const narrow = () => matchMedia('(max-width:640px), (max-height:480px)').matches;   // điện thoại, hoặc cửa sổ thấp (điện thoại xoay ngang)
+const lgMin = () => S.o.lg ? S.o.lg === 'min' : narrow();   // chú thích ô giá: chưa chọn thì điện thoại thu gọn sẵn, máy tính mở đủ
+const pct = (x, d = 2) => (x > 0 ? '+' : x < 0 ? '−' : '') + nf(d).format(Math.abs(x * 100)) + '%';
+const WD = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
+const pad = n => String(n).padStart(2, '0');
+function dt(sec) { const d = new Date(sec * 1000); return { y: d.getUTCFullYear(), m: d.getUTCMonth() + 1, d: d.getUTCDate(), H: d.getUTCHours(), M: d.getUTCMinutes(), w: d.getUTCDay() }; }
+const dmy = s => { const p = dt(s); return `${p.d}/${p.m}/${p.y}`; };
+const hm = s => { const p = dt(s); return `${pad(p.H)}:${pad(p.M)}`; };
+const iso = s => { const p = dt(s); return `${p.y}-${pad(p.m)}-${pad(p.d)}`; };
+function barLabel(t) {
+  const p = dt(t);
+  return S.tf === '1M' ? `Tháng ${p.m}/${p.y}` : S.tf === '1w' ? `Tuần từ ${pad(p.d)}/${pad(p.m)}/${p.y}` : `${WD[p.w]} ${pad(p.d)}/${pad(p.m)}/${p.y}`;
+}
+const weekStart = t => t - ((Math.floor(t / DAY) + 3) % 7) * DAY;   // thứ Hai 00:00 UTC (1/1/1970 là thứ Năm)
+const monthStart = t => { const d = new Date(t * 1000); return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1) / 1000; };
+const barEnd = (t, tf) => { if (tf !== '1M') return t + TFS[tf].sec; const d = new Date(t * 1000); return Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1) / 1000; };   // giờ đóng của nến mở lúc t
+function tickLabel(time, type) {
+  const p = dt(time);
+  if (type === 0) return String(p.y);
+  if (type === 1) return `Thg ${p.m}`;
+  if (type === 2) return `${p.d}/${p.m}`;
+  return `${pad(p.H)}:${pad(p.M)}`;
+}
+function tickDec(ps) { if (ps.length < 2) return 0; const st = Math.abs(ps[1] - ps[0]); return st >= 1 ? 0 : st >= 0.1 ? 1 : 2; }
+// trục giá: phần dưới của ô giá dành cho cột khối lượng nên vạch chia có thể xuống dưới 0 (khung tuần, tháng); giá không âm, nên bỏ trống các nhãn đó
+const F_PRICE = { type: 'custom', minMove: 0.01, formatter: p => fmt(p, 2), tickmarksFormatter: ps => { const d = tickDec(ps); return ps.map(p => p < 0 ? '' : fmt(p, d)); } };
+const F_IND = { type: 'custom', minMove: 0.01, formatter: fmtI, tickmarksFormatter: ps => { const d = tickDec(ps); return ps.map(p => fmt(p, d)); } };
+const F_RSI = { type: 'custom', minMove: 0.01, formatter: p => fmt(p, 2), tickmarksFormatter: ps => ps.map(p => fmt(p, 0)) };
+
+/* ---------- chỉ báo ---------- */
+function ema(src, n) {
+  const N = src.length, out = new Float64Array(N).fill(NaN), k = 2 / (n + 1);
+  let prev = NaN, sum = 0, cnt = 0;
+  for (let i = 0; i < N; i++) {
+    const x = src[i];
+    if (x !== x) continue;
+    if (prev !== prev) { sum += x; if (++cnt === n) { prev = sum / n; out[i] = prev; } }
+    else { prev = x * k + prev * (1 - k); out[i] = prev; }
+  }
+  return out;
+}
+function sma(src, n) {
+  const N = src.length, out = new Float64Array(N).fill(NaN);
+  let s = 0;
+  for (let i = 0; i < N; i++) { s += src[i]; if (i >= n) s -= src[i - n]; if (i >= n - 1) out[i] = s / n; }
+  return out;
+}
+function smaSkip(src, n) {   // SMA bỏ qua đoạn chưa có số (dùng cho đường trung bình của RSI)
+  const N = src.length, out = new Float64Array(N).fill(NaN);
+  let s = 0, c = 0;
+  for (let i = 0; i < N; i++) {
+    const x = src[i];
+    if (x !== x) { s = 0; c = 0; continue; }
+    s += x; c++;
+    if (c > n) s -= src[i - n];
+    if (c >= n) out[i] = s / n;
+  }
+  return out;
+}
+function rsi(c, n) {
+  const N = c.length, out = new Float64Array(N).fill(NaN);
+  if (N <= n) return out;
+  let g = 0, l = 0;
+  for (let i = 1; i <= n; i++) { const d = c[i] - c[i - 1]; if (d > 0) g += d; else l -= d; }
+  g /= n; l /= n;
+  out[n] = l === 0 ? 100 : 100 - 100 / (1 + g / l);
+  for (let i = n + 1; i < N; i++) {
+    const d = c[i] - c[i - 1];
+    g = (g * (n - 1) + (d > 0 ? d : 0)) / n;
+    l = (l * (n - 1) + (d < 0 ? -d : 0)) / n;
+    out[i] = l === 0 ? 100 : 100 - 100 / (1 + g / l);
+  }
+  return out;
+}
+function atrW(D, n) {   // ATR như ta.atr của TradingView: biên độ thật (TR) làm trơn kiểu Wilder (RMA), mở đầu bằng trung bình n nến
+  const N = D.N, out = new Float64Array(N).fill(NaN);
+  let prev = NaN, sum = 0;
+  for (let i = 0; i < N; i++) {
+    const tr = i === 0 ? D.h[0] - D.l[0] : Math.max(D.h[i] - D.l[i], Math.abs(D.h[i] - D.c[i - 1]), Math.abs(D.l[i] - D.c[i - 1]));
+    if (i < n) { sum += tr; if (i === n - 1) { prev = sum / n; out[i] = prev; } }
+    else { prev = (prev * (n - 1) + tr) / n; out[i] = prev; }
+  }
+  return out;
+}
+// Impulse của Elder (Step by Step Trading tr. 41–44): 1 (xanh) khi EMA 13 và cột MACD 12·26·9 cùng tăng, −1 (đỏ) khi cùng giảm,
+// 0 (xanh dương) khi hai thứ ngược nhau; 2 khi chưa đủ số liệu. Impulse chỉ cấm: đỏ cấm mua, xanh cấm bán.
+function impulseArr(c) {
+  const e = ema(c, EL.f), h = macd(c, EL.mp).h, N = c.length, out = new Int8Array(N).fill(2);
+  for (let j = 1; j < N; j++) { const de = e[j] - e[j - 1], dh = h[j] - h[j - 1]; if (de === de && dh === dh) out[j] = de > 0 && dh > 0 ? 1 : de < 0 && dh < 0 ? -1 : 0; }
+  return out;
+}
+// Entry theo Elder, tính ngược từ TP và SL (Step by Step Trading tr. 45–49, 63–65; Come Into My Trading Room tr. 95–99, 191–193;
+// The New Sell and Sell Short: viết ra Entry, TP, SL trước khi vào lệnh, lời phải gấp ít nhất 2 lần lỗ).
+// Kế hoạch của nến j chỉ dùng số liệu tới nến j − 1 và nến khung lớn đã đóng trước kỳ chứa nến j (không nhìn trước tương lai):
+//   chiều sd: EMA 26 khung lớn đi lên và Impulse khung lớn không đỏ thì mua; đi xuống và không xanh thì bán; còn lại đứng ngoài;
+//   Impulse của nến j − 1 ngược chiều thì nến j chưa vào lệnh;
+//   TP = EMA ± k × ATR của kênh; khoảng SL rk = hệ số × ATR của chấm SL; mức chờ E = TP ∓ m × rk, nên khớp ở E thì lời gấp đúng m lần lỗ.
+// why[j]: 0 có kế hoạch; 1 chưa đủ số liệu; 2 EMA khung lớn lên nhưng Impulse khung lớn đỏ; 3 EMA khung lớn xuống nhưng Impulse khung lớn xanh;
+//   4 EMA khung lớn đi ngang; 5 Impulse nến trước đỏ nên chưa mua; 6 Impulse nến trước xanh nên chưa bán; 7 khung này không có Entry (khung tháng).
+// trades: các lần lệnh chờ khớp, mỗi lúc một lệnh. Giá mở cửa đã vượt mức chờ thì khớp ở giá mở cửa. SL = giá khớp ∓ rk, TP giữ nguyên.
+//   Nến chạm cả SL và TP tính là SL; ở nến khớp chỉ xét SL. fill[j], exit[j]: số thứ tự lệnh khớp, kết thúc ở nến j (−1 nếu không có).
+function elder(D, tf, ce, ca, da) {
+  const N = D.N, up = TFS[tf].up;
+  const res = { up, sd: new Int8Array(N), E: new Float64Array(N).fill(NaN), tp: new Float64Array(N).fill(NaN), rk: new Float64Array(N).fill(NaN),
+    why: new Uint8Array(N).fill(up ? 1 : 7), trades: [], fill: new Int32Array(N).fill(-1), exit: new Int32Array(N).fill(-1) };
+  if (!up) return res;
+  const { sd, E, tp, rk, why } = res, [k, m] = S.p.en, K = S.p.sl[0];
+  const H = getD(S.sym, up), hs = up === '1w' ? weekStart : monthStart;
+  const h26 = ema(H.c, EL.s), himp = impulseArr(H.c), imp = impulseArr(D.c);
+  let p = -1;
+  for (let j = 1; j < N; j++) {
+    const s0 = hs(D.t[j]), i = j - 1;
+    while (p + 1 < H.N && H.t[p + 1] < s0) p++;   // nến khung lớn đã đóng gần nhất trước kỳ chứa nến j
+    if (p < 1 || himp[p] === 2 || h26[p - 1] !== h26[p - 1] || imp[i] === 2 || ce[i] !== ce[i] || ca[i] !== ca[i] || da[i] !== da[i]) continue;
+    const d = h26[p] - h26[p - 1], s = d > 0 && himp[p] >= 0 ? 1 : d < 0 && himp[p] <= 0 ? -1 : 0;
+    if (!s) { why[j] = d > 0 ? 2 : d < 0 ? 3 : 4; continue; }
+    if (imp[i] === -s) { why[j] = s > 0 ? 5 : 6; continue; }
+    const t = ce[i] + s * k * ca[i], r = K * da[i], e = t - s * m * r;
+    if (!(r > 0) || !(e > 0) || !(t > 0)) continue;
+    sd[j] = s; tp[j] = t; rk[j] = r; E[j] = e; why[j] = 0;
+  }
+  for (let j = 1; j < N; j++) {
+    const s = sd[j];
+    if (!s) continue;
+    const o = D.o[j], lim = E[j];
+    let e;
+    if (s > 0 ? o <= lim : o >= lim) e = o;
+    else if (s > 0 ? D.l[j] <= lim : D.h[j] >= lim) e = lim;
+    else continue;
+    const r = rk[j], t = tp[j], sl = e - s * r, tr = { j, sd: s, e, sl, tp: t, rr: s * (t - e) / r, x: -1, out: '', r: NaN };
+    for (let q = j; q < N; q++) {
+      if (s > 0 ? D.l[q] <= sl : D.h[q] >= sl) { tr.x = q; tr.out = 'SL'; tr.r = -1; break; }
+      if (q > j && (s > 0 ? D.h[q] >= t : D.l[q] <= t)) { tr.x = q; tr.out = 'TP'; tr.r = s * ((s > 0 ? Math.max(t, D.o[q]) : Math.min(t, D.o[q])) - e) / r; break; }   // mở cửa nhảy qua TP thì thoát ở giá mở cửa
+    }
+    res.fill[j] = res.trades.length;
+    if (tr.x >= 0) res.exit[tr.x] = res.trades.length;
+    res.trades.push(tr);
+    if (tr.x < 0) break;   // lệnh còn mở tới nến mới nhất
+    j = tr.x;              // lệnh sau chỉ xét từ nến kế tiếp nến kết thúc
+  }
+  return res;
+}
+function enStats(en, D) {   // kết quả các lệnh khớp từ 1/1/2023: số lệnh đã xong, số lần chạm TP, tổng số R; lệnh còn mở để riêng
+  let n = 0, w = 0, tot = 0, open = 0;
+  for (const tr of en.trades) { if (D.t[tr.j] < START) continue; if (tr.x < 0) { open++; continue; } n++; if (tr.r > 0) w++; tot += tr.r; }
+  return { n, w, l: n - w, tot, open };
+}
+function macd(c, p) {
+  const a = ema(c, p[0]), b = ema(c, p[1]), N = c.length, m = new Float64Array(N), h = new Float64Array(N);
+  for (let i = 0; i < N; i++) m[i] = a[i] - b[i];
+  const s = ema(m, p[2]);
+  for (let i = 0; i < N; i++) h[i] = m[i] - s[i];
+  return { m, s, h };
+}
+
+/* ---------- tải dữ liệu nến ---------- */
+// RAW[mã]: nến ngày đang có (nen.js: tệp gốc + phần giữ trong máy + phần mới lấy từ Binance); DS['mã:khung']: nến của một khung (khung tuần, tháng gộp từ nến ngày), start = nến đầu tiên được hiện
+const RAW = {}, PENDING = {}, DS = {};
+function setLoad(txt) { $('#load').hidden = false; $('#loadTx').textContent = txt; }
+const newD = N => ({ N, t: new Float64Array(N), o: new Float64Array(N), h: new Float64Array(N), l: new Float64Array(N), c: new Float64Array(N), v: new Float64Array(N), start: 0 });
+function loadSym(sym) {
+  if (RAW[sym]) return Promise.resolve(RAW[sym]);
+  if (PENDING[sym]) return PENDING[sym];
+  PENDING[sym] = Nen.load(sym).then(D => RAW[sym] || (RAW[sym] = D));
+  PENDING[sym].catch(() => { delete PENDING[sym]; });
+  return PENDING[sym];
+}
+function getD(sym, tf) {   // gọi sau khi loadSym(sym) đã xong
+  const key = sym + ':' + tf;
+  if (DS[key]) return DS[key];
+  const R0 = RAW[sym];
+  let D = R0;
+  if (tf !== '1d') {   // gộp nến ngày: tuần mở thứ Hai, tháng mở ngày 1 (giờ UTC), khớp nến 1w, 1M của Binance
+    const ks = tf === '1w' ? weekStart : monthStart, n = R0.N, idx = [];
+    for (let i = 0; i < n; i++) if (!i || ks(R0.t[i]) !== ks(R0.t[i - 1])) idx.push(i);
+    D = newD(idx.length);
+    for (let b = 0; b < idx.length; b++) {
+      const a = idx[b], z = b + 1 < idx.length ? idx[b + 1] : n;
+      let hi = -Infinity, lo = Infinity, vol = 0;
+      for (let i = a; i < z; i++) { if (R0.h[i] > hi) hi = R0.h[i]; if (R0.l[i] < lo) lo = R0.l[i]; vol += R0.v[i]; }
+      D.t[b] = ks(R0.t[a]); D.o[b] = R0.o[a]; D.h[b] = hi; D.l[b] = lo; D.c[b] = R0.c[z - 1]; D.v[b] = vol;
+    }
+  }
+  if (tf !== '1M') { const s0 = tf === '1w' ? START - 6 * DAY : START; while (D.start < D.N - 1 && D.t[D.start] < s0) D.start++; }   // khung tháng hiện toàn bộ
+  DS[key] = D;
+  return D;
+}
+/* ---------- lấy giá mới mỗi lần mở app ---------- */
+const TRY = {}, FAIL = {}, LOADING = {};   // từng mã: lúc thử gần nhất (ms), lý do lỗi của lần thử gần nhất, đang lấy
+const AGAIN = [5, 20, 60, 180];          // lỗi mạng (điện thoại vừa mở, sóng yếu) thì tự thử lại sau bấy nhiêu giây
+let againN = 0, againT = 0;
+async function refresh(sym, byHand) {
+  if (LOADING[sym] || !RAW[sym]) return;
+  LOADING[sym] = true; TRY[sym] = Date.now(); setUpd();
+  try {
+    const D = await Nen.update(sym);
+    RAW[sym] = D; FAIL[sym] = '';
+    if (sym === S.sym) againN = 0;
+    if (sym === S.sym) applyNew(); else dropDS(sym);
+    if (byHand) flash(D.src === 'kho' ? 'Chưa vào được Binance, tạm lấy nến đã đóng từ kho dữ liệu.' : 'Đã lấy giá mới nhất.');
+  } catch (e) {
+    FAIL[sym] = e && e.name === 'AbortError' ? 'mạng chậm' : (e && e.message) || 'lỗi mạng';
+    if (byHand) flash('Chưa lấy được giá mới: ' + FAIL[sym] + '.');
+  }
+  LOADING[sym] = false; setUpd();
+  if (sym !== S.sym) return;
+  clearTimeout(againT);
+  if (FAIL[S.sym] && againN < AGAIN.length) againT = setTimeout(() => { if (FAIL[S.sym] && !document.hidden) refresh(S.sym); }, AGAIN[againN++] * 1000);
+}
+function dropDS(sym) { for (const k in DS) if (k.startsWith(sym + ':')) delete DS[k]; }
+let newT = 0;
+function applyNew() {   // thay nến trên biểu đồ; đang vẽ, đang kéo hay đang phát lại thì chờ xong mới thay
+  clearTimeout(newT);
+  if (!V) return;
+  if (R.on || R.picking || draft || drag || ptrDown) { newT = setTimeout(applyNew, 1500); return; }
+  dropDS(S.sym);
+  V = makeView();
+  build(!timeAuto || !priceAuto());   // đang phóng to, kéo tay thì giữ đúng đoạn đang xem
+  syncEn(); setUpd();
+}
+const STALE = 60 * 1000;                // mở lại app sau hơn một phút thì lấy giá mới lần nữa
+function refreshIfOld() { againN = 0; if (V && !document.hidden && (FAIL[S.sym] || Date.now() - (TRY[S.sym] || 0) > STALE)) refresh(S.sym); }
+function setUpd() {   // dòng trên cùng: biểu đồ đã cập nhật tới nến ngày nào, lấy lúc mấy giờ (giờ Việt Nam)
+  const R0 = RAW[S.sym], el = $('#updTx'), box = $('#upd');
+  el.textContent = '';
+  if (!R0) return;
+  const last = R0.t[R0.N - 1], p = dt(last), a = R0.asOf, s = a + VN, q = dt(s), t = dt(Date.now() / 1000 + VN);
+  const same = q.d === t.d && q.m === t.m && q.y === t.y, when = same ? hm(s) : `${hm(s)} ${q.d}/${q.m}`;
+  const busy = !!LOADING[S.sym], bad = !busy && !!FAIL[S.sym];
+  box.classList.toggle('busy', busy); box.classList.toggle('warn', bad || (!busy && !R0.forming));
+  el.append(mk('span', 'lf', 'Cập nhật tới ngày '), mk('span', 'sf', 'Tới '), mk('b', '', `${pad(p.d)}/${pad(p.m)}/${p.y}`));
+  if (busy) el.append(mk('span', '', ' · đang lấy giá mới'));
+  else if (bad) el.append(mk('span', 'late', ' · chưa có giá mới'));
+  else if (!R0.forming) el.append(mk('span', 'late', ' · nến đã đóng'));
+  else if (a) el.append(mk('span', '', ` · lúc ${when}`));
+  box.title = `${SY().name}: nến ngày mới nhất là ${dmy(last)}${R0.forming ? ' (đang chạy)' : ' (đã đóng)'}${a ? `, lấy lúc ${hm(s)} ngày ${dmy(s)} giờ Việt Nam` : ''}. ${bad ? 'Chưa lấy được giá mới: ' + FAIL[S.sym] + '. ' : ''}Bấm để lấy giá mới.`;
+  $('#helpAsOf').textContent = a ? `${hm(s)} ngày ${dmy(s)}` : 'chưa có';
+}
+
+/* ---------- màu lấy từ CSS để hợp chế độ sáng/tối ---------- */
+const probe = document.createElement('i');
+probe.style.cssText = 'position:absolute;width:0;height:0;overflow:hidden;visibility:hidden';
+document.body.appendChild(probe);
+const C = {};
+function cv(n) { probe.style.color = `var(--${n})`; return getComputedStyle(probe).color; }
+function rgba(c, a) { const m = c.match(/[\d.]+/g); return m && m.length >= 3 ? `rgba(${m[0]},${m[1]},${m[2]},${a})` : c; }
+function readColors() {
+  for (const k of ['bg', 'ink', 'mute', 'line', 'grid', 'acc', 'up', 'down', 'cup', 'cdn', 'edge', 'lineC', 'sma1', 'sma2', 'rsi', 'rsima', 'hup', 'hdn', 'amber', 'dblue', 'xlab', 'yband', 'chu', 'chd', 'che', 'ent']) C[k] = cv(k);
+  C.hUp = C.hup; C.hUpL = rgba(C.hup, .4); C.hDn = C.hdn; C.hDnL = rgba(C.hdn, .4);
+  C.vUp = rgba(C.up, .35); C.vDn = rgba(C.down, .35);
+  C.dw = { blue: C.dblue, red: C.down, amber: C.amber, teal: C.up, ink: C.ink };
+}
+
+/* ---------- dữ liệu hiển thị cho khung đang chọn ---------- */
+let V = null;
+function makeView() {
+  const D = getD(S.sym, S.tf), st = D.start, n = D.N - st;
+  const raw = { sma1: sma(D.c, S.p.sma[0]), sma2: sma(D.c, S.p.sma[1]), rsi: rsi(D.c, S.p.rsi) };
+  if (S.o.ma !== 'none') raw.rsima = S.o.ma === 'ema' ? ema(raw.rsi, S.o.maLen) : smaSkip(raw.rsi, S.o.maLen);
+  for (const k of MK) raw[k] = macd(D.c, S.p[k]);
+  const T = new Array(n), arr = {};
+  for (let i = 0; i < n; i++) T[i] = D.t[st + i];
+  const line = a => { const r = new Array(n); for (let i = 0; i < n; i++) { const v = a[st + i]; r[i] = v === v ? { time: T[i], value: v } : { time: T[i] }; } return r; };
+  arr.candles = new Array(n); arr.close = new Array(n); arr.vol = new Array(n);
+  for (let i = 0; i < n; i++) {
+    const j = st + i;
+    arr.candles[i] = { time: T[i], open: D.o[j], high: D.h[j], low: D.l[j], close: D.c[j] };
+    arr.close[i] = { time: T[i], value: D.c[j] };
+    arr.vol[i] = { time: T[i], value: D.v[j], color: D.c[j] >= D.o[j] ? C.vUp : C.vDn };
+  }
+  arr.sma1 = line(raw.sma1); arr.sma2 = line(raw.sma2); arr.rsi = line(raw.rsi);
+  // kênh ATR: EMA ± 1, 2, 3 ATR; chấm SL của nến j tính từ nến j − 1 (biết trước khi nến j mở, không nhìn trước tương lai)
+  const N = D.N, ce = ema(D.c, S.p.atr[0]), ca = atrW(D, S.p.atr[1]), da = atrW(D, S.p.sl[1]), K = S.p.sl[0];
+  const dotS = new Float64Array(N).fill(NaN), dotL = new Float64Array(N).fill(NaN);
+  for (let j = 1; j < N; j++) { const a = da[j - 1]; if (a === a) { dotS[j] = D.c[j - 1] + K * a; const lo = D.c[j - 1] - K * a; if (lo > 0) dotL[j] = lo; } }
+  Object.assign(raw, { ce, ca, dotS, dotL, sa: da });
+  // mức kênh từ 0 trở xuống thì không vẽ (khung tháng: 3 ATR có lúc lớn hơn cả EMA), vì giá không thể tới đó
+  for (const k of CH) { const r = new Float64Array(N); for (let j = 0; j < N; j++) { const x = ce[j] + k * ca[j]; r[j] = x > 0 ? x : NaN; } arr['ch' + k] = line(r); }
+  arr.dotS = line(dotS); arr.dotL = line(dotL);
+  // Entry theo Elder: chấm ở mức chờ của từng nến có kế hoạch (chuỗi chỉ vẽ chấm, không nối đường, nên đoạn đứng ngoài để trống)
+  raw.en = elder(D, S.tf, ce, ca, da);
+  arr.ent = line(raw.en.E);
+  if (raw.rsima) arr.rsima = line(raw.rsima);
+  // nến chứa ngày 1/1 của mỗi năm (khung tuần: nến tuần có ngày 1/1 nằm trong; khung tháng: nến tháng 1)
+  const years = [];
+  for (let i = 0; i < n; i++) { const end = barEnd(T[i], S.tf), t1 = Date.UTC(dt(end - 1).y, 0, 1) / 1000; if (T[i] <= t1 && t1 < end) years.push(i); }
+  for (const k of MK) {
+    const { h } = raw[k], hs = new Array(n);
+    for (let i = 0; i < n; i++) {
+      const j = st + i, v = h[j], pv = h[j - 1];
+      hs[i] = v === v ? { time: T[i], value: v, color: v >= 0 ? (v >= pv || pv !== pv ? C.hUp : C.hUpL) : (v < pv || pv !== pv ? C.hDn : C.hDnL) } : { time: T[i] };
+    }
+    arr[k + 'h'] = hs;
+  }
+  return { D, n, st, times: D.t.slice(st), arr, raw, years };
+}
+
+/* ---------- chuyển đổi thời gian/giá sang toạ độ ---------- */
+function tToL(t) {
+  const T = V.times, n = T.length, sec = TFS[S.tf].sec;
+  if (t <= T[0]) return (t - T[0]) / sec;
+  if (t >= T[n - 1]) return n - 1 + (t - T[n - 1]) / sec;
+  let lo = 0, hi = n - 1;
+  while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (T[mid] <= t) lo = mid; else hi = mid; }
+  return lo + (t - T[lo]) / (T[hi] - T[lo]);
+}
+function lToT(l) {
+  const T = V.times, n = T.length, sec = TFS[S.tf].sec;
+  if (l <= 0) return T[0] + l * sec;
+  if (l >= n - 1) return T[n - 1] + (l - (n - 1)) * sec;
+  const i = Math.floor(l), f = l - i;
+  return T[i] + f * (T[i + 1] - T[i]);
+}
+function lOfX(x) {
+  const ts = chart.timeScale(), a = ts.logicalToCoordinate(0), b = ts.logicalToCoordinate(1);
+  if (a == null || b == null || b === a) return null;
+  return (x - a) / (b - a);
+}
+// Thư viện chỉ đổi được chỉ số nguyên sang toạ độ (số lẻ trả về 0), nên tự nội suy:
+// nến cách đều nhau, x(l) = x(0) + l × khoảng cách nến. Cần khi xem hình vẽ ở khung 1D trên khung 1W.
+function xOfL(l) {
+  const ts = chart.timeScale(), a = ts.logicalToCoordinate(0), b = ts.logicalToCoordinate(1);
+  return a == null || b == null ? null : a + l * (b - a);
+}
+// Mỗi ô (pane) vẽ được có một chuỗi làm mốc toạ độ: ô giá dùng nến/đường giá, ô MACD dùng cột histogram, ô RSI dùng đường RSI
+const paneBy = key => PANES.find(P => P.key === key) || null;
+function xy(pt, key) {
+  const P = paneBy(key);
+  if (!P) return null;
+  const x = xOfL(tToL(pt.t)), y = P.s.priceToCoordinate(pt.p);
+  return x == null || y == null ? null : { x, y };
+}
+function paneLocal(e, key) {   // toạ độ con trỏ trong một ô cho trước
+  const P = paneBy(key), pane = P && chart && chart.panes()[P.idx], el = pane && pane.getHTMLElement();
+  if (!el) return null;
+  const r = el.getBoundingClientRect(), sz = chart.paneSize(P.idx);
+  return { key, x: e.clientX - r.left, y: e.clientY - r.top, w: sz.width, h: sz.height };
+}
+function paneAt(e) {   // ô đang nằm dưới con trỏ (chỉ tính vùng vẽ, không tính trục giá)
+  if (!chart) return null;
+  for (const P of PANES) {
+    const L = paneLocal(e, P.key);
+    if (L && L.x >= 0 && L.x <= L.w && L.y >= 0 && L.y <= L.h) return L;
+  }
+  return null;
+}
+function inPlot(e) {
+  const r = $('#chart').getBoundingClientRect(), sz = chart.paneSize(0);
+  const x = e.clientX - r.left;
+  return x >= 0 && x <= sz.width && e.clientY >= r.top && e.clientY <= r.bottom - chart.timeScale().height();
+}
+const shown = () => R.on ? R.n : V.n;
+function snapValues(key, j) {   // các mức nam châm bám vào ở nến j
+  const D = V.D;
+  if (key === 'price') return [D.o[j], D.h[j], D.l[j], D.c[j]];
+  if (key === 'rsi') return [V.raw.rsi[j], V.raw.rsima ? V.raw.rsima[j] : NaN];
+  return [V.raw[key].h[j], 0];
+}
+function toPoint(key, x, y, ord) {   // ord: điểm của công cụ Lệnh (nam châm bám cả kênh ATR, chấm SL; làm tròn theo bước giá)
+  const P = paneBy(key), l = lOfX(x);
+  if (!P || l == null) return null;
+  const li = Math.round(l), n = shown(), lj = ord ? clamp(li, 0, n - 1) : li;
+  let p = P.s.coordinateToPrice(y);
+  if (p == null) return null;
+  if (S.magnet && lj >= 0 && lj < n) {
+    let best = p, bd = Infinity;
+    for (const q of (ord ? orderSnaps(V.st + lj) : snapValues(key, V.st + lj))) { if (q !== q) continue; const yy = P.s.priceToCoordinate(q); if (yy != null && Math.abs(yy - y) < bd) { bd = Math.abs(yy - y); best = q; } }
+    p = best;
+  }
+  return { t: lToT(li), p: ord ? tick(+p) : +p };
+}
+
+/* ---------- lớp vẽ hình (mỗi ô một lớp, gắn vào chuỗi mốc của ô đó) ---------- */
+let tool = 'cursor', draft = null, downAt = null, drag = null, sel = null;
+let hist = [];
+let pickX = null, pickDown = null;
+class DrawLayer {
+  constructor(key) { this.key = key; this.v = [{ zOrder: () => 'top', renderer: () => ({ draw: t => t.useMediaCoordinateSpace(s => paintDrawings(s.context, s.mediaSize, key)) }) }]; }
+  attached(p) { this.req = p.requestUpdate; }
+  detached() { this.req = null; }
+  paneViews() { return this.v; }
+  hitTest(x, y) {
+    if (tool !== 'cursor' || R.picking || !V) return null;
+    const h = hitTest(this.key, x, y);
+    return h ? { externalId: h.id, zOrder: 'top', cursorStyle: h.part === 'body' ? 'move' : ORD_PARTS.includes(h.part) ? 'ns-resize' : 'grab' } : null;
+  }
+  priceAxisViews() { return this.key === 'price' ? orderAxis() : NOAX; }
+}
+const ORD_PARTS = ['e', 'sl', 'tp'], NOAX = [];
+class PickLayer {
+  constructor(main) { this.main = main; this.v = [{ zOrder: () => 'top', renderer: () => ({ draw: t => t.useMediaCoordinateSpace(s => paintPick(s.context, s.mediaSize, this.main)) }) }]; }
+  attached(p) { this.req = p.requestUpdate; }
+  detached() { this.req = null; }
+  paneViews() { return this.v; }
+}
+class RsiLayer {   // nền tím nhạt giữa hai ngưỡng, và tô màu phần RSI vượt ngưỡng (như TradingView)
+  constructor(series) { this.v = [{ zOrder: () => 'bottom', renderer: () => ({ draw: t => t.useMediaCoordinateSpace(s => paintRsi(s.context, s.mediaSize, series)) }) }]; }
+  paneViews() { return this.v; }
+}
+function paintRsi(ctx, size, series) {
+  if (!V || !chart) return;
+  const yOb = series.priceToCoordinate(S.p.ob), yOs = series.priceToCoordinate(S.p.os);
+  if (yOb == null || yOs == null) return;
+  if (S.o.band) { ctx.fillStyle = rgba(C.rsi, .08); ctx.fillRect(0, Math.min(yOb, yOs), size.width, Math.abs(yOs - yOb)); }
+  if (!S.o.zone) return;
+  const ts = chart.timeScale(), r = ts.getVisibleLogicalRange(), n = shown();
+  if (!r) return;
+  const pts = [];
+  for (let i = Math.max(0, Math.floor(r.from) - 1), e = Math.min(n - 1, Math.ceil(r.to) + 1); i <= e; i++) {
+    const v = V.raw.rsi[V.st + i];
+    if (v !== v) continue;
+    const x = ts.logicalToCoordinate(i), y = series.priceToCoordinate(v);
+    if (x != null && y != null) pts.push(x, y);
+  }
+  if (pts.length < 4) return;
+  const y100 = series.priceToCoordinate(100), y0 = series.priceToCoordinate(0);
+  const zone = (yLev, yEnd, col, above) => {   // vùng giữa đường RSI và ngưỡng, chỉ giữ phần vượt ngưỡng
+    ctx.save();
+    ctx.beginPath();
+    if (above) ctx.rect(0, 0, size.width, yLev); else ctx.rect(0, yLev, size.width, size.height - yLev);
+    ctx.clip();
+    ctx.beginPath(); ctx.moveTo(pts[0], yLev);
+    for (let k = 0; k < pts.length; k += 2) ctx.lineTo(pts[k], pts[k + 1]);
+    ctx.lineTo(pts[pts.length - 2], yLev); ctx.closePath();
+    const g = ctx.createLinearGradient(0, yLev, 0, yEnd);
+    g.addColorStop(0, rgba(col, .08)); g.addColorStop(1, rgba(col, .55));
+    ctx.fillStyle = g; ctx.fill();
+    ctx.restore();
+  };
+  zone(yOb, y100 == null ? 0 : y100, C.up, true);
+  zone(yOs, y0 == null ? size.height : y0, C.down, false);
+}
+class YearLayer {   // dải màu dọc đánh dấu nến đầu năm, vẽ dưới nến ở mọi ô
+  constructor() { this.v = [{ zOrder: () => 'bottom', renderer: () => ({ draw: t => t.useMediaCoordinateSpace(s => paintYears(s.context, s.mediaSize)) }) }]; }
+  paneViews() { return this.v; }
+}
+function paintYears(ctx, size) {
+  if (!S.o.year || !V || !chart || !V.years.length) return;
+  const ts = chart.timeScale(), n = shown(), a = ts.logicalToCoordinate(0), b = ts.logicalToCoordinate(1);
+  const w = Math.max(5, a == null || b == null ? 0 : Math.abs(b - a));
+  ctx.fillStyle = C.yband;
+  for (const i of V.years) {
+    if (i >= n) break;
+    const x = ts.logicalToCoordinate(i);
+    if (x == null || x < -w || x > size.width + w) continue;
+    ctx.fillRect(Math.round(x - w / 2), 0, Math.max(1, Math.round(w)), size.height);
+  }
+}
+let layers = [];
+const redraw = () => { for (const L of layers) if (L.req) L.req(); };
+
+const PILL_FONT = '600 11.5px ' + FONT, PILL_H = 19;
+function pill(ctx, text, x, y, bg, fg, align) {
+  ctx.font = PILL_FONT;
+  const w = ctx.measureText(text).width + 12, h = PILL_H;
+  const x0 = align === 'right' ? x - w : align === 'center' ? x - w / 2 : x;
+  ctx.fillStyle = bg;
+  ctx.beginPath();
+  if (ctx.roundRect) ctx.roundRect(x0, y - h / 2, w, h, 3); else ctx.rect(x0, y - h / 2, w, h);
+  ctx.fill();
+  ctx.fillStyle = fg; ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
+  ctx.fillText(text, x0 + 6, y + 0.5);
+}
+function knob(ctx, x, y, col) { ctx.beginPath(); ctx.arc(x, y, 5, 0, Math.PI * 2); ctx.fillStyle = C.bg; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = col; ctx.stroke(); }
+const barsLabel = d => Math.abs(Math.round(tToL(d.b.t) - tToL(d.a.t))).toLocaleString('vi-VN') + ' nến';
+function midLabel(ctx, text, A, B, col, size) {   // nhãn ở giữa thân hình, đẩy lệch sang một bên để không đè lên nét vẽ
+  ctx.font = PILL_FONT;
+  const w = ctx.measureText(text).width + 12, h = PILL_H, len = Math.hypot(B.x - A.x, B.y - A.y);
+  let nx = 0, ny = -1;
+  if (len > 1) {
+    nx = -(B.y - A.y) / len; ny = (B.x - A.x) / len;
+    if (ny > 0 || (ny === 0 && nx > 0)) { nx = -nx; ny = -ny; }   // luôn đẩy lên trên (hoặc sang trái nếu thẳng đứng)
+  }
+  const off = Math.abs(nx) * w / 2 + Math.abs(ny) * h / 2 + 4;
+  const cx = (A.x + B.x) / 2 + nx * off, cy = (A.y + B.y) / 2 + ny * off;
+  if (cx < -w || cx > size.width + w || cy < -h || cy > size.height + h) return;
+  pill(ctx, text, clamp(cx, w / 2 + 2, size.width - w / 2 - 2), clamp(cy, h / 2 + 1, size.height - h / 2 - 1), col, C.bg, 'center');
+}
+function segInBox(A, B, x0, y0, x1, y1) {   // phần của đoạn AB nằm trong hình chữ nhật: [t0, t1] theo tham số 0..1, hoặc null nếu không chạm
+  const dx = B.x - A.x, dy = B.y - A.y;
+  let t0 = 0, t1 = 1;
+  for (const [p, q] of [[-dx, A.x - x0], [dx, x1 - A.x], [-dy, A.y - y0], [dy, y1 - A.y]]) {
+    if (p === 0) { if (q < 0) return null; continue; }
+    const r = q / p;
+    if (p < 0) { if (r > t1) return null; if (r > t0) t0 = r; } else { if (r < t0) return null; if (r < t1) t1 = r; }
+  }
+  return [t0, t1];
+}
+// Nhãn số nến của mũi tên nằm ở ĐUÔI (điểm đầu A), chốt ngày 18/12/2026: nhãn ở giữa thân che mất nến và cột MACD.
+// Ưu tiên nối dài phía sau đuôi; sát mép ô không đủ chỗ thì đặt ngay dưới hoặc ngay trên đuôi, cuối cùng là cạnh đoạn đầu của mũi tên.
+// Đuôi đã trượt ra ngoài khung nhìn thì nhãn theo chỗ mũi tên bắt đầu hiện ra. Nhãn không đè lên thân, đầu mũi tên và nút chọn ở đuôi.
+function tailLabel(ctx, text, A, B, col, size) {
+  const vis = segInBox(A, B, 0, 0, size.width, size.height);
+  if (!vis) return;
+  ctx.font = PILL_FONT;
+  const w = ctx.measureText(text).width + 12, h = PILL_H, len = Math.hypot(B.x - A.x, B.y - A.y);
+  const ux = len > 1 ? (B.x - A.x) / len : 1, uy = len > 1 ? (B.y - A.y) / len : 0;
+  let nx = -uy, ny = ux;
+  if (ny > 0 || (ny === 0 && nx > 0)) { nx = -nx; ny = -ny; }   // phía trên đường (hoặc bên trái nếu thẳng đứng)
+  const S = { x: A.x + (B.x - A.x) * vis[0], y: A.y + (B.y - A.y) * vis[0] };   // chỗ mũi tên bắt đầu hiện trong ô
+  const along = (Math.abs(ux) * w + Math.abs(uy) * h) / 2, side = Math.abs(nx) * w / 2 + Math.abs(ny) * h / 2 + 5;
+  const hl = Math.min(15, len * 0.6), wv = hl * 0.45;   // đầu mũi tên, cùng cỡ như lúc vẽ
+  const H1 = { x: B.x - ux * hl - uy * wv, y: B.y - uy * hl + ux * wv }, H2 = { x: B.x - ux * hl + uy * wv, y: B.y - uy * hl - ux * wv };
+  const vy = uy < 0 ? 1 : -1;   // mũi tên đi lên thì nhãn thử nằm dưới đuôi trước, đi xuống thì nằm trên
+  const cand = [
+    [S.x - ux * (along + 8), S.y - uy * (along + 8)],                              // nối dài phía sau đuôi
+    [S.x, S.y + vy * (h / 2 + 8)], [S.x, S.y - vy * (h / 2 + 8)],                  // ngay dưới hoặc ngay trên đuôi
+    [S.x + ux * (along + 6) + nx * side, S.y + uy * (along + 6) + ny * side],      // cạnh đoạn đầu của mũi tên
+    [S.x + ux * (along + 6) - nx * side, S.y + uy * (along + 6) - ny * side]
+  ].map(([x, y]) => [clamp(x, w / 2 + 2, size.width - w / 2 - 2), clamp(y, h / 2 + 1, size.height - h / 2 - 1)]);
+  const clear = ([x, y]) => {
+    const x0 = x - w / 2 - 3, y0 = y - h / 2 - 3, x1 = x + w / 2 + 3, y1 = y + h / 2 + 3;
+    if (segInBox(S, B, x0, y0, x1, y1) || segInBox(B, H1, x0, y0, x1, y1) || segInBox(B, H2, x0, y0, x1, y1)) return false;
+    return Math.hypot(Math.max(x0 + 3 - A.x, 0, A.x - x1 + 3), Math.max(y0 + 3 - A.y, 0, A.y - y1 + 3)) >= 6.5;   // chừa nút chọn tròn ở đuôi (bán kính 6)
+  };
+  const c = cand.find(clear) || cand[0];
+  pill(ctx, text, c[0], c[1], col, C.bg, 'center');
+}
+/* ---------- công cụ Lệnh: Entry, SL, TP như công cụ vị thế của TradingView, khối lượng tính theo số tiền chịu rủi ro ---------- */
+const tick = p => { const k = SY().inv; return Math.round(p * k) / k; };   // làm tròn theo bước giá: BTCUSDT.P 0,1; XAUUSDT.P 0,01
+function ordTP(d) {   // TP kéo tay thì giữ (nếu còn nằm đúng phía); chưa kéo thì đặt cách Entry rr lần khoảng rủi ro
+  const e = d.a.p, sl = d.b.p;
+  if (d.tp != null && (sl < e ? d.tp > e : d.tp < e)) return d.tp;
+  return tick(e + (e - sl) * S.p.rr);
+}
+function ordInfo(d) {
+  const e = d.a.p, sl = d.b.p, tp = ordTP(d), risk = Math.abs(e - sl), qty = risk > 0 ? S.p.risk / risk : 0;
+  return { e, sl, tp, risk, long: sl < e, qty, r: risk > 0 ? Math.abs(tp - e) / risk : 0, notional: qty * e };
+}
+function ordAtr(d) {   // ATR của chấm SL (mặc định ATR 26) ở nến trước nến đặt lệnh, để ghi SL cách Entry bao nhiêu ATR như chấm SL
+  const k = clamp(Math.round(tToL(d.a.t)) - 1, 0, shown() - 1), a = V.raw.sa[V.st + k];
+  return a === a && a > 0 ? a : null;
+}
+const fmtR = r => (Math.abs(r - Math.round(r)) < 0.05 ? String(Math.round(r)) : fmt(r, 1)) + 'R';
+function orderSnaps(j) {   // nam châm của công cụ Lệnh: giá mở, cao, thấp, đóng, các mức kênh ATR, chấm SL, chấm Entry đang hiện
+  const D = V.D, out = [D.o[j], D.h[j], D.l[j], D.c[j]];
+  if (S.show.atr) { const e = V.raw.ce[j], a = V.raw.ca[j]; for (const k of CH) out.push(e + k * a); }
+  if (S.show.dots) { if (S.o.side !== 'long') out.push(V.raw.dotS[j]); if (S.o.side !== 'short') out.push(V.raw.dotL[j]); }
+  if (S.show.en) { const x = V.raw.en.E[j]; if (x === x) out.push(x); }
+  return out;
+}
+/* ---------- Entry theo Elder: kế hoạch từng nến, mũi tên Mua, Bán ở nến lệnh chờ khớp; bấm mũi tên hoặc nút Vẽ lệnh để vẽ lệnh ---------- */
+function enPlan(j) {   // kế hoạch của nến j: chiều, giá vào (mức chờ, hoặc giá mở cửa nếu nến mở cửa đã vượt mức chờ), SL, TP, lời gấp mấy lần lỗ
+  const E = V && V.raw.en, s = E ? E.sd[j] : 0;
+  if (!s) return null;
+  const lim = E.E[j], o = V.D.o[j], gap = s > 0 ? o <= lim : o >= lim, e = gap ? o : lim, r = E.rk[j];
+  return { s, long: s > 0, lim, gap, e, sl: e - s * r, tp: E.tp[j], rr: s * (E.tp[j] - e) / r };
+}
+const EN_WHY = ['', 'chưa đủ số liệu', 'Đứng ngoài: EMA 26 %H đi lên nhưng Impulse %H đỏ', 'Đứng ngoài: EMA 26 %H đi xuống nhưng Impulse %H xanh', 'Đứng ngoài: EMA 26 %H đi ngang', 'Chưa mua: Impulse nến trước đỏ', 'Chưa bán: Impulse nến trước xanh', 'Khung tháng chỉ để xem xu hướng lớn; Entry xem ở 1D, 1W'];
+const enWhy = j => { const E = V.raw.en; return EN_WHY[E.why[j]].replace(/%H/g, E.up ? TFS[E.up].name : ''); };
+function drawOrder(t, e, sl, tp, msg) {   // thay lệnh đang có bằng lệnh mới, TP đặt sẵn ở đường kênh
+  setTool('cursor');
+  const d = { id: uid(), type: 'order', pane: 'price', a: { t, p: tick(e) }, b: { t, p: tick(sl) }, tp: tick(tp), color: 'blue' };
+  if (d.a.p === d.b.p) return;
+  pushHist(); drawings = drawings.filter(x => x.type !== 'order'); drawings.push(d); sel = d.id; saveDrawings(); syncRail(); redraw();
+  flash(msg);
+}
+const enNote = () => `SL cách Entry ${fmtK(S.p.sl[0])} ATR ${S.p.sl[1]}, TP ở đường ±${S.p.en[0]} ATR. Kéo các đường để chỉnh.`;
+function placeTrade(k) {   // vẽ lại lệnh đã khớp thứ k (bấm vào mũi tên)
+  if (!V || !chart) return;
+  const tr = V.raw.en.trades[k];
+  if (!tr) return;
+  drawOrder(V.D.t[tr.j], tr.e, tr.sl, tr.tp, `Đã vẽ lệnh ${tr.sd > 0 ? 'mua' : 'bán'} khớp ${barLabel(V.D.t[tr.j]).toLowerCase()} ở ${fmtL(tr.e)}, lời gấp ${fmtK(Math.round(tr.rr * 10) / 10)} lần lỗ. ${enNote()}`);
+}
+function placePlan() {   // nút Vẽ lệnh: kế hoạch của nến mới nhất (đang phát lại thì nến đang phát tới)
+  if (!V) return;
+  const j = V.st + shown() - 1, s = enPlan(j);
+  if (!s) { flash(enWhy(j) + '.'); return; }
+  drawOrder(V.D.t[j], s.e, s.sl, s.tp, `Đã vẽ kế hoạch ${s.long ? 'mua' : 'bán'} của ${barLabel(V.D.t[j]).toLowerCase()}: ${s.gap ? 'giá mở cửa đã qua mức chờ nên Entry là giá mở cửa' : 'Entry là mức chờ'} ${fmtL(s.e)}. ${enNote()}`);
+}
+let mks = null;
+function syncMarks() {   // mũi tên Mua, Bán ở nến lệnh chờ khớp, chấm TP hoặc SL ở nến lệnh kết thúc; chỉ tính các nến đang hiện (phát lại không lộ tương lai)
+  if (!mks || !V) return;
+  const n = shown(), st = V.st, out = [];
+  for (let k = 0; k < V.raw.en.trades.length; k++) {
+    const tr = V.raw.en.trades[k], i = tr.j - st, x = tr.x - st, up = tr.sd > 0;
+    if (i >= n) break;
+    if (i >= 0) out.push({ time: V.times[i], position: up ? 'belowBar' : 'aboveBar', shape: up ? 'arrowUp' : 'arrowDown', color: up ? C.up : C.down, text: up ? 'Mua' : 'Bán', size: 1.25, id: 'en:' + k });
+    if (tr.x >= 0 && x >= 0 && x < n) { const win = tr.out === 'TP'; out.push({ time: V.times[x], position: win === up ? 'aboveBar' : 'belowBar', shape: 'circle', color: win ? C.up : C.down, text: tr.out, size: 0.6, id: 'ex:' + k }); }
+  }
+  mks.setMarkers(out);
+}
+function onChartClick(p) {   // bấm vào mũi tên (hoặc chữ Mua, Bán cạnh nó): vẽ lại lệnh đó
+  if (tool !== 'cursor' || R.picking || drag || !mks || !p || !p.point || p.logical == null || (p.paneIndex || 0) !== 0) return;
+  const i = Math.round(p.logical), j = V.st + i;
+  if (i < 0 || i >= shown()) return;
+  const k = V.raw.en.fill[j];
+  if (k < 0) return;
+  const d = V.raw.en.trades[k].sd, y = cs.priceToCoordinate(S.type === 'line' ? V.D.c[j] : d > 0 ? V.D.l[j] : V.D.h[j]);   // biểu đồ đường: mũi tên bám giá đóng cửa
+  if (y == null) return;
+  const dy = d > 0 ? p.point.y - y : y - p.point.y;
+  if (dy > -4 && dy < 46) placeTrade(k);
+}
+function paintOrder(ctx, size, d, on) {
+  const P = paneBy('price');
+  if (!P) return;
+  const I = ordInfo(d), yE = P.s.priceToCoordinate(I.e), yS = P.s.priceToCoordinate(I.sl), yT = P.s.priceToCoordinate(I.tp), xs = xOfL(tToL(d.a.t));
+  if (yE == null || yS == null || yT == null || xs == null) return;
+  const x1 = size.width, x0 = clamp(Math.round(xs), 0, x1 - 24);
+  ctx.fillStyle = rgba(C.down, on ? .2 : .13); ctx.fillRect(x0, Math.min(yE, yS), x1 - x0, Math.abs(yS - yE));
+  ctx.fillStyle = rgba(C.up, on ? .2 : .13); ctx.fillRect(x0, Math.min(yE, yT), x1 - x0, Math.abs(yT - yE));
+  const hl = (y, col) => { ctx.strokeStyle = col; ctx.lineWidth = on ? 2 : 1.5; ctx.beginPath(); ctx.moveTo(x0, y); ctx.lineTo(x1, y); ctx.stroke(); };
+  hl(yT, C.up); hl(yS, C.down); hl(yE, C.mute);
+  if (I.risk <= 0) return;
+  const narrow = size.width < 560, a = ordAtr(d), od = SY().od;
+  const labs = [
+    { y: yT, bg: C.up, t: `TP ${fmt(I.tp, od)} (${pct((I.tp - I.e) / I.e)}) · +${fmtU(S.p.risk * I.r)} USDT · ${fmtR(I.r)}` },
+    { y: yE, bg: C.xlab, t: `${I.long ? 'MUA' : 'BÁN'} ${fmt(I.e, od)} · ${fmtQ(I.qty)} ${SY().unit}${narrow ? '' : ` ≈ ${fmtU(I.notional)} USDT`}` },
+    { y: yS, bg: C.down, t: `SL ${fmt(I.sl, od)} (${pct((I.sl - I.e) / I.e)}${a && !narrow ? ` · ${fmt(I.risk / a, 1)} ATR ${S.p.sl[1]}` : ''}) · −${fmtU(S.p.risk)} USDT` }
+  ].sort((u, v) => u.y - v.y);
+  const gap = PILL_H + 2;   // nhãn sát nhau thì đẩy ra cho khỏi đè
+  for (let k = 1; k < 3; k++) if (labs[k].y - labs[k - 1].y < gap) labs[k].y = labs[k - 1].y + gap;
+  const over = labs[2].y - (size.height - PILL_H / 2 - 1);
+  if (over > 0) for (const L of labs) L.y -= over;
+  if (on) for (const [y, col] of [[yT, C.up], [yE, C.mute], [yS, C.down]]) knob(ctx, x0 + 10, y, col);
+  for (const L of labs) pill(ctx, L.t, x1 - 4, clamp(L.y, PILL_H / 2 + 1, size.height - PILL_H / 2 - 1), L.bg, '#ffffff', 'right');
+}
+function orderAxis() {   // nhãn giá TP, Entry, SL trên trục giá, như TradingView
+  const d = draft && draft.type === 'order' ? draft : drawings.find(x => x.type === 'order'), P = paneBy('price');
+  if (!d || !P || !V || !chart) return NOAX;
+  const I = ordInfo(d);
+  if (I.risk <= 0) return NOAX;
+  const v = (p, col) => ({ coordinate: () => { const y = P.s.priceToCoordinate(p); return y == null ? -1e4 : y; }, text: () => fmtP(p), textColor: () => '#ffffff', backColor: () => col });
+  return [v(I.tp, C.up), v(I.e, C.xlab), v(I.sl, C.down)];
+}
+function paintDrawings(ctx, size, key) {
+  if (!V || !chart) return;
+  const P = paneBy(key);
+  if (!P) return;
+  const all = (draft ? drawings.concat([draft]) : drawings).filter(d => d.pane === key);
+  for (const d of all) {
+    const col = C.dw[d.color] || C.dblue, on = d.id === sel || d === draft;
+    ctx.save();
+    if (d.type === 'order') { paintOrder(ctx, size, d, on); ctx.restore(); continue; }
+    ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = on ? 2.5 : 2; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    if (d.type === 'hline') {
+      const y = P.s.priceToCoordinate(d.a.p);
+      if (y != null) {
+        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(size.width, y); ctx.stroke();
+        pill(ctx, P.f(d.a.p), size.width - 4, y, col, C.bg, 'right');
+        if (on) knob(ctx, size.width / 2, y, col);
+      }
+    } else {
+      const A = xy(d.a, key), B = xy(d.b, key);
+      if (A && B) {
+        const len = Math.hypot(B.x - A.x, B.y - A.y);
+        if (d.type === 'arrow' && len > 1) {
+          const ux = (B.x - A.x) / len, uy = (B.y - A.y) / len, hl = Math.min(15, len * 0.6), wv = hl * 0.45;
+          ctx.beginPath(); ctx.moveTo(A.x, A.y); ctx.lineTo(B.x - ux * hl * 0.8, B.y - uy * hl * 0.8); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(B.x, B.y); ctx.lineTo(B.x - ux * hl - uy * wv, B.y - uy * hl + ux * wv); ctx.lineTo(B.x - ux * hl + uy * wv, B.y - uy * hl - ux * wv); ctx.closePath(); ctx.fill();
+          tailLabel(ctx, barsLabel(d), A, B, col, size);
+        } else {
+          ctx.beginPath(); ctx.moveTo(A.x, A.y); ctx.lineTo(B.x, B.y); ctx.stroke();
+          if (on && len > 30) midLabel(ctx, barsLabel(d), A, B, col, size);
+        }
+        if (on) { knob(ctx, A.x, A.y, col); knob(ctx, B.x, B.y, col); }
+      }
+    }
+    ctx.restore();
+  }
+}
+function paintPick(ctx, size, main) {
+  if (!R.picking || pickX == null) return;
+  ctx.save();
+  ctx.fillStyle = rgba(C.acc, .08);
+  ctx.fillRect(pickX, 0, size.width - pickX, size.height);
+  ctx.strokeStyle = C.acc; ctx.lineWidth = 1.5; ctx.setLineDash([5, 4]);
+  ctx.beginPath(); ctx.moveTo(pickX + 0.5, 0); ctx.lineTo(pickX + 0.5, size.height); ctx.stroke();
+  ctx.setLineDash([]);
+  if (main) pill(ctx, 'Phát lại từ đây', pickX + (pickX > size.width - 130 ? -6 : 6), size.height - 16, C.acc, '#ffffff', pickX > size.width - 130 ? 'right' : 'left');
+  ctx.restore();
+}
+function segDist(p, a, b) {
+  const dx = b.x - a.x, dy = b.y - a.y, L = dx * dx + dy * dy;
+  const t = L ? clamp(((p.x - a.x) * dx + (p.y - a.y) * dy) / L, 0, 1) : 0;
+  return Math.hypot(p.x - (a.x + t * dx), p.y - (a.y + t * dy));
+}
+const TOUCH = matchMedia('(pointer:coarse)').matches ? 2 : 1;   // đầu ngón tay to hơn mũi chuột: vùng bắt hình rộng gấp đôi
+function hitTest(key, x, y) {
+  const P = { x, y }, S0 = paneBy(key);
+  if (!S0) return null;
+  for (let i = drawings.length - 1; i >= 0; i--) {
+    const d = drawings[i];
+    if (d.pane !== key) continue;
+    if (d.type === 'order') {
+      const I = ordInfo(d), yE = S0.s.priceToCoordinate(I.e), yS = S0.s.priceToCoordinate(I.sl), yT = S0.s.priceToCoordinate(I.tp), xs = xOfL(tToL(d.a.t));
+      if (yE == null || yS == null || yT == null || xs == null || x < Math.min(Math.max(0, xs), P0w(key) - 24) - 6) continue;
+      if (Math.abs(y - yS) <= 6 * TOUCH) return { id: d.id, part: 'sl' };
+      if (Math.abs(y - yT) <= 6 * TOUCH) return { id: d.id, part: 'tp' };
+      if (Math.abs(y - yE) <= 6 * TOUCH) return { id: d.id, part: 'e' };
+      if (d.id === sel && y > Math.min(yS, yT) && y < Math.max(yS, yT)) return { id: d.id, part: 'body' };
+      continue;
+    }
+    if (d.type === 'hline') { const yy = S0.s.priceToCoordinate(d.a.p); if (yy != null && Math.abs(yy - y) <= 6 * TOUCH) return { id: d.id, part: 'body' }; continue; }
+    const A = xy(d.a, key), B = xy(d.b, key);
+    if (!A || !B) continue;
+    if (Math.hypot(A.x - x, A.y - y) <= 9 * TOUCH) return { id: d.id, part: 'a' };
+    if (Math.hypot(B.x - x, B.y - y) <= 9 * TOUCH) return { id: d.id, part: 'b' };
+    if (segDist(P, A, B) <= 6 * TOUCH) return { id: d.id, part: 'body' };
+  }
+  return null;
+}
+const byId = id => drawings.find(d => d.id === id);
+const P0w = key => { const P = paneBy(key); return P && chart ? chart.paneSize(P.idx).width : 0; };
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+function pushHist(snap) { hist.push(snap || JSON.stringify(drawings)); if (hist.length > 100) hist.shift(); }
+function commit() {
+  const d = draft;
+  draft = null; downAt = null;
+  if (!d) return;
+  if (d.type === 'order') {
+    const P = paneBy('price'), yA = P && P.s.priceToCoordinate(d.a.p), yB = P && P.s.priceToCoordinate(d.b.p);
+    if (yA == null || yB == null || Math.abs(yA - yB) < 3 || d.a.p === d.b.p) { setTool('cursor'); redraw(); return; }
+    pushHist(); drawings = drawings.filter(x => x.type !== 'order'); drawings.push(d); sel = d.id; saveDrawings(); setTool('cursor'); redraw();
+    return;
+  }
+  if (d.type !== 'hline') { const A = xy(d.a, d.pane), B = xy(d.b, d.pane); if (!A || !B || Math.hypot(A.x - B.x, A.y - B.y) < 3) { setTool('cursor'); redraw(); return; } }
+  pushHist(); drawings.push(d); sel = d.id; saveDrawings(); setTool('cursor'); redraw();
+}
+function undo() { if (!hist.length) return; drawings = JSON.parse(hist.pop()); sel = null; draft = null; saveDrawings(); syncRail(); redraw(); }
+function delSel() { if (!sel) return; pushHist(); drawings = drawings.filter(d => d.id !== sel); sel = null; saveDrawings(); syncRail(); redraw(); }
+let clearArm = 0;
+function clearAll() {
+  if (!drawings.length) return;
+  if (Date.now() - clearArm > 3000) { clearArm = Date.now(); flash('Bấm nút xóa tất cả lần nữa để xóa mọi hình vẽ.'); return; }
+  clearArm = 0; pushHist(); drawings = []; sel = null; saveDrawings(); syncRail(); redraw(); flash('Đã xóa mọi hình vẽ. Bấm Hoàn tác nếu lỡ tay.');
+}
+
+/* ---------- biểu đồ ---------- */
+let chart = null, cs = null, SER = [], LG = [], PANES = [], pickLayers = [], lastPL = null;
+const RSI_RANGE = () => ({ priceRange: { minValue: 0, maxValue: 100 } });
+// bấm đúp trục giá: thư viện tự đưa trục đó về tự co giãn; bấm đúp trục thời gian: trang tự xử lý (về khung mặc định)
+const DBL = { time: false, price: true };
+function lockChart(on) {
+  if (!chart) return;
+  chart.applyOptions(on
+    ? { handleScroll: { mouseWheel: true, pressedMouseMove: false, horzTouchDrag: false, vertTouchDrag: false }, handleScale: { mouseWheel: true, pinch: false, axisPressedMouseMove: true, axisDoubleClickReset: DBL } }
+    : { handleScroll: { mouseWheel: true, pressedMouseMove: true, horzTouchDrag: true, vertTouchDrag: false }, handleScale: { mouseWheel: true, pinch: true, axisPressedMouseMove: true, axisDoubleClickReset: DBL } });
+  $('#wrap').classList.toggle('locked', on);
+}
+
+/* ---------- nút auto: đưa biểu đồ về dạng mặc định như TradingView ---------- */
+let defRange = null;      // null: khung lúc mở trang; hoặc khoảng vừa bấm ở thanh dưới ('3m', '6m', 'ytd', '1y', '2y', 'all')
+let timeAuto = true;      // trục thời gian chưa bị phóng to, thu nhỏ hay kéo bằng tay kể từ lần về mặc định gần nhất
+let ptrDown = false, userAt = -1e9, progN = 0, lastTS = null;
+function afterFrames(n, fn) { const tick = () => (--n > 0 ? requestAnimationFrame(tick) : fn()); requestAnimationFrame(tick); }
+// trang tự đặt khung (không phải người dùng kéo). Thư viện áp khung ở lần vẽ kế tiếp, nên đánh dấu trong vài khung hình
+function setLR(r) { progN++; afterFrames(4, () => { progN--; }); chart.timeScale().setVisibleLogicalRange(r); }
+// đặt khung mặc định; đặt lại lần nữa khi trục giá đã đo lại bề rộng (trục giá rộng, hẹp đi làm lệch khung chừng nửa nến)
+function goDefault() {
+  const go = () => { if (defRange) rangeView(defRange); else initialRange(); };
+  go(); afterFrames(3, () => { if (chart && V && timeAuto) go(); });
+}
+function priceAuto() {
+  if (!chart) return true;
+  return chart.panes().every((p, i) => { try { return chart.priceScale('right', i).options().autoScale !== false; } catch (e) { return true; } });
+}
+function autoPrice() { if (chart) chart.panes().forEach((p, i) => { try { chart.priceScale('right', i).applyOptions({ autoScale: true }); } catch (e) {} }); }
+// Thư viện chỉ đo lại bề rộng trục giá khi vẽ lại toàn bộ biểu đồ, nên trục vừa về tự co giãn có thể giữ bề rộng lúc đang kéo giãn
+// (rộng hơn vài px, khung thời gian lệch chừng một nến). Khi khoảng giá đã co giãn xong thì áp lại tuỳ chọn để trục đo lại;
+// reframe: thao tác vừa đưa khung thời gian về mặc định, nên đặt lại khung theo bề rộng mới.
+function remeasureAxes(reframe) {
+  afterFrames(2, () => {
+    if (!chart) return;
+    chart.panes().forEach((p, i) => { if (paneAuto(i)) try { chart.priceScale('right', i).applyOptions({ autoScale: true }); } catch (e) {} });
+    afterFrames(2, () => { if (chart && V && reframe && timeAuto) goDefault(); syncAuto(); });
+  });
+}
+function syncAuto() { $('#bAuto').setAttribute('aria-pressed', String(!!chart && timeAuto && priceAuto())); syncPaneBtns(); }
+
+/* nút "auto" nhỏ của từng ô. Ô MACD, RSI: hiện khi trục giá của ô bị kéo giãn, bấm thì trục ô đó tự co giãn lại.
+   Ô giá: hiện cả khi khung thời gian bị phóng to, thu nhỏ hay kéo (khung thời gian dùng chung cho mọi ô), bấm thì về khung mặc định. */
+const RST_ICON = '<svg viewBox="0 0 14 14" aria-hidden="true"><path d="M2.7 7.2A4.4 4.4 0 1 0 4.1 3.9"/><path d="M2.3 1.9v2.8h2.8"/></svg>';
+function paneAuto(i) { try { return chart.priceScale('right', i).options().autoScale !== false; } catch (e) { return true; } }
+const paneName = P => P.key === 'price' ? 'ô giá' : P.key === 'rsi' ? 'ô RSI' : 'ô ' + MNAME[P.key];
+function resetPane(i) {
+  if (!chart || !V) return;
+  try { chart.priceScale('right', i).applyOptions({ autoScale: true }); } catch (e) {}
+  const re = i === 0 && !timeAuto;
+  if (re) { timeAuto = true; goDefault(); }
+  remeasureAxes(re);
+  syncAuto();
+}
+function syncPaneBtns() {
+  const box = $('#rsts'), keep = [];
+  if (chart && V) {
+    const ps = chart.panes(), wr = $('#wrap').getBoundingClientRect(), cr = $('#chart').getBoundingClientRect();
+    for (let i = 0; i < ps.length && i < PANES.length; i++) {
+      if (i === 0 ? paneAuto(0) && timeAuto : paneAuto(i)) continue;
+      const el = ps[i].getHTMLElement();
+      if (!el) continue;
+      const r = el.getBoundingClientRect(), P = PANES[i];
+      let b = box.querySelector(`[data-pane="${i}"]`);
+      if (!b) {
+        b = document.createElement('button');
+        b.type = 'button'; b.className = 'rst'; b.dataset.pane = String(i);
+        b.innerHTML = RST_ICON + '<span>auto</span>';
+        b.addEventListener('click', () => resetPane(Number(b.dataset.pane)));
+        box.append(b);
+      }
+      b.title = i === 0 ? 'Đưa ô giá về mặc định: khung thời gian như lúc mở trang, trục giá tự co giãn' : `Đưa trục của ${paneName(P)} về tự co giãn vừa ô`;
+      b.setAttribute('aria-label', 'Về mặc định: ' + paneName(P));
+      b.style.right = Math.max(2, cr.right - wr.right + 4) + 'px';
+      b.style.top = Math.max(r.top - wr.top + 2, r.bottom - wr.top - 26) + 'px';
+      keep.push(b);
+    }
+  }
+  for (const b of [...box.children]) if (!keep.includes(b)) b.remove();
+}
+function applyAuto() {
+  if (!chart || !V) return;
+  autoPrice(); goDefault(); timeAuto = true; syncAuto(); remeasureAxes(true);
+}
+// khung thời gian đổi: chỉ tính là người dùng phóng to, thu nhỏ hay kéo khi độ rộng nến hoặc vị trí nến cuối đổi lúc tay đang thao tác
+// trên biểu đồ (đổi cỡ cửa sổ hay trục giá rộng ra không làm hai số này đổi)
+function onLR() {
+  if (!chart) return;
+  const ts = chart.timeScale(), cur = { bs: ts.options().barSpacing, ro: ts.scrollPosition() }, prev = lastTS;
+  lastTS = cur;
+  if (progN > 0 || !timeAuto || !prev || !(ptrDown || performance.now() - userAt < 400)) return;
+  if (Math.abs(cur.bs - prev.bs) > 1e-6 * Math.max(1, prev.bs) || Math.abs(cur.ro - prev.ro) > 0.01) { timeAuto = false; syncAuto(); }
+}
+function build(keep, anchor) {
+  const ts0 = chart && chart.timeScale();
+  const range = keep && ts0 ? ts0.getVisibleLogicalRange() : null;
+  if (chart) { chart.remove(); chart = null; }
+  lastPL = null;
+  chart = LWC.createChart($('#chart'), {
+    autoSize: true,
+    layout: { background: { type: LWC.ColorType.Solid, color: C.bg }, textColor: C.ink, fontFamily: FONT, fontSize: 12, attributionLogo: true, panes: { separatorColor: C.line, separatorHoverColor: rgba(C.acc, .18), enableResize: true } },
+    grid: { vertLines: { color: C.grid }, horzLines: { color: C.grid } },
+    crosshair: { mode: LWC.CrosshairMode.Normal, vertLine: { color: C.mute, style: LWC.LineStyle.LargeDashed, width: 1, labelBackgroundColor: C.xlab }, horzLine: { color: C.mute, style: LWC.LineStyle.LargeDashed, width: 1, labelBackgroundColor: C.xlab } },
+    rightPriceScale: { borderColor: C.line },
+    timeScale: { borderColor: C.line, timeVisible: false, secondsVisible: false, rightOffset: 6, barSpacing: 8, minBarSpacing: 0.5, tickMarkFormatter: tickLabel },
+    localization: { locale: 'vi-VN', timeFormatter: barLabel },
+    handleScroll: { vertTouchDrag: false }
+  });
+  SER = [];
+  if (S.show.atr) {
+    // như TradingView: ±3 ATR rõ nhất, ±2 và ±1 nhạt dần, EMA tím; bản 12 vẽ mảnh hơn cho nến nổi bật, dễ đọc
+    const base = { priceFormat: F_PRICE, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false };
+    const look = { 3: [C.chu, 1, .85], 2: [C.chu, 1, .5], 1: [C.chu, 1, .28], 0: [C.che, 2, .8], '-1': [C.chd, 1, .28], '-2': [C.chd, 1, .5], '-3': [C.chd, 1, .85] };
+    for (const k of CH) { const [col, w, al] = look[k]; SER.push({ s: chart.addSeries(LWC.LineSeries, { ...base, color: al < 1 ? rgba(col, al) : col, lineWidth: w }, 0), k: 'ch' + k }); }
+  }
+  const dot = { priceFormat: F_PRICE, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false, lineVisible: false, pointMarkersVisible: true, pointMarkersRadius: 1.6 };
+  if (S.show.dots) {
+    if (S.o.side !== 'long') SER.push({ s: chart.addSeries(LWC.LineSeries, { ...dot, color: rgba(C.chd, .6) }, 0), k: 'dotS' });
+    if (S.o.side !== 'short') SER.push({ s: chart.addSeries(LWC.LineSeries, { ...dot, color: rgba(C.chu, .7) }, 0), k: 'dotL' });
+  }
+  if (S.show.en && V.raw.en.up) SER.push({ s: chart.addSeries(LWC.LineSeries, { ...dot, color: C.ent, pointMarkersRadius: 2 }, 0), k: 'ent' });   // chấm Entry: xanh dương, to hơn chấm SL một chút
+  if (S.type === 'line') {
+    cs = chart.addSeries(LWC.LineSeries, { color: C.lineC, lineWidth: 2, priceFormat: F_PRICE, priceLineStyle: LWC.LineStyle.Dotted, crosshairMarkerRadius: 4 }, 0);
+    SER.push({ s: cs, k: 'close' });
+  } else {
+    // nến tăng: viền đen, lõi trắng; nến giảm: viền đen, lõi đen (chế độ tối thì đảo sáng tối để còn nhìn thấy)
+    cs = chart.addSeries(LWC.CandlestickSeries, { upColor: C.cup, downColor: C.cdn, borderVisible: true, borderUpColor: C.edge, borderDownColor: C.edge, wickUpColor: C.edge, wickDownColor: C.edge, priceFormat: F_PRICE, lastValueVisible: false, priceLineVisible: false }, 0);
+    SER.push({ s: cs, k: 'candles' });
+  }
+  mks = S.show.en && V.raw.en.up ? LWC.createSeriesMarkers(cs, [], { autoScale: true }) : null;
+  // Lưu ý: applyOptions trên trục 'right' của một ô cũng ghi vào tùy chọn chung của biểu đồ, nên ô tạo sau sẽ thừa hưởng.
+  // Vì vậy mỗi ô MACD, RSI bên dưới phải tự đặt lại mode thường, kẻo thang log của ô giá lan sang (lỗi có tới bản 18).
+  const PM = { top: 0.08, bottom: S.show.vol ? 0.2 : 0.06 };
+  cs.priceScale().applyOptions({ mode: S.log ? LWC.PriceScaleMode.Logarithmic : LWC.PriceScaleMode.Normal, scaleMargins: PM });
+  if (S.show.vol) {
+    const v = chart.addSeries(LWC.HistogramSeries, { priceScaleId: 'vol', priceFormat: { type: 'volume' }, lastValueVisible: false, priceLineVisible: false }, 0);
+    chart.priceScale('vol', 0).applyOptions({ scaleMargins: { top: 0.82, bottom: 0 }, visible: false });
+    SER.push({ s: v, k: 'vol' });
+  }
+  if (S.show.sma) {
+    const common = { lineWidth: 1, priceFormat: F_PRICE, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false };
+    SER.push({ s: chart.addSeries(LWC.LineSeries, { ...common, color: C.sma1 }, 0), k: 'sma1' });
+    SER.push({ s: chart.addSeries(LWC.LineSeries, { ...common, color: C.sma2 }, 0), k: 'sma2' });
+  }
+  PANES = [{ key: 'price', s: cs, f: fmtP }];
+  let pi = 0;
+  for (const k of MK) {
+    if (!S.show[k]) continue;
+    pi++;
+    const h = chart.addSeries(LWC.HistogramSeries, { priceFormat: F_IND, lastValueVisible: true, priceLineVisible: false }, pi);
+    h.priceScale().applyOptions({ mode: LWC.PriceScaleMode.Normal, scaleMargins: PM });
+    h.createPriceLine({ price: 0, color: rgba(C.mute, .5), lineWidth: 1, lineStyle: LWC.LineStyle.Dotted, axisLabelVisible: false });
+    SER.push({ s: h, k: k + 'h' });
+    PANES.push({ key: k, s: h, f: fmtI });
+  }
+  if (S.show.rsi) {
+    pi++;
+    const r = chart.addSeries(LWC.LineSeries, { color: C.rsi, lineWidth: S.o.w, priceFormat: F_RSI, priceLineVisible: false, lastValueVisible: true, crosshairMarkerVisible: false, autoscaleInfoProvider: RSI_RANGE }, pi);
+    r.priceScale().applyOptions({ mode: LWC.PriceScaleMode.Normal, scaleMargins: { top: 0.1, bottom: 0.1 } });
+    r.createPriceLine({ price: S.p.ob, color: C.mute, lineWidth: 1, lineStyle: LWC.LineStyle.Dashed, axisLabelVisible: false });
+    r.createPriceLine({ price: S.p.os, color: C.mute, lineWidth: 1, lineStyle: LWC.LineStyle.Dashed, axisLabelVisible: false });
+    if (S.o.mid) r.createPriceLine({ price: 50, color: rgba(C.mute, .45), lineWidth: 1, lineStyle: LWC.LineStyle.Dotted, axisLabelVisible: false });
+    r.attachPrimitive(new RsiLayer(r));
+    SER.push({ s: r, k: 'rsi' });
+    if (S.o.ma !== 'none' && V.arr.rsima) {
+      const m = chart.addSeries(LWC.LineSeries, { color: C.rsima, lineWidth: 1, priceFormat: F_RSI, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false, autoscaleInfoProvider: RSI_RANGE }, pi);
+      SER.push({ s: m, k: 'rsima' });
+    }
+    PANES.push({ key: 'rsi', s: r, f: x => fmt(x, 2) });
+  }
+  PANES.forEach((P, i) => { P.idx = i; });
+  const ps = chart.panes();
+  ps[0].setStretchFactor(pi === 0 ? 1 : Math.max(3, pi * 1.5));
+  for (let i = 1; i < ps.length; i++) ps[i].setStretchFactor(1);
+  setAll(shown());
+  layers = PANES.map(P => { const L = new DrawLayer(P.key); P.s.attachPrimitive(L); return L; });
+  pickLayers = ps.map((p, i) => { const L = new PickLayer(i === 0); p.attachPrimitive(L); p.attachPrimitive(new YearLayer()); return L; });
+  // hình đang vẽ, đang kéo hoặc đang chọn nằm ở ô vừa bị ẩn thì bỏ
+  drag = null;
+  if (draft && !paneBy(draft.pane)) { draft = null; downAt = null; }
+  if (sel && !paneBy((byId(sel) || {}).pane)) sel = null;
+  const ts = chart.timeScale();
+  lastTS = null;
+  if (range) setLR(range);
+  else if (anchor && anchor.lr) {   // quay lại mã đã xem: đặt lại đúng đoạn cũ; đặt lần nữa khi trục giá đã đo xong bề rộng (như goDefault)
+    const c = chart, lr = anchor.lr;
+    setLR(lr); afterFrames(3, () => { if (chart === c && V && !timeAuto && !ptrDown) setLR(lr); });
+  } else if (anchor && anchor.tR != null) {
+    const last = shown() - 1;
+    let r = Math.min(tToL(anchor.tR), last), l = tToL(anchor.tL), span = r - l;
+    if (!(span >= 12 && span <= 2500)) { span = Math.min(defaultBars(), last + 1); l = r - span; }
+    setLR({ from: l, to: r + 6 });
+  } else goDefault();
+  chart.subscribeCrosshairMove(onCross);
+  chart.subscribeClick(onChartClick);
+  ts.subscribeSizeChange(placeLegends);
+  ts.subscribeVisibleLogicalRangeChange(onLR);
+  makeLegends(PANES);
+  updLegends(null);
+  lockChart(tool !== 'cursor');
+  syncRail();
+  syncAuto();
+  requestAnimationFrame(() => requestAnimationFrame(placeLegends));
+}
+function defaultBars() { const w = ($('#chart').clientWidth || 900) - 70; return Math.max(60, Math.floor(w / 7)); }
+function initialRange() {
+  const n = shown(), k = Math.min(defaultBars(), n + 2);
+  setLR({ from: n - k, to: n - 1 + 6 });
+}
+function rangeView(kind) {
+  const n = shown(), last = V.times[n - 1];
+  if (kind === 'all') { setLR({ from: -n * 0.012 - 2, to: n - 1 + n * 0.012 + 4 }); return; }
+  const d = dt(last), back = { '3m': 3, '6m': 6, '1y': 12, '2y': 24 }[kind];
+  const t0 = kind === 'ytd' ? Date.UTC(d.y, 0, 1) / 1000 : Date.UTC(d.y, d.m - 1 - back, d.d) / 1000;
+  const from = Math.max(-1, tToL(t0) - 0.5);
+  setLR({ from, to: n - 1 + Math.max(3, (n - 1 - from) * 0.03) });
+}
+// nút khoảng thời gian ở thanh dưới: đổi khung và lấy khung đó làm mặc định cho nút auto
+function setRange(kind) {
+  if (!chart || !V) return;
+  defRange = kind;
+  applyAuto();
+}
+function setAll(n) {
+  for (const { s, k } of SER) { const a = V.arr[k]; s.setData(n >= a.length ? a : a.slice(0, n)); }
+  updLastPL(); syncMarks();
+}
+function updLastPL() {   // nhãn giá cuối: xanh nếu nến cuối tăng, đỏ nếu giảm
+  if (!cs || !V || S.type !== 'candle') return;
+  const n = shown(), j = V.st + n - 1, D = V.D, col = D.c[j] >= D.o[j] ? C.up : C.down;
+  const o = { price: D.c[j], color: col, lineWidth: 1, lineStyle: LWC.LineStyle.Dotted, lineVisible: true, axisLabelVisible: true, axisLabelColor: col, axisLabelTextColor: '#ffffff', title: '' };
+  if (lastPL) lastPL.applyOptions(o); else lastPL = cs.createPriceLine(o);
+}
+function onCross(p) {
+  const i = p && p.point && p.logical != null ? Math.round(p.logical) : null;
+  updLegends(i);
+}
+
+/* ---------- chú thích từng ô ---------- */
+const ICON = {
+  gear: '<svg class="i" viewBox="0 0 20 20"><path d="M3 5h8M15 5h2M3 10h2M9 10h8M3 15h10"/><circle cx="13" cy="5" r="2"/><circle cx="7" cy="10" r="2"/><circle cx="15" cy="15" r="2"/></svg>',
+  x: '<svg class="i" viewBox="0 0 20 20"><path d="M5.5 5.5l9 9M14.5 5.5l-9 9"/></svg>',
+  eye: '<svg class="i" viewBox="0 0 20 20"><path d="M2 10Q10 2 18 10Q10 18 2 10z"/><circle cx="10" cy="10" r="2.6"/></svg>',
+  eyeOff: '<svg class="i" viewBox="0 0 20 20"><path d="M2 10Q10 2 18 10Q10 18 2 10z"/><circle cx="10" cy="10" r="2.6"/><path d="M4 16.5L16 3.5"/></svg>',
+  up: '<svg class="i" viewBox="0 0 20 20"><path d="M5.5 12.5L10 8l4.5 4.5"/></svg>',
+  down: '<svg class="i" viewBox="0 0 20 20"><path d="M5.5 8L10 12.5 14.5 8"/></svg>'
+};
+function mk(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+function kv(row, label, cls) { const s = mk('span', cls || ''); s.append(mk('span', 'k', label + ' ')); const v = mk('em'); s.append(v); row.append(s); return v; }
+function lbtn(title, icon, fn) { const b = mk('button', 'lb'); b.type = 'button'; b.title = title; b.setAttribute('aria-label', title); b.innerHTML = ICON[icon]; b.addEventListener('click', fn); return b; }
+const gearBtn = () => { const b = lbtn('Thông số', 'gear', e => openPop('pSet', e.currentTarget)); b.classList.add('gr'); return b; };
+const hideBtn = (k, name) => lbtn('Ẩn ' + name, 'x', () => { S.show[k] = false; save(); syncTop(); if (V) build(true); });
+// nút con mắt: bấm để ẩn, bấm lần nữa để hiện
+const eyeBtn = (k, name) => lbtn((S.show[k] ? 'Ẩn ' : 'Hiện ') + name, S.show[k] ? 'eye' : 'eyeOff', () => { S.show[k] = !S.show[k]; save(); syncTop(); if (V) build(true); });
+function makeLegends(panes) {
+  const box = $('#lgs');
+  box.textContent = '';
+  LG = [];
+  for (let pi = 0; pi < panes.length; pi++) {
+    const key = panes[pi].key, el = mk('div', 'lg');
+    let upd;
+    if (key === 'price') {
+      const r1 = mk('div', 'lr');
+      r1.append(mk('span', 'tt', `${SY().name} · ${TFS[S.tf].short} · Binance`));
+      // nút thu gọn (ngay sau tên mã, trước các con số để không bị đẩy xuống dòng): chỉ giữ dòng giá và dòng Entry, ẩn các dòng
+      // kênh, chấm SL, SMA, khối lượng cho thoáng biểu đồ. Điện thoại thu gọn sẵn; đã bấm nút thì trang nhớ theo lựa chọn đó.
+      const min = lgMin();
+      r1.append(lbtn(min ? 'Mở đủ các dòng chú thích' : 'Thu gọn chú thích', min ? 'down' : 'up', () => {
+        S.o.lg = lgMin() ? 'full' : 'min'; save(); makeLegends(PANES); updLegends(null); requestAnimationFrame(placeLegends);
+      }));
+      const o = kv(r1, 'Mở', 'x'), h = kv(r1, 'Cao', 'x'), l = kv(r1, 'Thấp', 'x'), c = kv(r1, 'Đóng'), chg = mk('em');
+      c.previousSibling.classList.add('x');   // màn hẹp chỉ còn giá đóng cửa nên bỏ chữ "Đóng" cho giá và mức thay đổi nằm trên một dòng
+      const cg = mk('span', 'cg'); cg.append(chg); c.parentNode.append(' ', cg);
+      if (min) el.classList.add('min');
+      el.append(r1);
+      // các lớp vẽ trên ô giá (Entry, kênh ATR, chấm SL, SMA, khối lượng): nút con mắt ẩn, hiện như TradingView;
+      // lớp đang ẩn vẫn giữ dòng chú thích (chữ mờ, không có số) để bấm con mắt hiện lại
+      const ov = (k, name, label, pv, gear, cls) => {
+        const r = mk('div', 'lr' + (cls ? ' ' + cls : '') + (S.show[k] ? '' : ' off'));
+        r.append(typeof label === 'string' ? mk('span', '', label) : label);
+        if (pv) r.append(mk('span', 'pv x', pv));
+        r.append(eyeBtn(k, name));
+        if (gear) r.append(gearBtn());
+        el.append(r);
+        return S.show[k] ? r : null;
+      };
+      let r;
+      // Entry theo Elder đứng ngay dưới dòng giá: kế hoạch của nến đang trỏ (chờ mua, chờ bán ở đâu, SL, TP) hoặc lý do đứng ngoài
+      let eS = null, eLv = null, eE = null, eSL = null, eTP = null, eRR = null, eB = null;
+      if (!V.raw.en.up) {   // khung tháng: không có khung lớn hơn để lọc chiều, nên không tính Entry; ghi một dòng ngắn cho khỏi thắc mắc
+        const r0 = mk('div', 'lr keep'); r0.append(mk('span', '', 'Entry'), mk('span', 'k', 'chỉ tính ở khung 1D và 1W')); el.append(r0);
+      } else if ((r = ov('en', 'Entry theo Elder', 'Entry', `TP ±${S.p.en[0]} ATR · ${fmtK(S.p.en[1])}R`, true, 'keep'))) {
+        eB = mk('button', 'lt', 'Vẽ lệnh'); eB.type = 'button'; eB.addEventListener('click', placePlan); r.append(eB);   // trước dòng trạng thái: nút đứng yên khi rê chuột
+        eS = mk('em'); r.append(eS);
+        eLv = mk('span', 'lv');
+        eE = mk('em', 'c-ent'); eLv.append(eE);
+        eLv.append(mk('span', 'k', ' SL ')); eSL = mk('em', 'c-chd'); eLv.append(eSL);
+        eLv.append(mk('span', 'k', ' TP ')); eTP = mk('em', 'c-chu'); eLv.append(eTP);
+        eRR = mk('span', 'k x'); eLv.append(eRR);
+        r.append(eLv);
+      }
+      let ch = null, dS = null, dL = null;
+      if ((r = ov('atr', 'kênh ATR', 'Kênh ATR', S.p.atr.join(' '), true))) {
+        ch = {};
+        for (const k of CH) {
+          const x = k === 1 || k === 2 || k === -1 || k === -2 ? ' x' : '';   // màn hẹp: chỉ giữ +3, EMA, −3
+          ch[k] = kv(r, k ? (k > 0 ? '+' : '−') + Math.abs(k) : 'EMA', x.trim());   // nhãn và số thành một cặp: xuống dòng thì đi cả cặp
+          ch[k].className = k > 0 ? 'c-chu' : k < 0 ? 'c-chd' : 'c-che';
+        }
+        ch.a = kv(r, 'ATR', 'x');
+      }
+      if ((r = ov('dots', 'chấm SL', 'Chấm SL', `${fmtK(S.p.sl[0])} ATR ${S.p.sl[1]}`, true))) {
+        if (S.o.side !== 'long') { r.append(mk('span', 'k' + (S.o.side === 'both' ? '' : ' x'), 'lệnh bán')); dS = mk('em', 'c-chd'); r.append(dS); }
+        if (S.o.side !== 'short') { r.append(mk('span', 'k' + (S.o.side === 'both' ? '' : ' x'), 'lệnh mua')); dL = mk('em', 'c-chu'); r.append(dL); }
+      }
+      let v = null, s1 = null, s2 = null;
+      if ((r = ov('sma', 'SMA', 'SMA', '', true))) {
+        const need = Math.min(S.p.sma[0], S.p.sma[1]);
+        if (V.D.N < need) r.append(mk('span', 'k', `chưa đủ ${need} nến ${TFS[S.tf].name}`));   // khung tháng mới có vài chục nến
+        else {
+          r.append(mk('span', 'k x', S.p.sma[0] + ':')); s1 = mk('em', 'c-sma1'); r.append(s1);
+          r.append(mk('span', 'k x', S.p.sma[1] + ':')); s2 = mk('em', 'c-sma2'); r.append(s2);
+        }
+      }
+      if ((r = ov('vol', 'khối lượng', 'Khối lượng', '', false, 'x'))) { v = mk('em'); r.append(v); }
+      const unit = ' ' + SY().unit;
+      upd = j => {
+        const D = V.D, cls = D.c[j] >= D.o[j] ? 'pos' : 'neg';
+        for (const [e, x] of [[o, D.o[j]], [h, D.h[j]], [l, D.l[j]], [c, D.c[j]]]) { e.textContent = fmtP(x); e.className = cls; }
+        const pc = j > 0 ? D.c[j - 1] : D.o[j], dv = D.c[j] - pc;
+        chg.textContent = `${dv >= 0 ? '+' : '−'}${fmtP(Math.abs(dv))} (${pct(dv / pc)})`; chg.className = dv >= 0 ? 'pos' : 'neg';
+        if (v) { v.textContent = fmt(D.v[j], 0) + unit; v.className = cls; }
+        if (s1) { const a = V.raw.sma1[j], b = V.raw.sma2[j]; s1.textContent = a === a ? fmtP(a) : '–'; s2.textContent = b === b ? fmtP(b) : '–'; }
+        if (ch) { const e = V.raw.ce[j], a = V.raw.ca[j]; for (const k of CH) ch[k].textContent = e === e && a === a ? fmtLv(e + k * a) : '–'; ch.a.textContent = fmtL(a); }
+        if (dS) dS.textContent = fmtL(V.raw.dotS[j]);
+        if (dL) dL.textContent = fmtL(V.raw.dotL[j]);
+        if (eS) {
+          // nến có mũi tên: lệnh đã khớp, ghi giá khớp; nến khác: mức chờ (giá mở cửa đã qua mức chờ thì vào được ngay ở giá mở cửa)
+          const E = V.raw.en, k = E.fill[j], tr = k >= 0 ? E.trades[k] : null, s = enPlan(j);
+          if (s) {
+            const e = tr ? tr.e : s.e, sl = tr ? tr.sl : s.sl, rr = tr ? tr.rr : s.rr;
+            eS.textContent = (s.long ? '▲ ' : '▼ ') + (tr ? (s.long ? 'Mua' : 'Bán') : s.gap ? (s.long ? 'Mua được ngay' : 'Bán được ngay') : (s.long ? 'Chờ mua' : 'Chờ bán'));
+            eS.className = s.long ? 'pos' : 'neg';
+            eE.textContent = fmtL(e); eSL.textContent = fmtL(sl); eTP.textContent = fmtL(s.tp);
+            eRR.textContent = ` lời gấp ${fmtK(Math.round(rr * 10) / 10)} lần lỗ`;
+          } else { eS.textContent = enWhy(j); eS.className = 'k'; }
+          eLv.hidden = !s;
+          const jl = V.st + shown() - 1, q = enPlan(jl);
+          eB.disabled = !q;
+          eB.title = q ? `Vẽ kế hoạch của ${barLabel(V.D.t[jl]).toLowerCase()}: ${q.long ? 'mua' : 'bán'} ở ${fmtL(q.e)}, SL ${fmtL(q.sl)}, TP ${fmtL(q.tp)}. Bấm vào một mũi tên trên biểu đồ để vẽ lại lệnh đã khớp ở nến đó.` : enWhy(jl) + '.';
+        }
+      };
+    } else if (key === 'rsi') {
+      const r1 = mk('div', 'lr');
+      r1.append(mk('span', '', 'RSI'), mk('span', 'pv', String(S.p.rsi)));
+      const v = mk('em', 'c-rsi'), z = mk('span', 'pv');
+      r1.append(gearBtn(), hideBtn('rsi', 'RSI'), v);
+      let mv = null;
+      if (V.raw.rsima) { r1.append(mk('span', 'k', `${S.o.ma.toUpperCase()} ${S.o.maLen}`)); mv = mk('em', 'c-rsima'); r1.append(mv); }
+      r1.append(z);
+      el.append(r1);
+      upd = j => {
+        const x = V.raw.rsi[j];
+        v.textContent = x === x ? fmt(x, 2) : '–';
+        z.textContent = x >= S.p.ob ? 'quá mua' : x <= S.p.os ? 'quá bán' : '';
+        if (mv) { const y = V.raw.rsima[j]; mv.textContent = y === y ? fmt(y, 2) : '–'; }
+      };
+    } else {
+      const r1 = mk('div', 'lr');
+      r1.append(mk('span', '', MNAME[key]), mk('span', 'pv', S.p[key].join(' ')));
+      const hv = mk('em');
+      r1.append(gearBtn(), hideBtn(key, MNAME[key]), hv);
+      el.append(r1);
+      upd = j => { const x = V.raw[key].h[j]; hv.textContent = x === x ? fmtI(x) : '–'; hv.style.color = x >= 0 ? C.hUp : C.hDn; };
+    }
+    box.append(el);
+    LG.push({ el, upd });
+  }
+}
+function updLegends(i) {
+  if (!V) return;
+  const n = shown();
+  if (i == null || i < 0 || i >= n) i = n - 1;
+  const j = V.st + i;
+  for (const L of LG) L.upd(j);
+}
+function placeLegends() {
+  if (!chart) return;
+  const wr = $('#wrap').getBoundingClientRect(), ps = chart.panes(), tops = [];
+  for (let i = 0; i < ps.length; i++) { const el = ps[i].getHTMLElement(); tops.push(el ? el.getBoundingClientRect().top - wr.top : null); }
+  // bề rộng chú thích theo bề rộng thật của ô (trục giá rộng hẹp tùy mã, tùy màn hình), để nền mờ của chú thích không lấn sang số trên trục giá
+  const pw = chart.timeScale().width(), mw = pw > 0 ? Math.max(140, pw - 9) + 'px' : '';
+  LG.forEach((L, i) => { if (tops[i] != null) L.el.style.top = (tops[i] + 4) + 'px'; L.el.style.maxWidth = mw; });
+  syncPaneBtns();
+}
+
+/* ---------- phát lại ---------- */
+const R = { on: false, picking: false, n: 0, playing: false, timer: 0, speed: 2 };
+function showRbar() {
+  const any = R.on || R.picking;
+  $('#rbar').hidden = !any;
+  $('#rbPick').hidden = !R.picking;
+  $('#rbPlay').hidden = !R.on || R.picking;
+  $('#bReplay').setAttribute('aria-pressed', String(any));
+}
+function startPick() {
+  stopPlay();
+  setTool('cursor');
+  R.picking = true; pickX = null;
+  const di = $('#rDate');
+  di.min = iso(V.times[0]); di.max = iso(V.times[V.n - 1]);
+  if (!di.value) di.value = iso(R.on ? V.times[R.n - 1] : V.times[Math.max(0, V.n - 120)]);
+  showRbar(); hint(); redraw();
+}
+function cancelPick() { R.picking = false; pickX = null; pickDown = null; showRbar(); hint(); redraw(); }
+function startReplay(n) {
+  R.picking = false; pickX = null; pickDown = null;
+  R.on = true; R.n = clamp(n, 1, V.n);
+  setAll(R.n);
+  const w = visWidth();
+  setLR({ from: R.n - 1 - w * 0.8, to: R.n - 1 + w * 0.2 });
+  showRbar(); hint(); syncReplay(); redraw(); updLegends(null);
+}
+function visWidth() { const r = chart.timeScale().getVisibleLogicalRange(); return r ? clamp(r.to - r.from, 40, 600) : 200; }
+function stepF() {
+  if (!R.on || R.n >= V.n) { stopPlay(); syncReplay(); return false; }
+  for (const { s, k } of SER) s.update(V.arr[k][R.n]);
+  R.n++;
+  updLastPL(); syncMarks(); syncReplay(); updLegends(null);
+  return true;
+}
+function stepB() {
+  if (!R.on || R.n <= 1) return;
+  for (const { s } of SER) s.pop(1);
+  R.n--;
+  updLastPL(); syncMarks(); syncReplay(); updLegends(null);
+}
+function play() {
+  if (!R.on || R.n >= V.n) return;
+  R.playing = true;
+  clearInterval(R.timer);
+  R.timer = setInterval(() => { if (!stepF()) stopPlay(); }, 1000 / R.speed);
+  syncReplay();
+}
+function stopPlay() { clearInterval(R.timer); R.timer = 0; if (R.playing) { R.playing = false; syncReplay(); } }
+function exitReplay() {
+  stopPlay();
+  R.on = false; R.picking = false; pickX = null; pickDown = null;
+  setAll(V.n);
+  if (timeAuto) goDefault();     // đang ở chế độ auto thì thoát phát lại là về khung mặc định (nến mới nhất)
+  showRbar(); hint(); redraw(); updLegends(null);
+}
+function syncReplay() {
+  if (!R.on || !V) return;
+  const j = V.st + R.n - 1, end = R.n >= V.n;
+  $('#rPlayTx').textContent = R.playing ? 'Dừng' : 'Phát';
+  $('#rPlayIc').innerHTML = R.playing ? '<path d="M6 4.5h2.6v11H6zM11.4 4.5H14v11h-2.6z" fill="currentColor"/>' : '<path d="M6 4l10 6-10 6z" fill="currentColor"/>';
+  $('#rPlay').disabled = end && !R.playing;
+  $('#rFwd').disabled = end;
+  $('#rBack').disabled = R.n <= 1;
+  const pos = $('#rPos');
+  pos.max = V.n; pos.value = R.n;
+  $('#rInfo').textContent = `${barLabel(V.D.t[j])} · Đóng ${fmtP(V.D.c[j])} · nến ${R.n.toLocaleString('vi-VN')}/${V.n.toLocaleString('vi-VN')}${end ? ' · đã tới nến mới nhất' : ''}`;
+}
+let jumpRaf = 0;
+function jumpTo(n) {
+  cancelAnimationFrame(jumpRaf);
+  jumpRaf = requestAnimationFrame(() => {
+    stopPlay();
+    const w = visWidth();
+    R.n = clamp(n, 1, V.n);
+    setAll(R.n);
+    setLR({ from: R.n - 1 - w * 0.8, to: R.n - 1 + w * 0.2 });
+    syncReplay(); updLegends(null);
+  });
+}
+
+/* ---------- đổi khung, đổi mã, kiểu biểu đồ, chỉ báo ---------- */
+function setTF(tf) {
+  if (!V || tf === S.tf || !TFS[tf]) return;
+  const ts = chart.timeScale(), r = ts.getVisibleLogicalRange(), wasAuto = timeAuto && priceAuto();
+  let anchor = null;
+  if (r) anchor = { tL: lToT(clamp(r.from, 0, shown() - 1)), tR: lToT(clamp(r.to, 0, shown() - 1)) };
+  const cut = R.on ? barEnd(V.times[R.n - 1], S.tf) : null;   // đang phát lại: giữ đúng thời điểm đang phát tới
+  stopPlay();
+  draft = null; downAt = null;
+  S.tf = tf; syncTop(); save();
+  V = makeView();
+  if (R.on) {
+    let n = 0;
+    while (n < V.n && barEnd(V.times[n], tf) <= cut) n++;
+    R.n = Math.max(1, n);
+  }
+  if (R.picking) pickX = null;
+  build(false, wasAuto ? null : anchor);   // đang auto thì khung mới cũng về mặc định; đã phóng to, kéo tay thì giữ đúng đoạn đang xem
+  syncReplay(); syncEn();
+}
+// Đổi mã (BTC, vàng). Hai mã độc lập: cất phần riêng của mã cũ (khung, kiểu, chỉ báo, thông số, thang log) cùng đoạn đang xem,
+// rồi lấy phần riêng của mã mới ra dùng. Thoát phát lại, nạp hình vẽ của mã mới.
+const VIEW = {};   // đoạn đang xem của từng mã trong lần mở trang này (không lưu qua lần tải lại); chưa có thì là khung mặc định
+function snapView() {
+  const r = chart && !timeAuto ? chart.timeScale().getVisibleLogicalRange() : null;
+  return { defRange, lr: r ? { from: r.from, to: r.to } : null };
+}
+async function setSym(sym) {
+  if (!V || sym === S.sym || !has(SYMS, sym)) return;
+  stopPlay();
+  if (!RAW[sym]) setLoad(`Đang mở biểu đồ ${SYMS[sym].label}…`);
+  try { await loadSym(sym); } catch (e) { $('#load').hidden = true; flash(`Không tải được nến ${SYMS[sym].name}: ${e.message}`); return; }
+  $('#load').hidden = true;
+  if (sym === S.sym) return;     // bấm hai lần liền trong lúc chờ tải
+  flushParams();                 // số vừa gõ trong bảng Thông số còn chờ áp dụng là của mã cũ
+  VIEW[S.sym] = snapView();
+  R.on = false; R.picking = false; pickX = null; pickDown = null; showRbar();
+  draft = null; downAt = null; drag = null; sel = null; hist = [];
+  save();                        // cất phần của mã cũ; đồng thời nhận bản mới nhất của mã sắp mở nếu một cửa sổ khác vừa sửa
+  S.sym = sym;
+  for (const k of OWN) S[k] = PER[sym][k];
+  save();
+  drawings = loadDrawings();
+  const v = VIEW[sym] || { defRange: null, lr: null };
+  defRange = v.defRange; timeAuto = !v.lr;
+  setTool('cursor');
+  syncTop(); setUpd();
+  if (!$('#pSet').hidden) fillParams();
+  V = makeView();
+  build(false, v.lr ? v : null);   // quay lại mã đã xem thì về đúng đoạn đang xem lúc rời đi; lần đầu thì khung mặc định
+  syncEn();
+  refreshIfOld();
+}
+function rebuildView() { V = makeView(); build(true); syncReplay(); syncEn(); }
+// kết quả thử Entry theo Elder trên mã và khung đang xem, với thông số đang đặt: ghi vào Hướng dẫn và bảng Thông số
+function syncEn() {
+  const a = $('#helpEn'), b = $('#setEn');
+  if (!V) return;
+  const E = V.raw.en, D = V.D, name = `${SY().name} khung ${TFS[S.tf].short}`;
+  if (!E.up) { a.textContent = 'Khung 1M không có Entry; chuyển sang 1D hoặc 1W để xem kết quả thử.'; b.textContent = ''; return; }
+  const st = enStats(E, D), m = S.p.en[1], be = Math.ceil(100 / (1 + m));
+  const res = st.n ? `${st.n} lệnh đã xong, ${st.w} lần chạm TP, ${st.l} lần chạm SL, cộng lại ${st.tot > 0 ? '+' : st.tot < 0 ? '−' : ''}${fmt(Math.abs(st.tot), 1)}R` : 'chưa có lệnh nào đã xong';
+  const open = st.open ? `, còn ${st.open} lệnh đang mở` : '';
+  a.textContent = `Thử trên ${name} từ 1/1/2023 đến ${dmy(D.t[D.N - 1])} với thông số đang đặt (TP ở đường ±${S.p.en[0]} ATR, SL ${fmtK(S.p.sl[0])} ATR ${S.p.sl[1]}, lời gấp ${fmtK(m)} lần lỗ): ${res}${open}. R là số tiền chịu rủi ro ở mỗi lệnh; muốn hòa vốn thì cần khoảng ${be}% số lệnh chạm TP.`;
+  b.textContent = `Thử trên ${name} từ 1/1/2023: ${res}${open}.`;
+}
+
+function syncTop() {
+  $$('[data-tf]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.tf === S.tf)));
+  $$('[data-type]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.type === S.type)));
+  $$('[data-show]').forEach(b => b.setAttribute('aria-checked', String(!!S.show[b.dataset.show])));
+  $$('#pSet [data-c]').forEach(c => { c.checked = !!S.show[c.dataset.c]; });
+  $$('#pSet [data-o]').forEach(c => { c.checked = !!S.o[c.dataset.o]; });
+  $('#bLog').setAttribute('aria-pressed', String(S.log));
+  for (const k of MK) $(`[data-pv="${k}"]`).textContent = S.p[k].join(' ');
+  $('[data-pv="rsi"]').textContent = String(S.p.rsi);
+  $('[data-pv="sma"]').textContent = S.p.sma.join(' ');
+  $('[data-pv="atr"]').textContent = S.p.atr.join(' ');
+  $('[data-pv="dots"]').textContent = `${fmtK(S.p.sl[0])} ATR ${S.p.sl[1]}`;
+  $('[data-pv="en"]').textContent = `TP ±${S.p.en[0]} ATR · ${fmtK(S.p.en[1])}R`;
+  $$('[data-sym]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.sym === S.sym)));
+  // hai mã độc lập: menu Chỉ báo và bảng Thông số ghi rõ đang là của mã nào
+  const me = SY().label, other = Object.keys(SYMS).filter(k => k !== S.sym).map(k => SYMS[k].label).join(', ');
+  $('#indHd').textContent = 'Chỉ báo của ' + me;
+  $('#indNote').textContent = `Chỉ áp dụng cho ${me}, không đổi bên ${other}. App nhớ cho lần mở sau.`;
+  $('#setHd').textContent = 'Thông số của ' + me;
+  $('#setNote').textContent = `${other} có bộ thông số riêng`;
+  $('#pReset').title = `Đưa chỉ báo và thông số của ${me} về mặc định; bên ${other} giữ nguyên`;
+}
+function syncRail() {
+  $$('[data-tool]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.tool === tool)));
+  $('#bMag').setAttribute('aria-pressed', String(S.magnet));
+  $('#bUndo').disabled = !hist.length;
+  $('#bClear').disabled = !drawings.length;
+  const d = sel && byId(sel);
+  $('#selbar').hidden = !d;
+  $$('#selbar [data-color]').forEach(b => b.setAttribute('aria-pressed', String(!!d && b.dataset.color === d.color)));
+  const ord = !!d && d.type === 'order';
+  $$('#selbar .sw, #selbar .vsep').forEach(b => { b.hidden = ord; });
+  $('#hint').classList.toggle('low', !!d);
+}
+function setTool(t) {
+  tool = t;
+  if (t !== 'cursor') { sel = null; if (R.picking) cancelPick(); }
+  draft = null; downAt = null;
+  lockChart(t !== 'cursor');
+  syncRail(); hint(); redraw();
+}
+let flashT = 0, flashMsg = '';
+function flash(msg) { flashMsg = msg; clearTimeout(flashT); hint(); flashT = setTimeout(() => { flashMsg = ''; hint(); }, 3200); }
+function hint() {
+  const el = $('#hint');
+  let t = flashMsg;
+  if (!t && tool === 'line') t = draft ? 'Bấm để đặt điểm cuối. Bấm lại nút vẽ để hủy.' : 'Đường thẳng: bấm điểm đầu rồi điểm cuối, hoặc kéo.';
+  if (!t && tool === 'arrow') t = draft ? 'Bấm để đặt đầu mũi tên. Bấm lại nút vẽ để hủy.' : 'Mũi tên: bấm điểm đầu rồi điểm cuối, hoặc kéo. Vẽ được trên giá, MACD, RSI.';
+  if (!t && tool === 'hline') t = 'Đường ngang: bấm vào mức cần kẻ trên giá, MACD hoặc RSI.';
+  if (!t && tool === 'order') t = draft ? 'Bấm giá cắt lỗ (SL): dưới Entry là lệnh mua, trên Entry là lệnh bán. Bấm lại nút vẽ để hủy.' : `Lệnh: bấm giá vào lệnh (Entry) trên ô giá, rồi bấm giá cắt lỗ (SL). TP đặt ở ${fmtK(S.p.rr)}R, rủi ro ${fmtU(S.p.risk)} USDT.`;
+  if (!t && R.picking) t = 'Bấm vào nến muốn bắt đầu phát lại.';
+  el.textContent = t;
+  el.hidden = !t;
+}
+
+/* ---------- bảng bật lên: chỉ báo, thông số, hướng dẫn ---------- */
+let popA = null, popW = null;
+function openPop(id, anchor) {
+  const pop = $('#' + id), again = !pop.hidden && popA === anchor;
+  closePops();
+  if (again) return;
+  if (id === 'pSet') fillParams();
+  pop.hidden = false;
+  pop.style.maxHeight = '';
+  const r = anchor.getBoundingClientRect();
+  let x = r.left, y = r.bottom + 6;
+  // bảng Hướng dẫn dài hơn chỗ trống phía dưới: giữ bảng dưới thanh công cụ và cuộn bên trong, không che nút vừa bấm
+  const room = innerHeight - 8 - y;
+  if (id === 'pHelp' && pop.offsetHeight > room && room >= Math.min(420, innerHeight * 0.6)) pop.style.maxHeight = room + 'px';
+  const pw = pop.offsetWidth, ph = pop.offsetHeight;
+  if (y + ph > innerHeight - 8) y = r.top - ph - 6;
+  pop.style.left = clamp(x, 8, Math.max(8, innerWidth - pw - 8)) + 'px';
+  pop.style.top = clamp(y, 8, Math.max(8, innerHeight - ph - 8)) + 'px';
+  popA = anchor;
+  if (anchor.hasAttribute('aria-expanded')) anchor.setAttribute('aria-expanded', 'true');
+  if (window.CloseWatcher) { popW = new CloseWatcher(); popW.onclose = () => { popW = null; closePops(); }; }   // nút Quay lại của Android đóng bảng thay vì thoát app
+}
+function closePops() {
+  if (popW) { const w = popW; popW = null; w.onclose = null; w.destroy(); }
+  $$('.pop').forEach(p => { p.hidden = true; });
+  if (popA && popA.hasAttribute('aria-expanded')) popA.setAttribute('aria-expanded', 'false');
+  popA = null;
+}
+const PIN = { f: ['p_f0', 'p_f1', 'p_f2'], m: ['p_m0', 'p_m1', 'p_m2'], s: ['p_s0', 'p_s1', 'p_s2'] };
+function fillParams() {
+  for (const k of MK) PIN[k].forEach((id, i) => { $('#' + id).value = S.p[k][i]; });
+  $('#p_r0').value = S.p.rsi; $('#p_r1').value = S.p.ob; $('#p_r2').value = S.p.os;
+  $('#p_a0').value = S.p.sma[0]; $('#p_a1').value = S.p.sma[1];
+  $('#p_c0').value = S.p.atr[0]; $('#p_c1').value = S.p.atr[1]; $('#p_d0').value = S.p.sl[0]; $('#p_d1').value = S.p.sl[1]; $('#p_e0').value = String(S.p.en[0]); $('#p_e1').value = S.p.en[1];
+  $('#p_risk').value = S.p.risk; $('#p_rr').value = S.p.rr; $('#p_side').value = S.o.side;
+  $('#p_ma').value = S.o.ma; $('#p_maLen').value = S.o.maLen; $('#p_w').value = String(S.o.w);
+  $('#p_maLen').disabled = S.o.ma === 'none';
+  syncTop();
+  $('#pErr').textContent = '';
+}
+function readOpts() {
+  const o = { ...S.o, ma: $('#p_ma').value, maLen: Number($('#p_maLen').value), w: Number($('#p_w').value), side: $('#p_side').value };
+  if (!SIDES.includes(o.side)) o.side = 'short';
+  $$('#pSet [data-o]').forEach(c => { o[c.dataset.o] = c.checked; });
+  if (!['none', 'sma', 'ema'].includes(o.ma)) o.ma = 'none';
+  if (![1, 2, 3].includes(o.w)) o.w = 1;
+  if (!isInt(o.maLen, 2, 200)) { if (o.ma !== 'none') return [null, 'Đường trung bình của RSI: độ dài từ 2 đến 200.']; o.maLen = S.o.maLen; }
+  return [o, ''];
+}
+function readParams() {
+  const n = id => Number($('#' + id).value);
+  const p = { f: null, m: null, s: null, rsi: n('p_r0'), ob: n('p_r1'), os: n('p_r2'), sma: [n('p_a0'), n('p_a1')], atr: [n('p_c0'), n('p_c1')], sl: [n('p_d0'), n('p_d1')], en: [n('p_e0'), n('p_e1')], risk: n('p_risk'), rr: n('p_rr') };
+  for (const k of MK) {
+    p[k] = PIN[k].map(n);
+    if (!validMacd(p[k])) return [null, `${MNAME[k]}: cần số nguyên dương, EMA nhanh nhỏ hơn EMA chậm.`];
+  }
+  if (!isInt(p.rsi, 2, 200)) return [null, 'RSI: độ dài từ 2 đến 200.'];
+  if (!isInt(p.ob, 51, 99) || !isInt(p.os, 1, 49)) return [null, 'RSI: ngưỡng quá mua 51–99, quá bán 1–49.'];
+  if (!p.sma.every(x => isInt(x, 2, 400))) return [null, 'SMA: độ dài từ 2 đến 400.'];
+  if (!validAtr(p.atr)) return [null, 'Kênh ATR: EMA từ 2 đến 400, ATR từ 1 đến 400 (số nguyên).'];
+  if (!validSl(p.sl)) return [null, 'Chấm SL: hệ số từ 0,1 đến 10, ATR từ 1 đến 400.'];
+  if (!validEn(p.en)) return [null, 'Entry theo Elder: TP ở đường ±2 hoặc ±3 ATR, lời gấp từ 1 đến 5 lần lỗ.'];
+  if (!validRisk(p.risk)) return [null, 'Lệnh: rủi ro mỗi lệnh phải lớn hơn 0 USDT.'];
+  if (!validRr(p.rr)) return [null, 'Lệnh: TP cách Entry từ 0,1 đến 20 lần rủi ro.'];
+  return [p, ''];
+}
+let paramT = 0;
+function onParam(e) {
+  const el = e.target;
+  if (el.dataset.c) {   // hiện/ẩn một ô hay một đường: áp dụng ngay
+    S.show[el.dataset.c] = el.checked; save(); syncTop(); if (V) build(true);
+    return;
+  }
+  if (el.id === 'p_ma') $('#p_maLen').disabled = el.value === 'none';
+  clearTimeout(paramT);
+  paramT = setTimeout(applyParams, el.type === 'number' ? 350 : 0);
+}
+function applyParams() {
+  paramT = 0;
+  const [p, e1] = readParams(), [o, e2] = readOpts();
+  $('#pErr').textContent = e1 || e2;
+  let ch = false;
+  if (p && JSON.stringify(p) !== JSON.stringify(S.p)) {
+    if (p.rr !== S.p.rr && drawings.some(d => d.type === 'order' && d.tp != null)) { for (const d of drawings) if (d.type === 'order') d.tp = null; saveDrawings(); }   // đổi số R: TP về đúng số R mới
+    S.p = p; ch = true;
+  }
+  if (o && JSON.stringify(o) !== JSON.stringify(S.o)) { S.o = o; ch = true; }
+  if (!ch) return;
+  save(); syncTop(); if (V) rebuildView();
+}
+// số vừa gõ còn chờ áp dụng (chờ 350 ms cho gõ xong) thì áp dụng ngay cho mã đang xem, trước khi đổi sang mã kia
+function flushParams() { if (paramT) { clearTimeout(paramT); applyParams(); } }
+
+/* ---------- con trỏ, chuột và cảm ứng ---------- */
+function onDown(e) {
+  if (!chart || !V || $('#load').hidden === false) return;
+  if (e.target.closest && e.target.closest('.selbar, .lg button, .rst')) return;
+  if (e.pointerType === 'mouse' && e.button !== 0) return;
+  if (R.picking) { if (inPlot(e)) pickDown = { x: e.clientX, y: e.clientY }; return; }
+  if (tool === 'order') {
+    // bấm 1: Entry; bấm 2 (hoặc kéo rồi thả): SL. Chỉ đặt trên ô giá
+    const L = paneLocal(e, 'price');
+    if (!L || (!draft && (L.x < 0 || L.x > L.w || L.y < 0 || L.y > L.h))) return;
+    const pt = toPoint('price', clamp(L.x, 0, L.w), clamp(L.y, 0, L.h), true);
+    if (!pt) return;
+    e.preventDefault();
+    if (!draft) {
+      draft = { id: uid(), type: 'order', pane: 'price', a: pt, b: { t: pt.t, p: pt.p }, tp: null, color: 'blue' };
+      downAt = { x: e.clientX, y: e.clientY };
+      hint();
+    } else { draft.b = { t: draft.a.t, p: pt.p }; commit(); }
+    redraw();
+    return;
+  }
+  if (tool !== 'cursor') {
+    // điểm đầu đặt ở ô nào thì cả hình nằm ở ô đó (giá, MACD hoặc RSI); điểm cuối bị giữ trong ô ấy
+    const L = draft ? paneLocal(e, draft.pane) : paneAt(e);
+    if (!L) return;
+    const pt = toPoint(L.key, clamp(L.x, 0, L.w), clamp(L.y, 0, L.h));
+    if (!pt) return;
+    e.preventDefault();
+    if (!draft) {
+      draft = { id: uid(), type: tool, pane: L.key, a: pt, b: { t: pt.t, p: pt.p }, color: S.color };
+      if (tool === 'hline') { commit(); return; }
+      downAt = { x: e.clientX, y: e.clientY };
+      hint();
+    } else { draft.b = pt; commit(); }
+    redraw();
+    return;
+  }
+  const L = paneAt(e);
+  if (!L) return;
+  const h = hitTest(L.key, L.x, L.y);
+  if (h && e.pointerType === 'touch' && h.id !== sel) { tapSel = { id: h.id, x: e.clientX, y: e.clientY }; return; }
+  if (h) {
+    e.preventDefault();
+    sel = h.id;
+    const d = byId(h.id);
+    drag = { id: h.id, key: L.key, part: h.part, x0: L.x, y0: L.y, orig: clone(d), moved: false, snap: JSON.stringify(drawings) };
+    lockChart(true); syncRail(); redraw();
+  } else if (sel) { sel = null; syncRail(); redraw(); }
+}
+function onMove(e) {
+  if (!chart || !V) return;
+  if (R.picking) {
+    const L = paneLocal(e, 'price'), nx = L && inPlot(e) ? L.x : null;
+    if (nx !== pickX) { pickX = nx; redraw(); }
+    return;
+  }
+  if (draft) {
+    const L = paneLocal(e, draft.pane);
+    if (!L) return;
+    const ord = draft.type === 'order', pt = toPoint(L.key, clamp(L.x, 0, L.w), clamp(L.y, 0, L.h), ord);
+    if (pt) { draft.b = ord ? { t: draft.a.t, p: pt.p } : pt; redraw(); }
+    return;
+  }
+  if (drag) {
+    const L = paneLocal(e, drag.key), d = byId(drag.id), P = paneBy(drag.key);
+    if (!L || !d || !P) return;
+    const dx = L.x - drag.x0, dy = L.y - drag.y0;
+    if (!drag.moved && Math.hypot(dx, dy) < 3) return;
+    drag.moved = true;
+    if (d.type === 'order') {
+      const o = drag.orig;
+      if (drag.part === 'body') {   // dời cả lệnh: cùng một khoảng trên trục giá, cùng số nến trên trục thời gian
+        const l0 = lOfX(drag.x0), l1 = lOfX(L.x), dl = l0 == null || l1 == null ? 0 : Math.round(l1 - l0);
+        const sh = p0 => { const y0 = P.s.priceToCoordinate(p0), np = y0 == null ? null : P.s.coordinateToPrice(y0 + dy); return np == null ? p0 : tick(+np); };
+        const t = lToT(tToL(o.a.t) + dl), e1 = sh(o.a.p), s1 = sh(o.b.p);
+        if (e1 !== s1) { d.a = { t, p: e1 }; d.b = { t, p: s1 }; d.tp = o.tp == null ? null : sh(o.tp); }
+      } else {
+        const pt = toPoint('price', clamp(L.x, 0, L.w), clamp(L.y, 0, L.h), true);
+        if (pt) {
+          if (drag.part === 'e' && pt.p !== d.b.p) d.a.p = pt.p;
+          else if (drag.part === 'sl' && pt.p !== d.a.p) d.b.p = pt.p;
+          else if (drag.part === 'tp') d.tp = pt.p;
+        }
+      }
+      redraw();
+      return;
+    }
+    if (drag.part !== 'body') { const pt = toPoint(L.key, clamp(L.x, 0, L.w), clamp(L.y, 0, L.h)); if (pt) d[drag.part] = pt; }
+    else {
+      const l0 = lOfX(drag.x0), l1 = lOfX(L.x), dl = l0 == null || l1 == null ? 0 : Math.round(l1 - l0);
+      for (const k of ['a', 'b']) {
+        const o = drag.orig[k], y0 = P.s.priceToCoordinate(o.p), np = y0 == null ? null : P.s.coordinateToPrice(y0 + dy);
+        d[k] = { t: d.type === 'hline' ? o.t : lToT(tToL(o.t) + dl), p: np == null ? o.p : +np };
+      }
+    }
+    redraw();
+  }
+}
+let tapSel = null;   // cảm ứng: chạm lần đầu chỉ chọn hình; hình đã chọn mới kéo được, để kéo biểu đồ không làm xê hình vẽ
+function onUp(e) {
+  if (tapSel) {
+    const T = tapSel; tapSel = null;
+    if (Math.hypot(e.clientX - T.x, e.clientY - T.y) < 8 && byId(T.id)) { sel = T.id; syncRail(); redraw(); }
+  }
+  if (R.picking && pickDown) {
+    const moved = Math.hypot(e.clientX - pickDown.x, e.clientY - pickDown.y);
+    pickDown = null;
+    if (moved < 6) { const L = paneLocal(e, 'price'), l = L ? lOfX(L.x) : null; if (l != null) startReplay(clamp(Math.round(l), 0, V.n - 1) + 1); }
+    return;
+  }
+  if (draft && downAt) {
+    const moved = Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y);
+    downAt = null;
+    if (moved > 6) commit();
+    return;
+  }
+  if (drag) {
+    const d = byId(drag.id);
+    if (d && d.type === 'order' && d.tp != null && !(d.b.p < d.a.p ? d.tp > d.a.p : d.tp < d.a.p)) d.tp = null;
+    if (drag.moved) { pushHist(drag.snap); saveDrawings(); }
+    drag = null;
+    lockChart(tool !== 'cursor'); syncRail(); redraw();
+  }
+  requestAnimationFrame(placeLegends);
+}
+function onKey(e) {
+  const tag = e.target && e.target.tagName;
+  if (e.key === 'Escape' && popA) { closePops(); return; }
+  if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
+  if (e.altKey && !e.ctrlKey && !e.metaKey && e.code === 'KeyR') { e.preventDefault(); applyAuto(); return; }
+  if (R.on && !R.picking) {
+    if (e.key === ' ' && tag !== 'BUTTON') { e.preventDefault(); R.playing ? stopPlay() : play(); return; }
+    if (e.key === 'ArrowRight') { e.preventDefault(); stopPlay(); stepF(); return; }
+    if (e.key === 'ArrowLeft') { e.preventDefault(); stopPlay(); stepB(); return; }
+  }
+  if (e.key === 'Escape') {
+    if (draft) { draft = null; downAt = null; hint(); redraw(); }
+    else if (R.picking) cancelPick();
+    else if (tool !== 'cursor') setTool('cursor');
+    else if (sel) { sel = null; syncRail(); redraw(); }
+    return;
+  }
+  if ((e.key === 'Delete' || e.key === 'Backspace') && sel) { e.preventDefault(); delSel(); return; }
+  if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'z') { e.preventDefault(); undo(); }
+}
+
+/* ---------- gắn nút bấm ---------- */
+function bind() {
+  $$('[data-tf]').forEach(b => b.addEventListener('click', () => setTF(b.dataset.tf)));
+  $$('[data-sym]').forEach(b => b.addEventListener('click', () => setSym(b.dataset.sym)));
+  $$('[data-type]').forEach(b => b.addEventListener('click', () => { if (S.type === b.dataset.type) return; S.type = b.dataset.type; save(); syncTop(); if (V) { build(true); syncReplay(); } }));
+  $$('[data-show]').forEach(b => b.addEventListener('click', () => { const k = b.dataset.show; S.show[k] = !S.show[k]; save(); syncTop(); if (V) build(true); }));
+  $$('[data-range]').forEach(b => b.addEventListener('click', () => setRange(b.dataset.range)));
+  $('#bLog').addEventListener('click', () => { S.log = !S.log; save(); syncTop(); if (cs) cs.priceScale().applyOptions({ mode: S.log ? LWC.PriceScaleMode.Logarithmic : LWC.PriceScaleMode.Normal }); });
+  $('#bAuto').addEventListener('click', applyAuto);
+  $('#upd').addEventListener('click', () => refresh(S.sym, true));
+  document.addEventListener('visibilitychange', refreshIfOld);
+  window.addEventListener('online', () => { if (V && FAIL[S.sym]) refresh(S.sym); });
+  const chEl = $('#chart');
+  chEl.addEventListener('pointerdown', () => { ptrDown = true; userAt = performance.now(); }, true);
+  chEl.addEventListener('wheel', () => { userAt = performance.now(); }, { capture: true, passive: true });
+  const ptrUp = () => { if (!ptrDown) return; ptrDown = false; userAt = performance.now(); requestAnimationFrame(syncAuto); };   // kéo trục giá xong thì trục đó thôi tự co giãn
+  window.addEventListener('pointerup', ptrUp, true);
+  window.addEventListener('pointercancel', ptrUp, true);
+  chEl.addEventListener('dblclick', e => {
+    if (!chart || !V) return;
+    const rc = chEl.getBoundingClientRect(), ts = chart.timeScale();
+    const onTime = e.clientY >= rc.bottom - ts.height() - 1 && e.clientX - rc.left <= ts.width();
+    if (onTime) { goDefault(); timeAuto = true; }   // bấm đúp trục thời gian
+    requestAnimationFrame(syncAuto);
+    remeasureAxes(onTime);   // bấm đúp trục giá: thư viện tự đưa trục về tự co giãn, đo lại bề rộng trục
+  });
+  $('#bInd').addEventListener('click', e => openPop('pInd', e.currentTarget));
+  $('#bSet').addEventListener('click', e => openPop('pSet', e.currentTarget));
+  $('#bHelp').addEventListener('click', e => openPop('pHelp', e.currentTarget));
+  $('#mSet').addEventListener('click', () => openPop('pSet', $('#bSet')));
+  $('#pClose').addEventListener('click', closePops);
+  $('#hClose').addEventListener('click', closePops);
+  $('#pReset').addEventListener('click', () => { S.p = clone(DEF.p); S.o = clone(DEF.o); S.show = clone(DEF.show); save(); fillParams(); syncTop(); if (V) rebuildView(); });
+  $$('#pSet input, #pSet select').forEach(i => i.addEventListener(i.type === 'number' ? 'input' : 'change', onParam));
+  document.addEventListener('pointerdown', e => {
+    const open = $$('.pop').find(p => !p.hidden);
+    if (open && !open.contains(e.target) && !(popA && popA.contains(e.target))) closePops();
+  });
+  $('#bReplay').addEventListener('click', () => { if (!V) return; if (R.on) exitReplay(); else if (R.picking) cancelPick(); else startPick(); });
+  $('#rCancel').addEventListener('click', () => { cancelPick(); if (R.on) showRbar(); });
+  $('#rGo').addEventListener('click', () => {
+    const v = $('#rDate').value;
+    if (!v) return;
+    const [y, m, d] = v.split('-').map(Number), t0 = Date.UTC(y, m - 1, d) / 1000;
+    let n = 0;
+    while (n < V.n && V.times[n] <= t0) n++;
+    startReplay(Math.max(1, n));
+  });
+  $('#rPlay').addEventListener('click', () => { R.playing ? stopPlay() : play(); });
+  $('#rFwd').addEventListener('click', () => { stopPlay(); stepF(); });
+  $('#rBack').addEventListener('click', () => { stopPlay(); stepB(); });
+  $('#rSpeed').addEventListener('change', e => { R.speed = Number(e.target.value) || 2; if (R.playing) play(); });
+  $('#rPos').addEventListener('input', e => jumpTo(Number(e.target.value)));
+  $('#rRepick').addEventListener('click', startPick);
+  $('#rExit').addEventListener('click', exitReplay);
+  $$('[data-tool]').forEach(b => b.addEventListener('click', () => setTool(b.dataset.tool === tool && tool !== 'cursor' ? 'cursor' : b.dataset.tool)));
+  $$('#selbar [data-color]').forEach(b => b.addEventListener('click', () => {
+    const c = b.dataset.color, d = sel && byId(sel);
+    S.color = c; save();
+    if (d && d.color !== c) { pushHist(); d.color = c; saveDrawings(); redraw(); }
+    syncRail();
+  }));
+  $('#bDel').addEventListener('click', delSel);
+  $('#bMag').addEventListener('click', () => { S.magnet = !S.magnet; save(); syncRail(); });
+  $('#bUndo').addEventListener('click', undo);
+  $('#bClear').addEventListener('click', clearAll);
+  const wrap = $('#wrap');
+  wrap.addEventListener('pointerdown', onDown, true);
+  window.addEventListener('pointermove', onMove, true);
+  window.addEventListener('pointerup', onUp, true);
+  window.addEventListener('pointercancel', () => { tapSel = null; if (drag) { drag = null; lockChart(tool !== 'cursor'); } pickDown = null; }, true);
+  document.addEventListener('keydown', onKey);
+  new ResizeObserver(() => requestAnimationFrame(placeLegends)).observe(wrap);
+  window.addEventListener('resize', () => { if (popA) closePops(); });
+  const reTheme = () => { const before = C.bg + C.ink; readColors(); if (V && C.bg + C.ink !== before) { V = makeView(); build(true); syncReplay(); } };
+  const mq = matchMedia('(prefers-color-scheme: dark)');
+  if (mq.addEventListener) mq.addEventListener('change', reTheme);
+  new MutationObserver(reTheme).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'class', 'style'] });
+}
+
+/* ---------- khởi động ---------- */
+async function boot() {
+  bind(); syncTop(); syncRail(); hint();
+  if (!LWC) { setLoad('Không mở được phần vẽ biểu đồ. Kiểm tra mạng rồi mở lại app.'); return; }
+  readColors();
+  try { await loadSym(S.sym); }
+  catch (e) { setLoad('Không mở được dữ liệu nến (' + e.message + '). Kiểm tra mạng rồi mở lại app.'); return; }
+  V = makeView();
+  $('#load').hidden = true;
+  build(false);
+  setUpd(); syncEn();
+  refresh(S.sym);
+  const other = S.sym === 'btc' ? 'xau' : 'btc';
+  setTimeout(() => { loadSym(other).then(() => { if (Date.now() - (TRY[other] || 0) > STALE) refresh(other); }).catch(() => {}); }, 900);   // mở sẵn mã còn lại để đổi mã không phải chờ
+}
+boot();
+}
