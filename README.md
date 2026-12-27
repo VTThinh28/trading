@@ -6,23 +6,27 @@ Nến ngày, tuần, tháng; MACD, RSI, SMA, khối lượng, kênh ATR, chấm 
 
 ## Giá mới lấy ở đâu
 
-Mỗi lần mở (hoặc quay lại app sau hơn một phút), điện thoại hỏi thẳng `fapi.binance.com`, lấy từ nến đã đóng gần nhất trở đi, rồi giữ trong bộ nhớ trình duyệt. Không cần máy chủ, không cần lịch chạy. Binance không trả lời thì lấy nến đã đóng từ `data.binance.vision` (trễ một đến hai ngày). Lỗi mạng thì tự thử lại sau 5, 20, 60, 180 giây.
+Đang mở app thì cứ khoảng 3 giây điện thoại hỏi thẳng Binance Futures một lần, từ nến đã đóng gần nhất trở đi, rồi vẽ lại nến cuối (`lastBar`), không dựng lại biểu đồ. App bị che thì thôi hỏi, hiện lại thì hỏi ngay. Nút tròn góc trên lấy lại 90 nến gần nhất và dựng lại cả biểu đồ. Không cần máy chủ, không cần lịch chạy.
+
+1. `fapi.binance.com`; hỏng hoặc quá 2,5 giây chưa trả lời thì hỏi thêm `www.binance.com/fapi` (cùng số liệu).
+2. Không vào được Futures: nến đã đóng lấy từ kho `data.binance.vision` (số thật, trễ một đến hai ngày); các ngày kho chưa có và nến đang chạy tính từ giá giao ngay `data-api.binance.vision` (BTCUSDT, XAUTUSDT) nhân tỉ lệ ở nến thật gần nhất, màn hình ghi "giá tạm tính". Cứ 30 giây thử lại Futures ở phía sau, vào được thì số thật thay số tạm.
+3. Mất mạng: dùng nến giữ trong máy, tự thử lại sau 6, 12, 24, 30 giây, hoặc ngay khi có mạng.
 
 ## Thư mục
 
 | Chỗ | Là gì |
 |---|---|
 | `docs/index.html`, `app.css`, `app.js` | Giao diện và biểu đồ |
-| `docs/nen.js` | Lấy, kiểm, giữ nến |
+| `docs/nen.js` | Lấy, kiểm, giữ nến; số tạm khi không vào được Futures |
 | `docs/cai-dat.js`, `sw.js`, `manifest.webmanifest` | Cài lên màn hình chính, mở khi mất mạng, lên bản mới |
 | `docs/data/` | Nến gốc tới lúc đóng gói. Vàng trước 1/1/2026 là PAXGUSDT giao ngay |
 | `docs/lib/` | Lightweight Charts 5.2.1 của TradingView, giấy phép Apache 2.0 |
-| `tools/thu.cjs` | Bộ thử trên Chrome, cỡ Samsung S24 |
+| `tools/thu.cjs` | Bộ thử trên Chrome, cỡ Samsung S24, 6 nhóm chạy song song, chừng 45 giây |
 | `tools/bieu-tuong.cjs` | Vẽ biểu tượng app |
 
 ## Sửa và đưa lên
 
-1. Sửa trong `docs/`, tăng `BAN` ở đầu `docs/sw.js` (không tăng thì điện thoại vẫn dùng bản cũ).
+1. Sửa trong `docs/`, tăng `BAN` ở đầu `docs/sw.js` (không tăng thì điện thoại vẫn dùng bản cũ) và số phiên bản cuối bảng Hướng dẫn trong `index.html`.
 2. Thử: `NODE_PATH=$(npm root -g) node tools/thu.cjs /tmp/anh`
 3. `git push origin main`, rồi `git push origin $(git subtree split --prefix docs main):refs/heads/gh-pages`. GitHub Pages phát từ nhánh `gh-pages`.
 

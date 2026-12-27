@@ -26,13 +26,15 @@ setTimeout(() => {
 
 if ('serviceWorker' in navigator) {
   const had = !!navigator.serviceWorker.controller;   // lần đầu mở thì chưa có, không cần tải lại
-  let fresh = false, asked = Date.now();
+  let fresh = false, asked = Date.now(), used = false;
+  window.addEventListener('pointerdown', () => { used = true; }, { capture: true, once: true });
   navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(reg => {
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) { if (fresh) location.reload(); return; }   // có bản mới: đổi lúc app đang ẩn, không làm gián đoạn
       if (Date.now() - asked > 3600e3) { asked = Date.now(); reg.update().catch(() => {}); }
     });
   }).catch(() => {});
-  navigator.serviceWorker.addEventListener('controllerchange', () => { if (had) fresh = true; });
+  // vừa mở app, chưa chạm vào đâu mà đã có bản mới thì đổi sang bản mới luôn
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (!had) return; fresh = true; if (!used && performance.now() < 15e3) location.reload(); });
 }
 })();
