@@ -75,6 +75,9 @@ async function traLoi(C, cua, route) {
       await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await cho(200);
     };
   };
+  const dangBat = p => p.evaluate(() => [...document.querySelectorAll('#pInd [data-show][aria-checked=true]')].map(b => b.dataset.show).sort().join(' '));   // các chỉ báo đang bật
+  const chuThich = p => p.evaluate(() => [...document.querySelectorAll('.lg .lr')].map(r => r.firstChild.textContent).join(' | '));                        // tên các dòng chú thích
+  const MAC = 'atr dots m rsi';                                                                                                                         // mặc định: kênh ATR, chấm SL, MACD trung bình, RSI
   const sach = (ten, p) => dung(ten + ': không lỗi mã', p.loi.length === 0, p.loi.length ? p.loi.join(' | ') : undefined);
 
   /* 1. mở app, đổi mã, đổi khung, các bảng, vẽ bằng cảm ứng, phát lại */
@@ -86,6 +89,7 @@ async function traLoi(C, cua, route) {
     dung('giữ trong máy, hôm qua là nến đóng gần nhất', s.closed === hom - DAY && s.src === 'binance');
     dung('hỏi Binance từ đúng nến đã đóng gần nhất', C.goi[0].cua === 'fapi' && C.goi[0].from === goc.BTCUSDT.last_closed);
     dung('lấy cả vàng', !!(await luu(p, 'xau')));
+    dung('mặc định chỉ hiện RSI, MACD, kênh ATR, chấm SL', (await dangBat(p)) === MAC, await dangBat(p));
     dung('không tràn ngang', await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     const nut = await p.locator('#upd .xoay').boundingBox(), dong = await p.locator('#updTx').evaluate(e => e.scrollWidth <= e.clientWidth + 1);
     dung('nút xoay tròn, đủ to để chạm, dòng cập nhật không bị cắt', nut.width === nut.height && nut.width >= 30 && nut.x + nut.width <= 360 && dong, `${nut.width} x ${nut.height}`);
@@ -249,6 +253,27 @@ async function traLoi(C, cua, route) {
     sach('nhóm 5', p); await c.close();
   };
 
+  /* 7. mặc định chỉ hiện RSI, MACD, kênh ATR, chấm SL; máy đang bật thứ khác từ bản cũ thì được đưa về mặc định một lần */
+  const nhom7 = async () => {
+    const [c, p] = await moi(choGia()), cu = () => ({ tf: '1d', type: 'candle', show: { f: true, m: true, s: false, rsi: true, sma: true, vol: true, atr: true, dots: true, en: true }, p: { rsi: 10 }, o: {}, log: false });
+    await c.addInitScript(o => { if (!localStorage.getItem('btcusdt-binance-chart:v2')) localStorage.setItem('btcusdt-binance-chart:v2', o); }, JSON.stringify({ v: 2, sym: 'btc', magnet: false, color: 'red', per: { btc: cu(), xau: cu() } }));
+    await p.goto(URL0); await xong(p); await cho(300);
+    dung('máy dùng bản cũ: về đúng bốn thứ mặc định', (await dangBat(p)) === MAC, await dangBat(p));
+    dung('chú thích không còn Entry, SMA, khối lượng', (await chuThich(p)) === 'BTCUSDT.P · 1D · Binance | Kênh ATR | Chấm SL | MACD trung bình | RSI', await chuThich(p));
+    dung('thông số cũ giữ nguyên', (await p.locator('[data-pv=rsi]').textContent()) === '10');
+    await p.tap('[data-tf="1M"]'); await cho(300); dung('khung tháng: không có dòng Entry', !/Entry/.test(await chuThich(p)), await chuThich(p)); await p.tap('[data-tf="1d"]'); await cho(300);
+    await p.tap('#bInd'); await p.tap('#pInd [data-show=sma]'); await cho(200); await p.keyboard.press('Escape');
+    dung('bật SMA trong menu thì hiện', /SMA/.test(await chuThich(p)));
+    await p.tap('[data-sym=xau]'); await cho(900); dung('vàng cũng về mặc định', (await dangBat(p)) === MAC, await dangBat(p)); await p.tap('[data-sym=btc]'); await cho(500);
+    await p.reload(); await xong(p); await cho(300);
+    dung('mở lại: SMA tự bật vẫn còn, không bị đưa về lần nữa', (await dangBat(p)) === MAC + ' sma', await dangBat(p));
+    await p.locator('.lg .lr:has-text("SMA") .lb').first().tap(); await cho(300);
+    dung('bấm con mắt của SMA: mất hẳn dòng', !/SMA/.test(await chuThich(p)));
+    await p.locator('.lg .lr:has-text("Chấm SL") .lb').first().tap(); await cho(300);
+    dung('bấm con mắt của chấm SL: còn dòng mờ để bật lại', /Chấm SL/.test(await chuThich(p)) && (await dangBat(p)) === 'atr m rsi');
+    sach('nhóm 7', p); await c.close();
+  };
+
   /* 6. chế độ tối, xoay ngang, màn hình laptop */
   const nhom6 = async () => {
     let [c, p] = await moi(choGia(), { colorScheme: 'dark' });
@@ -261,7 +286,7 @@ async function traLoi(C, cua, route) {
     sach('nhóm 6, laptop', p); await c.close();
   };
 
-  await Promise.all([nhom1, nhom2, nhom3, nhom4, nhom5, nhom6].map(f => f().catch(e => dung(f.name + ' chạy hết', false, e.message.split('\n')[0]))));
+  await Promise.all([nhom1, nhom2, nhom3, nhom4, nhom5, nhom6, nhom7].map(f => f().catch(e => dung(f.name + ' chạy hết', false, e.message.split('\n')[0]))));
   await b.close(); may.close();
   console.log(hong ? `\n${hong} mục hỏng` : '\nĐạt hết');
   process.exit(hong ? 1 : 0);

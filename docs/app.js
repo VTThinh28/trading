@@ -28,11 +28,13 @@ const PKEYS = ['price', 'f', 'm', 's', 'rsi'];   // các ô vẽ được: giá,
 // atr: [độ dài EMA, độ dài ATR] của kênh; sl: [hệ số, độ dài ATR] của chấm SL, cũng là khoảng SL của Entry theo Elder;
 // en: [TP ở đường kênh ±mấy ATR, lời gấp mấy lần lỗ] của Entry theo Elder; risk: số USDT chịu mất mỗi lệnh; rr: TP cách Entry bao nhiêu lần rủi ro
 // (kênh EMA 26 ± 1, 2, 3 ATR 13 và chấm đỏ = đóng cửa nến trước + 2 ATR 26 đo lại từ chỉ báo Entry_SL_TP trên TradingView, 4/12/2026)
-const DEF = { sym: 'btc', tf: '1d', type: 'candle', show: { f: false, m: true, s: false, rsi: true, sma: true, vol: true, atr: true, dots: true, en: true }, p: { f: [8, 17, 9], m: [12, 26, 9], s: [19, 39, 9], rsi: 14, ob: 70, os: 30, sma: [100, 200], atr: [26, 13], sl: [2, 26], en: [3, 2], risk: 10, rr: 2 }, o: { band: true, zone: false, mid: true, ma: 'none', maLen: 14, w: 1, year: true, side: 'short', lg: '' }, log: false, magnet: false, color: 'blue' };
+// show (người dùng chốt ngày 27/12/2026): chỉ hiện RSI, MACD trung bình, kênh ATR, chấm SL; Entry, SMA, khối lượng và hai bộ MACD kia ẩn sẵn
+const DEF = { sym: 'btc', tf: '1d', type: 'candle', show: { f: false, m: true, s: false, rsi: true, sma: false, vol: false, atr: true, dots: true, en: false }, p: { f: [8, 17, 9], m: [12, 26, 9], s: [19, 39, 9], rsi: 14, ob: 70, os: 30, sma: [100, 200], atr: [26, 13], sl: [2, 26], en: [3, 2], risk: 10, rr: 2 }, o: { band: true, zone: false, mid: true, ma: 'none', maLen: 14, w: 1, year: true, side: 'short', lg: '' }, log: false, magnet: false, color: 'blue' };
 const SIDES = ['short', 'long', 'both'];
 const EL = { f: 13, s: 26, mp: [12, 26, 9] };   // Elder: Impulse = EMA 13 và cột MACD 12·26·9 cùng chiều; xu hướng khung lớn = độ dốc EMA 26
 const KEY = 'btcusdt-binance-chart:v1';    // bản lưu tới bản 18 (một bộ dùng chung cho hai mã); hình vẽ vẫn lưu dưới khóa này
-const KEY2 = 'btcusdt-binance-chart:v2';   // từ bản 19: { v: 2, sym, magnet, color, per: { btc: {phần riêng}, xau: {phần riêng} } }
+const KEY2 = 'btcusdt-binance-chart:v2';   // từ bản 19: { v: 2, def, sym, magnet, color, per: { btc: {phần riêng}, xau: {phần riêng} } }
+const DEFV = 2;   // đời của bộ mặc định DEF.show. Bản lưu có def nhỏ hơn thì các chỉ báo đang bật được đưa về mặc định mới một lần, thông số giữ nguyên
 const clone = o => JSON.parse(JSON.stringify(o));
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const isInt = (x, a, b) => Number.isInteger(x) && x >= a && x <= b;
@@ -52,7 +54,7 @@ function ownOf(o) {
   if (!isObj(o)) return s;
   if (has(TFS, o.tf)) s.tf = o.tf;
   if (o.type === 'candle' || o.type === 'line') s.type = o.type;
-  // nhớ các ô đã bật, kể cả bộ MACD nhanh, chậm; lần đầu mở trang chỉ có bộ trung bình
+  // nhớ các ô, các lớp đã bật cho lần mở sau
   if (isObj(o.show)) for (const k of ['m', 'f', 's', 'rsi', 'sma', 'vol', 'atr', 'dots', 'en']) if (typeof o.show[k] === 'boolean') s.show[k] = o.show[k];
   if (isObj(o.p)) {
     for (const k of MK) if (Array.isArray(o.p[k]) && validMacd(o.p[k])) s.p[k] = o.p[k];
@@ -84,8 +86,10 @@ function loadState() {
   const v2 = isObj(o) && isObj(o.per);
   if (!v2) o = fetchStore(KEY);   // chưa có bản lưu mới: bản lưu cũ là một bộ dùng chung, cả hai mã khởi đầu từ bộ đó rồi tách riêng từ đây
   const ok = isObj(o);
+  const old = !(ok && o.def >= DEFV);
   for (const k in SYMS) {
     PER[k] = ownOf(v2 ? o.per[k] : ok ? o : null);
+    if (old) PER[k].show = clone(DEF.show);
     if (v2 && isObj(o.per[k])) SEEN[k] = JSON.stringify(o.per[k]);
   }
   const s = { sym: ok && has(SYMS, o.sym) ? o.sym : DEF.sym, magnet: ok && typeof o.magnet === 'boolean' ? o.magnet : DEF.magnet, color: ok && COLORS.includes(o.color) ? o.color : DEF.color };
@@ -111,7 +115,7 @@ function save() {
     const cur = JSON.stringify(o.per[k]);
     if (cur !== SEEN[k]) { PER[k] = ownOf(o.per[k]); SEEN[k] = cur; }
   }
-  if (store(KEY2, { v: 2, sym: S.sym, magnet: S.magnet, color: S.color, per: PER })) for (const k in SYMS) SEEN[k] = JSON.stringify(PER[k]);
+  if (store(KEY2, { v: 2, def: DEFV, sym: S.sym, magnet: S.magnet, color: S.color, per: PER })) for (const k in SYMS) SEEN[k] = JSON.stringify(PER[k]);
 }
 
 const SY = () => SYMS[S.sym];
@@ -142,7 +146,7 @@ const fmtQ = q => fmt(q, q >= 1 ? 3 : clamp(3 - Math.floor(Math.log10(q || 1e-9)
 const fmtL = x => x === x ? fmt(x, SY().ld) : '–';   // các mức giá ở chú thích: BTC tròn đơn vị, vàng 1 chữ số lẻ
 const fmtLv = x => x > 0 ? fmtL(x) : '–';   // mức kênh từ 0 trở xuống không có nghĩa: ghi gạch
 const narrow = () => matchMedia('(max-width:640px), (max-height:480px)').matches;   // điện thoại, hoặc cửa sổ thấp (điện thoại xoay ngang)
-const lgMin = () => S.o.lg ? S.o.lg === 'min' : narrow();   // chú thích ô giá: chưa chọn thì điện thoại thu gọn sẵn, máy tính mở đủ
+const lgMin = () => S.o.lg === 'min';   // chú thích ô giá: mở đủ, trừ khi đã bấm nút thu gọn
 const pct = (x, d = 2) => (x > 0 ? '+' : x < 0 ? '−' : '') + nf(d).format(Math.abs(x * 100)) + '%';
 const WD = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
 const pad = n => String(n).padStart(2, '0');
@@ -1166,8 +1170,8 @@ function makeLegends(panes) {
     if (key === 'price') {
       const r1 = mk('div', 'lr');
       r1.append(mk('span', 'tt', `${SY().name} · ${TFS[S.tf].short} · Binance`));
-      // nút thu gọn (ngay sau tên mã, trước các con số để không bị đẩy xuống dòng): chỉ giữ dòng giá và dòng Entry, ẩn các dòng
-      // kênh, chấm SL, SMA, khối lượng cho thoáng biểu đồ. Điện thoại thu gọn sẵn; đã bấm nút thì trang nhớ theo lựa chọn đó.
+      // nút thu gọn (ngay sau tên mã, trước các con số để không bị đẩy xuống dòng): chỉ giữ dòng giá và dòng Entry (nếu đang bật),
+      // ẩn các dòng kênh, chấm SL, SMA, khối lượng cho thoáng biểu đồ. App nhớ theo lần bấm gần nhất.
       const min = lgMin();
       r1.append(lbtn(min ? 'Mở đủ các dòng chú thích' : 'Thu gọn chú thích', min ? 'down' : 'up', () => {
         S.o.lg = lgMin() ? 'full' : 'min'; save(); makeLegends(PANES); updLegends(null); requestAnimationFrame(placeLegends);
@@ -1177,9 +1181,10 @@ function makeLegends(panes) {
       const cg = mk('span', 'cg'); cg.append(chg); c.parentNode.append(' ', cg);
       if (min) el.classList.add('min');
       el.append(r1);
-      // các lớp vẽ trên ô giá (Entry, kênh ATR, chấm SL, SMA, khối lượng): nút con mắt ẩn, hiện như TradingView;
-      // lớp đang ẩn vẫn giữ dòng chú thích (chữ mờ, không có số) để bấm con mắt hiện lại
+      // các lớp vẽ trên ô giá (Entry, kênh ATR, chấm SL, SMA, khối lượng): nút con mắt ẩn, hiện như TradingView. Kênh ATR, chấm SL
+      // đang ẩn thì vẫn giữ dòng chú thích (chữ mờ, không có số) để bấm con mắt hiện lại; lớp vốn ẩn sẵn thì tắt là mất luôn dòng
       const ov = (k, name, label, pv, gear, cls) => {
+        if (!S.show[k] && !DEF.show[k]) return null;
         const r = mk('div', 'lr' + (cls ? ' ' + cls : '') + (S.show[k] ? '' : ' off'));
         r.append(typeof label === 'string' ? mk('span', '', label) : label);
         if (pv) r.append(mk('span', 'pv x', pv));
@@ -1192,7 +1197,7 @@ function makeLegends(panes) {
       // Entry theo Elder đứng ngay dưới dòng giá: kế hoạch của nến đang trỏ (chờ mua, chờ bán ở đâu, SL, TP) hoặc lý do đứng ngoài
       let eS = null, eLv = null, eE = null, eSL = null, eTP = null, eRR = null, eB = null;
       if (!V.raw.en.up) {   // khung tháng: không có khung lớn hơn để lọc chiều, nên không tính Entry; ghi một dòng ngắn cho khỏi thắc mắc
-        const r0 = mk('div', 'lr keep'); r0.append(mk('span', '', 'Entry'), mk('span', 'k', 'chỉ tính ở khung 1D và 1W')); el.append(r0);
+        if (S.show.en) { const r0 = mk('div', 'lr keep'); r0.append(mk('span', '', 'Entry'), mk('span', 'k', 'chỉ tính ở khung 1D và 1W')); el.append(r0); }
       } else if ((r = ov('en', 'Entry theo Elder', 'Entry', `TP ±${S.p.en[0]} ATR · ${fmtK(S.p.en[1])}R`, true, 'keep'))) {
         eB = mk('button', 'lt', 'Vẽ lệnh'); eB.type = 'button'; eB.addEventListener('click', placePlan); r.append(eB);   // trước dòng trạng thái: nút đứng yên khi rê chuột
         eS = mk('em'); r.append(eS);

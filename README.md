@@ -21,7 +21,7 @@ Nến ngày, tuần, tháng; MACD, RSI, SMA, khối lượng, kênh ATR, chấm 
 | `docs/cai-dat.js`, `sw.js`, `manifest.webmanifest` | Cài lên màn hình chính, mở khi mất mạng, lên bản mới |
 | `docs/data/` | Nến gốc tới lúc đóng gói. Vàng trước 1/1/2026 là PAXGUSDT giao ngay |
 | `docs/lib/` | Lightweight Charts 5.2.1 của TradingView, giấy phép Apache 2.0 |
-| `tools/thu.cjs` | Bộ thử trên Chrome, cỡ Samsung S24, 6 nhóm chạy song song, chừng 45 giây |
+| `tools/thu.cjs` | Bộ thử trên Chrome, cỡ Samsung S24, 7 nhóm chạy song song, chừng 45 giây |
 | `tools/bieu-tuong.cjs` | Vẽ biểu tượng app |
 
 ## Sửa và đưa lên
