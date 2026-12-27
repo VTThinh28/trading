@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <title>Trading BTC và vàng</title>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="description" content="Biểu đồ BTC và vàng: nến ngày, tuần, tháng, MACD, RSI, kênh ATR, Entry theo Elder. Tự lấy giá mới mỗi lần mở.">
+<meta name="description" content="Biểu đồ BTC và vàng: nến ngày, tuần, tháng, MACD, RSI, kênh ATR, Entry theo Elder. Giá chạy liên tục theo Binance.">
 <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff">
 <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#131722">
 <meta name="robots" content="noindex">
@@ -38,7 +38,7 @@
   <span class="sep"></span>
   <button class="tb" id="bReplay" aria-pressed="false" title="Phát lại từng nến" aria-label="Phát lại"><svg class="i" viewBox="0 0 20 20"><path d="M4.5 10a5.5 5.5 0 1 0 1.8-4.1"/><path d="M4.5 3v3.6h3.6"/><path d="M9 7.6l3.6 2.4L9 12.4z" fill="currentColor"/></svg><span class="t">Phát lại</span></button>
 </header>
-<button class="upd" id="upd" type="button"><span id="updTx" role="status"></span><svg class="i" viewBox="0 0 20 20" aria-hidden="true"><path d="M15.6 8.2A6 6 0 1 0 16 10.6"/><path d="M16.2 4v4.4h-4.4"/></svg></button>
+<button class="upd" id="upd" type="button"><span id="updTx"></span><span class="xoay" role="img" aria-label="Tải lại biểu đồ"><svg class="i" viewBox="0 0 20 20" aria-hidden="true"><path d="M15.6 8.2A6 6 0 1 0 16 10.6"/><path d="M16.2 4v4.4h-4.4"/></svg></span></button>
 <button class="tb" id="bHelp" aria-haspopup="dialog" aria-expanded="false" aria-controls="pHelp" title="Hướng dẫn và nguồn dữ liệu" aria-label="Hướng dẫn"><svg class="i" viewBox="0 0 20 20"><circle cx="10" cy="10" r="7.5"/><path d="M10 9v5"/><circle cx="10" cy="6.3" r=".5" fill="currentColor"/></svg></button>
 </div>
 
@@ -207,7 +207,9 @@
 <div class="pop help" id="pHelp" hidden role="dialog" aria-label="Hướng dẫn">
   <div class="hhead"><h3>Hướng dẫn</h3><button class="tb" id="hClose" title="Đóng (Esc)" aria-label="Đóng hướng dẫn"><svg class="i" viewBox="0 0 20 20"><path d="M5.5 5.5l9 9M14.5 5.5l-9 9"/></svg></button></div>
   <h4>Cập nhật giá</h4>
-  <p>Mỗi lần mở app, app tự lấy giá mới của BTC và vàng thẳng từ Binance; để app chạy nền rồi mở lại cũng vậy. Góc trên bên phải ghi biểu đồ đã có tới nến ngày nào và lấy lúc mấy giờ. Muốn lấy lại ngay thì bấm vào dòng đó. Chữ màu cam nghĩa là chưa lấy được giá mới; khi đó app vẫn mở được với số liệu của lần trước.</p>
+  <p>Đang mở app thì giá chạy liên tục: cứ khoảng 3 giây app lấy giá mới thẳng từ Binance một lần, vẽ lại nến hôm nay và các chỉ báo. Bảy giờ sáng (giờ Việt Nam) nến hôm qua đóng, app tự thay số lúc đóng cửa và thêm nến mới. Góc trên bên phải ghi biểu đồ đã có tới nến ngày nào, giá lúc mấy giờ.</p>
+  <p><b>Nút tròn có mũi tên xoay</b> ở góc trên bên phải: bấm vào thì app lấy lại 90 nến gần nhất từ Binance rồi vẽ lại cả biểu đồ. Nút màu cam nghĩa là chưa lấy được giá mới; khi đó app vẫn mở được với số liệu của lần trước và tự thử lại liên tục.</p>
+  <p>Dòng chữ ghi <b>giá tạm tính</b> nghĩa là máy đang không vào được Binance Futures. Khi đó nến hôm nay tính từ giá giao ngay của Binance, nhân tỉ lệ cho khớp nến hợp đồng gần nhất; giá đóng cửa thường lệch chừng 0,01% với BTC, 0,1% với vàng, và không có khối lượng. Vào lại được thì app tự thay bằng số thật.</p>
   <h4>BTC và vàng</h4>
   <p>Nút <b>BTC</b> và <b>Vàng</b> đổi giữa hai biểu đồ: BTCUSDT.P và XAUUSDT.P, đều là hợp đồng vĩnh cửu trên Binance Futures.</p>
   <p><b>Hai biểu đồ độc lập với nhau.</b> Mỗi mã nhớ riêng khung 1D, 1W, 1M, kiểu nến hay đường, các chỉ báo đang bật, mọi con số trong <b>Thông số</b>, thang log, hình vẽ và lệnh, kể cả cho lần mở sau. Ví dụ BTC để MACD chậm còn vàng để MACD nhanh; chỉnh bên này thì bên kia không đổi theo. Đổi sang mã kia rồi quay lại, biểu đồ vẫn ở đúng đoạn đang xem. Menu <b>Chỉ báo</b> và bảng <b>Thông số</b> ghi rõ đang chỉnh cho mã nào; nút <b>Khôi phục mặc định</b> chỉ đưa mã đang xem về mặc định. Chỉ có nam châm và màu vẽ là dùng chung.</p>
@@ -240,7 +242,7 @@
   <p>Bấm <b>Phát lại</b>, rồi bấm vào nến muốn bắt đầu: các nến sau đó bị ẩn và hiện dần khi bấm Phát.</p>
   <h4>Vẽ</h4>
   <p>Chọn Đường thẳng, Mũi tên hoặc Đường ngang ở cột trái, rồi bấm điểm đầu và điểm cuối (hoặc kéo) trên ô giá, ô MACD hay ô RSI. Mũi tên ghi số nến giữa hai đầu, nhãn đặt ở đuôi mũi tên. Chạm vào hình để chọn: thanh nhỏ phía trên cho đổi màu hoặc xóa; hình đang chọn thì kéo được. Lỡ tay thì bấm <b>Hoàn tác</b> ở cột trái. Nút nam châm làm điểm vẽ bám vào giá mở, cao, thấp, đóng; trên MACD và RSI thì bám vào giá trị chỉ báo. Hình vẽ, lệnh và thông số lưu ngay trong điện thoại này, không chung với bản trên máy tính.</p>
-  <p class="src">Dữ liệu: Binance Futures, hợp đồng vĩnh cửu BTCUSDT và XAUUSDT (trên TradingView là BTCUSDT.P, XAUUSDT.P); riêng vàng trước 1/1/2026 là PAXGUSDT giao ngay của Binance. Khi điện thoại không vào được Binance Futures, app tạm lấy nến đã đóng từ kho dữ liệu công khai của Binance (data.binance.vision), thường trễ một đến hai ngày. Lần lấy gần nhất của mã đang xem: <span id="helpAsOf">…</span> (giờ Việt Nam). Nến tính theo giờ UTC, nên nến ngày mở lúc 7:00 sáng giờ Việt Nam; nến tuần mở thứ Hai, nến tháng mở ngày 1, như trên Binance. Biểu đồ vẽ bằng thư viện Lightweight Charts™ của <a href="https://www.tradingview.com/" target="_blank" rel="noopener">TradingView</a>.</p>
+  <p class="src">Dữ liệu: Binance Futures, hợp đồng vĩnh cửu BTCUSDT và XAUUSDT (trên TradingView là BTCUSDT.P, XAUUSDT.P); riêng vàng trước 1/1/2026 là PAXGUSDT giao ngay của Binance. Khi máy không vào được Binance Futures, app tạm lấy nến đã đóng từ kho dữ liệu công khai của Binance (data.binance.vision) và giá giao ngay BTCUSDT, XAUTUSDT cho các nến kho chưa có. Giá của mã đang xem lấy lúc: <span id="helpAsOf">…</span> (giờ Việt Nam). Nến tính theo giờ UTC, nên nến ngày mở lúc 7:00 sáng giờ Việt Nam; nến tuần mở thứ Hai, nến tháng mở ngày 1, như trên Binance. Biểu đồ vẽ bằng thư viện Lightweight Charts™ của <a href="https://www.tradingview.com/" target="_blank" rel="noopener">TradingView</a>. Phiên bản 1.1.</p>
 </div>
 
 <script src="lib/lightweight-charts-5.2.1.js"></script>

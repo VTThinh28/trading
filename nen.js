@@ -1,23 +1,29 @@
 /* Nến ngày của BTCUSDT.P và XAUUSDT.P cho app Trading.
-   Ba lớp, lớp sau bù cho lớp trước:
+   Các lớp, lớp sau bù cho lớp trước:
    1. tệp gốc trong data/ (nến đã đóng tới lúc đóng gói app, xem được cả khi mất mạng);
    2. nến đã lấy ở những lần mở trước, giữ trong bộ nhớ của trình duyệt;
-   3. nến mới lấy thẳng từ Binance Futures mỗi lần mở app. Binance không trả lời thì lấy nến đã đóng từ
-      kho công khai data.binance.vision (cùng số liệu, chậm một đến hai ngày).
+   3. nến mới hỏi thẳng Binance Futures; app hỏi liên tục khi đang mở;
+   4. không vào được Binance Futures thì dùng số tạm cho tới khi vào lại được: nến đã đóng lấy từ kho công khai
+      data.binance.vision (số thật, chậm một đến hai ngày), các ngày kho chưa có và nến đang chạy tính từ giá giao ngay.
    Một nến là [giờ mở (giây, UTC), mở, cao, thấp, đóng, khối lượng]. */
 (() => {
 'use strict';
 const DAY = 86400;
 const SRC = {
-  btc: { pair: 'BTCUSDT', file: 'data/btcusdt-1d.json' },
-  xau: { pair: 'XAUUSDT', file: 'data/xauusdt-1d.json' }
+  btc: { pair: 'BTCUSDT', spot: 'BTCUSDT', file: 'data/btcusdt-1d.json' },
+  xau: { pair: 'XAUUSDT', spot: 'XAUTUSDT', file: 'data/xauusdt-1d.json' }
 };
-const API = 'https://fapi.binance.com/fapi/v1/klines';
+const API = ['https://fapi.binance.com/fapi/v1/klines', 'https://www.binance.com/fapi/v1/klines'];   // hai cửa vào cùng một nguồn nến Futures
+const SPOT = 'https://data-api.binance.vision/api/v3/klines';
 const KHO = 'https://data.binance.vision/data/futures/um';
 const keyOf = sym => 'trading-app:nen:v1:' + sym;
 const nowS = () => Date.now() / 1000;
 const today = () => Math.floor(nowS() / DAY) * DAY;     // giờ mở của nến ngày đang chạy
-const CUR = {};      // mã → { rows, closed, at, src }: closed = giờ mở của nến đã đóng gần nhất, at = lúc lấy, src = 'binance' | 'kho' | ''
+const wait = ms => new Promise(r => setTimeout(r, ms));
+// mã → { rows, closed, at, src, live, tu }: closed = giờ mở của nến đã đóng gần nhất có số thật (nến sau đó đang chạy, hoặc là số tạm);
+// at = lúc lấy được giá đang chạy; src = 'binance' | 'tam' | ''; live = lần lấy vừa rồi có giá đang chạy;
+// tu = ngày đầu tiên khác tệp gốc, từ ngày này trở đi thì giữ trong máy
+const CUR = {};
 
 const okRow = r => Array.isArray(r) && r.length >= 6 && r.slice(0, 6).every(x => typeof x === 'number' && isFinite(x))
   && r[0] % DAY === 0 && r[3] > 0 && r[2] >= r[3] && r[1] >= r[3] && r[1] <= r[2] && r[4] >= r[3] && r[4] <= r[2] && r[5] >= 0;
@@ -43,16 +49,29 @@ async function get(url, ms) {
 }
 
 /* ---------- lấy thẳng từ Binance Futures ---------- */
-async function fromApi(pair, from) {
-  const limit = Math.min(1500, Math.max(5, Math.round((today() - from) / DAY) + 2));
-  const r = await get(`${API}?symbol=${pair}&interval=1d&startTime=${from * 1000}&limit=${limit}`, 9000);
+async function ask(url, pair, from) {
+  const limit = Math.min(1000, Math.max(99, Math.round((today() - from) / DAY) + 3));
+  const r = await get(`${url}?symbol=${pair}&interval=1d&startTime=${from * 1000}&limit=${limit}`, 8000);
   if (!r.ok) throw new Error('Binance trả mã ' + r.status);
   const js = JSON.parse(new TextDecoder().decode(r.body));
   if (!Array.isArray(js)) throw new Error('Binance trả lời lạ');
   return check(js.map(k => [k[0] / 1000, +k[1], +k[2], +k[3], +k[4], +k[5]]), from);
 }
+let door = 0, doorAt = 0;         // cửa vừa trả lời: trong 5 phút tới hỏi cửa đó trước, sau đó lại bắt đầu từ cửa chính
+async function fromApi(pair, from) {   // cửa đầu hỏng, hoặc quá 2,5 giây chưa trả lời, thì hỏi thêm cửa kia; ai trả lời trước thì lấy
+  const d0 = Date.now() - doorAt < 300e3 ? door : 0, run = [];
+  let got = null;
+  for (let i = 0; i < API.length && !got; i++) {
+    const n = (d0 + i) % API.length;
+    run.push(ask(API[n], pair, from).then(rows => ({ n, rows })));
+    got = await Promise.race([Promise.any(run).catch(() => null), wait(2500)]);
+  }
+  if (!got) got = await Promise.any(run).catch(e => { throw e.errors[0]; });
+  if (got.n !== door) { door = got.n; doorAt = Date.now(); }
+  return got.rows;
+}
 
-/* ---------- dự phòng: tệp zip trong kho data.binance.vision ---------- */
+/* ---------- dự phòng 1: tệp zip trong kho data.binance.vision ---------- */
 async function unzip(buf) {       // tệp zip của kho chỉ có một tệp CSV bên trong
   const v = new DataView(buf);
   let e = buf.byteLength - 22;
@@ -93,10 +112,32 @@ async function fromKho(pair, from) {
   return check(rows.slice(0, n), from);
 }
 
+/* ---------- dự phòng 2: giá giao ngay ---------- */
+// Giá giao ngay lệch giá hợp đồng nhưng hai giá đi gần như song song, nên nhân với tỉ lệ ở nến thật gần nhất. Đo trên 116 ngày
+// (1/9 đến 25/12/2026): giá đóng cửa tính ra lệch trung bình 0,01% với BTC, 0,1% với vàng (dùng XAUT, sát hơn PAXG).
+// Khối lượng giao ngay không so được với khối lượng hợp đồng nên ghi 0.
+async function fromSpot(pair, real) {   // real: nến thật gần nhất; trả về các nến sau nó
+  const rows = await ask(SPOT, pair, real[0]), k = real[4] / rows[0][4], x = p => Math.round(p * k * 100) / 100;
+  return rows.slice(1).map(r => [r[0], x(r[1]), x(r[2]), x(r[3]), x(r[4]), 0]);
+}
+const KHO_AT = {};                // mã → lần xem kho gần nhất: kho mỗi ngày chỉ thêm một tệp nên 20 phút xem lại một lần
+async function fromTam(sym, s) {
+  const { pair, spot } = SRC[sym];
+  let real = s.rows.filter(r => r[0] === s.closed), more = null;
+  if (s.closed < today() - DAY && !(Date.now() - KHO_AT[sym] < 20 * 60e3)) {
+    KHO_AT[sym] = Date.now();
+    try { real = await fromKho(pair, s.closed); } catch (e) { /* kho không trả lời thì vẫn còn giá giao ngay */ }
+  }
+  const last = real[real.length - 1];
+  try { more = await fromSpot(spot, last); }
+  catch (e) { if (real.length < 2) throw e; }                              // chỉ thêm được nến đã đóng từ kho thì cũng nhận
+  return { rows: real.concat(more || s.rows.filter(r => r[0] > last[0])), closed: last[0], src: 'tam', live: !!more };
+}
+
 /* ---------- dùng trong app ---------- */
 function pack(sym) {              // dạng mảng mà biểu đồ dùng
-  const { rows, closed, at, src } = CUR[sym], N = rows.length;
-  const D = { N, start: 0, asOf: at, src, forming: rows[N - 1][0] > closed };
+  const { rows, closed, at, src, live } = CUR[sym], N = rows.length;
+  const D = { N, start: 0, asOf: at, tam: src === 'tam', live, forming: rows[N - 1][0] > closed };
   ['t', 'o', 'h', 'l', 'c', 'v'].forEach((k, j) => { const a = D[k] = new Float64Array(N); for (let i = 0; i < N; i++) a[i] = rows[i][j]; });
   return D;
 }
@@ -106,39 +147,50 @@ async function load(sym) {        // tệp gốc + nến đã giữ trong máy; 
   if (!res.ok) throw new Error('máy chủ trả mã ' + res.status);
   const js = await res.json();
   if (!js || !Array.isArray(js.rows) || !js.rows.length) throw new Error('tệp dữ liệu rỗng');
-  const s = { rows: js.rows, closed: js.last_closed, at: 0, src: '' };
+  const s = { rows: js.rows, closed: js.last_closed, at: 0, src: '', live: false, tu: Infinity };
   try {
     const o = JSON.parse(localStorage.getItem(keyOf(sym)) || 'null');
     if (o && Array.isArray(o.rows) && o.rows.length && o.closed >= s.closed && o.rows[0][0] <= s.closed + DAY) {
       check(o.rows, o.rows[0][0]);
-      s.rows = merge(s.rows, o.rows); s.closed = o.closed; s.at = o.at; s.src = o.src;
+      s.rows = merge(s.rows, o.rows); s.closed = o.closed; s.at = o.at; s.tu = o.rows[0][0];
     }
   } catch (e) { /* phần giữ trong máy hỏng thì bỏ, lần lấy tới sẽ có lại */ }
   if (!CUR[sym]) CUR[sym] = s;
   return pack(sym);
 }
-const BUSY = {};
-function update(sym) {            // lấy từ nến đã đóng gần nhất trở đi, vì nến lúc trước còn đang chạy thì nay số đã khác
-  if (BUSY[sym]) return BUSY[sym];
-  return BUSY[sym] = (async () => {
-    const s = CUR[sym], from = s.closed, pair = SRC[sym].pair;
-    let rows, src = 'binance';
-    try { rows = await fromApi(pair, from); }
-    catch (e1) {
-      if (!navigator.onLine) throw new Error('máy đang mất mạng');
-      try { rows = await fromKho(pair, from); src = 'kho'; } catch (e2) { throw e1; }
-    }
-    const t0 = today(), last = rows[rows.length - 1][0], closed = last >= t0 ? last - DAY : last;
-    // kho chậm hơn: đang có nến mới hơn (lấy từ Binance trước đó) thì giữ bản đang có
-    if (src === 'kho' && last < s.rows[s.rows.length - 1][0]) throw new Error('chưa vào được Binance');
-    CUR[sym] = { rows: merge(s.rows, rows), closed, at: Math.floor(nowS()), src };
-    try {
-      const base = CUR[sym].rows, keep = base.slice(Math.max(0, base.length - 1500)), old = JSON.parse(localStorage.getItem(keyOf(sym)) || 'null');
-      const t1 = old && Array.isArray(old.rows) && old.rows.length && old.rows[0][0] < from ? old.rows[0][0] : from;
-      localStorage.setItem(keyOf(sym), JSON.stringify({ closed, at: CUR[sym].at, src, rows: keep.filter(r => r[0] >= t1) }));
-    } catch (e) { /* máy hết chỗ hoặc cấm lưu: lần sau lấy lại từ Binance */ }
-    return pack(sym);
-  })().finally(() => { delete BUSY[sym]; });
+const KEPT = {};                  // mã → { ms, closed } của lần ghi vào bộ nhớ trình duyệt gần nhất
+function keep(sym, now) {         // giá đổi liên tục: chỉ ghi khi có nến vừa đóng, mỗi phút một lần, và lúc rời app (now)
+  const c = CUR[sym], k = KEPT[sym];
+  if (!c || !c.src || (k && (now ? c.at * 1000 <= k.ms : c.closed === k.closed && Date.now() - k.ms < 60e3))) return;
+  KEPT[sym] = { ms: Date.now(), closed: c.closed };
+  try { localStorage.setItem(keyOf(sym), JSON.stringify({ closed: c.closed, at: c.at, src: c.src, rows: c.rows.filter(r => r[0] >= c.tu).slice(-1500) })); }
+  catch (e) { /* máy hết chỗ hoặc cấm lưu: lần sau lấy lại từ Binance */ }
 }
-window.Nen = { load, update };
+const SEQ = {}, DONE = {};        // số thứ tự lần hỏi của từng mã, lần đã nhận gần nhất: câu trả lời cũ về trễ thì bỏ
+let up = true, rest = 0;          // up: lần thử gần nhất có vào được Futures không; không vào được thì tới lúc rest (ms) mới thử lại, trong khi đó dùng số tạm
+// Hỏi từ nến đã đóng gần nhất trở đi, vì nến lúc trước còn đang chạy thì nay số đã khác. full (bấm nút tải lại): lấy lại hẳn 90 nến gần nhất.
+async function update(sym, full) {
+  const n = SEQ[sym] = (SEQ[sym] || 0) + 1, s = CUR[sym];
+  let got = null, err = null;
+  if (full || Date.now() >= rest) {
+    const run = fromApi(SRC[sym].pair, full ? s.closed - 90 * DAY : s.closed);
+    run.then(() => { up = true; rest = 0; }, () => {});      // trả lời trễ cũng tính là vào được: lần hỏi kế tiếp lấy số thật
+    const most = full ? 10e3 : up ? 5000 : 0;                // chờ tối đa bấy lâu rồi dùng số tạm; lần trước không vào được thì thử ở phía sau, khỏi chờ
+    try {
+      const rows = await Promise.race([run, wait(most).then(() => { throw new Error('mạng chậm'); })]);
+      got = { rows, closed: rows.length > 1 ? rows[rows.length - 2][0] : s.closed, src: 'binance', live: true };   // nến cuối Binance trả về là nến đang chạy
+    } catch (e) { err = e; up = false; rest = Date.now() + 30e3; }
+  }
+  if (!got) try {
+    if (!navigator.onLine) throw err = new Error('máy đang mất mạng');
+    got = await fromTam(sym, s);
+  } catch (e) { up = true; rest = 0; throw err || e; }        // không vào được cả hai nơi là tại mạng: lần sau lại hỏi Futures trước
+  if (n < (DONE[sym] || 0)) return pack(sym);
+  DONE[sym] = n;
+  const c = CUR[sym], { rows, closed, src, live } = got;
+  CUR[sym] = { rows: merge(c.rows, rows), closed, src, live, at: live ? Math.floor(nowS()) : c.at, tu: Math.min(c.tu, rows[0][0]) };
+  keep(sym);
+  return pack(sym);
+}
+window.Nen = { load, update, keep: () => { for (const sym in CUR) keep(sym, true); } };
 })();
