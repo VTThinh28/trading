@@ -100,7 +100,7 @@ async function traLoi(C, cua, route) {
     dung('mặc định chỉ hiện RSI, MACD, kênh ATR, chấm SL, EMA 13, Impulse', (await dangBat(p)) === MAC, await dangBat(p));
     dung('không tràn ngang', await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     const nut = await p.locator('#upd .xoay').boundingBox(), dong = await p.locator('#updTx').evaluate(e => e.scrollWidth <= e.clientWidth + 1);
-    dung('nút xoay tròn, đủ to để chạm, dòng cập nhật không bị cắt', nut.width === nut.height && nut.width >= 30 && nut.x + nut.width <= 360 && dong, `${nut.width} x ${nut.height}`);
+    dung('nút xoay tròn, đủ to để chạm, dòng cập nhật không bị cắt', nut.width === nut.height && nut.width >= 30 && nut.x + nut.width <= p.viewportSize().width && dong, `${nut.width} x ${nut.height}`);
     await chup(p, '1-btc');
     await p.tap('[data-sym=xau]'); await cho(900); await chup(p, '2-vang');
     dung('đổi sang vàng', (await p.locator('.lg .tt').first().innerText()).includes('XAUUSDT.P'));
@@ -652,6 +652,9 @@ async function traLoi(C, cua, route) {
       dung('bấm một đề mục ở cuối: chỉ mục đó mở, tự cuộn cho thấy', (await hd()).startsWith('17 1') && await ve.evaluate(d => { const r = d.querySelector('p').getBoundingClientRect(), s = d.querySelector('summary').getBoundingClientRect(), q = d.closest('.pop').getBoundingClientRect(), h = d.closest('.pop').querySelector('.hhead').getBoundingClientRect(); return r.top >= q.top && s.top >= h.bottom - 1 && Math.min(r.bottom, q.bottom) - r.top > Math.min(200, r.height - 2); }));
       await p.tap('#pHelp .gaph'); await cho(150); const g0 = await hd(); await p.tap('#pHelp .gaph'); await cho(150); const g1 = await hd(); await p.tap('#pHelp .gaph'); await cho(100); dung('Hướng dẫn: Thu gọn hết, Mở hết', g0 === '17 0 Mở hết' && g1 === '17 17 Thu gọn hết' && (await hd()) === '17 0 Mở hết', g0 + ' | ' + g1); await p.tap('#hClose');
       dung('Hướng dẫn ghi đúng số phiên bản với bản trong máy', await p.evaluate(async () => { const sw = await (await fetch('sw.js')).text(); return document.querySelector('#pHelp .src').textContent.includes('Phiên bản ' + sw.match(/BAN = 'trading-([\d.]+)'/)[1] + '.'); }));
+      // dòng mời cài đang hiện thì thanh công cụ nằm ở số lẻ
+      await p.addStyleTag({ content: '.hdr{margin-top:42.4px}' }); await cho(200); const cho2 = []; for (const [n, b] of [['#bSet', '#pSet'], ['#bHelp', '#pHelp'], ['#bInd', '#pInd']]) { await p.tap(n); await cho(200); cho2.push(await p.evaluate(([n, b]) => { const r = document.querySelector(n).getBoundingClientRect(), q = document.querySelector(b).getBoundingClientRect(); return q.top >= r.bottom && q.bottom <= innerHeight; }, [n, b])); await p.keyboard.press('Escape'); await cho(100); }
+      dung('đang hiện dòng mời cài: các bảng vẫn mở dưới thanh công cụ', cho2.every(Boolean), cho2.join(' '));
       sach('nhóm 12, các bảng', p); await c.close();
     };
 

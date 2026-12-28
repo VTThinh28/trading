@@ -1696,7 +1696,7 @@ function openPop(id, anchor) {
   const room = innerHeight - 8 - y;
   if (pop.offsetHeight > room && room >= Math.min(420, innerHeight * 0.6)) pop.style.maxHeight = room + 'px';
   const pw = pop.offsetWidth, ph = pop.offsetHeight;
-  if (y + ph > innerHeight - 8) y = r.top - ph - 6;
+  if (y + ph > innerHeight - 7) y = r.top - ph - 6;   // chừa 1px: offsetHeight làm tròn, nút thì có khi nằm ở số lẻ (đang hiện dòng mời cài)
   y = clamp(y, 8, Math.max(8, innerHeight - ph - 8));
   pop.style.left = clamp(x, 8, Math.max(8, innerWidth - pw - 8)) + 'px';
   pop.style.top = y + 'px';
