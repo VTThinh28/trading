@@ -1,9 +1,9 @@
 // Thử app trên Chrome thật, cỡ màn hình Samsung S24 (360 x 780, cảm ứng).
-// Chạy: NODE_PATH=$(npm root -g) node tools/thu.cjs [thư mục ảnh]
+// Chạy: NODE_PATH=$(npm root -g) node tools/thu.cjs [thư mục ảnh] [chỉ các nhóm này, ví dụ 1,8]
 // Binance Futures được đóng giả (route) vì máy thử có thể không vào được; kho data.binance.vision và giá giao ngay ở nhóm 5 thì gọi thật.
 // Mỗi nhóm có trình duyệt riêng, chợ giả riêng, chạy song song.
 const { chromium } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path');
-const DOCS = path.join(__dirname, '..', 'docs'), ANH = process.argv[2] || null, DAY = 86400;
+const DOCS = path.join(__dirname, '..', 'docs'), ANH = process.argv[2] || null, CHI = (process.argv[3] || '').split(',').filter(Boolean), DAY = 86400;
 const LOAI = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
 const may = http.createServer((q, s) => {
   let p = decodeURIComponent(new URL(q.url, 'http://x').pathname);
@@ -274,6 +274,105 @@ async function traLoi(C, cua, route) {
     sach('nhóm 7', p); await c.close();
   };
 
+  /* 8. vẽ, kéo mũi tên: độ to nhỏ của nét, đường dóng nét đứt dọc qua mọi ô */
+  const nhom8 = async () => {
+    const [c, p] = await moi(choGia(), { viewport: { width: 384, height: 780 } }), cdp = await c.newCDPSession(p);     // cỡ S24 Plus
+    const cham = (type, ...pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map(([x, y], id) => ({ x, y, id })) });
+    const di = async (x0, y0, x1, y1) => { for (let i = 1; i <= 8; i++) { await cham('touchMove', [x0 + (x1 - x0) * i / 8, y0 + (y1 - y0) * i / 8]); await cho(16); } await cho(120); };
+    const nhac = async () => { await cham('touchEnd'); await cho(200); };
+    const hinh = () => p.evaluate(() => JSON.parse(localStorage.getItem('btcusdt-binance-chart:v1:draw') || '{"items":[]}').items);
+    const cuoi = async () => (await hinh()).pop(), so1 = h => Math.round((h.b.t - h.a.t) / DAY), nets = p.locator('#nets'), bam = w => p.tap(`#nets [data-w="${w}"]`);
+    const chon = () => p.evaluate(() => [...document.querySelectorAll('#nets [aria-pressed=true]')].map(b => b.dataset.w).join(' '));
+    // đo trên ảnh chụp, ở cột quanh x (lệch tối đa 3 điểm), từng ô từ trên xuống: tỉ lệ nét đứt màu xanh dương so với một đường dóng đủ; số cuối: phần trục thời gian là nền đen (nhãn ngày)
+    const dut = async x => {
+      const anh = (await p.screenshot()).toString('base64');
+      return p.evaluate(async ([anh, x]) => {
+        const im = await createImageBitmap(await (await fetch('data:image/png;base64,' + anh)).blob()), cv = new OffscreenCanvas(im.width, im.height), g = cv.getContext('2d'); g.drawImage(im, 0, 0);
+        const k = im.width / innerWidth, o = [...document.querySelectorAll('#chart tr')].map(r => r.getBoundingClientRect()).filter(r => r.height > 20);
+        return o.map((r, i) => {
+          let nhat = 0;
+          for (let q = Math.round((x - 3) * k); q <= (x + 3) * k; q++) {
+            const d = g.getImageData(q, Math.round(r.top * k), 1, Math.round(r.height * k)).data; let n = 0, dai = 0, den = 0;
+            for (let j = 0; j <= d.length; j += 4) {
+              if (j < d.length && d[j + 2] > 200 && d[j + 2] - d[j] > 60) dai++; else { if (dai >= 6 && dai <= 14) n++; dai = 0; }
+              if (j < d.length && d[j] < 40 && d[j + 1] < 45 && d[j + 2] < 60) den++;
+            }
+            nhat = Math.max(nhat, i === o.length - 1 ? den / (d.length / 4) : n / (r.height / 9));
+          }
+          return +nhat.toFixed(2);
+        });
+      }, [anh, x]);
+    };
+    // chú thích, nến, cột MACD và chính mũi tên che bớt nên không đòi đủ 100%
+    const du = a => a.length === 4 && a.slice(0, 3).every(v => v >= 0.4), het = a => a.slice(0, 3).every(v => v < 0.2) && a[3] < 0.4;
+    const rsi = () => p.locator('.lg .c-rsi').innerText(), auto = () => p.getAttribute('#bAuto', 'aria-pressed');
+    await c.addInitScript(() => localStorage.setItem('trading-app:an-dong-cai', '1'));                                    // dòng mời cài hiện ra giữa chừng thì xê biểu đồ
+    await p.goto(URL0); await xong(p); await cho(600);
+    dung('chưa cầm bút: không có nút nét', !(await nets.isVisible()));
+    await p.tap('[data-tool=arrow]'); await cho(150);
+    const o4 = await p.locator('#nets [data-w]').evaluateAll(b => b.map(e => { const r = e.getBoundingClientRect(); return r.width >= 30 && r.height >= 30 && r.left >= 0 && r.bottom <= innerHeight; }));
+    dung('cầm bút mũi tên: 4 nút nét, đủ to để chạm, mặc định nét vừa', o4.length === 4 && o4.every(Boolean) && (await chon()) === '2', await chon());
+    await chup(p, '17-cam-but');
+    await bam(3.5); dung('chọn nét trước khi vẽ', (await chon()) === '3.5');
+
+    const r0 = await rsi(); let a;
+    await cham('touchStart', [100, 520]); await cho(120);
+    dung('vừa đặt tay: có đường dóng ở mọi ô', du(a = await dut(100)), a);
+    await di(100, 520, 190, 500);
+    dung('đang kéo: nét đứt dọc qua ô giá, MACD, RSI, có nhãn ngày ở trục', du(a = await dut(190)) && a[3] > 0.5, a);
+    dung('đang kéo: đầu đứng yên có đường dóng mờ, không nhãn ngày', du(a = await dut(100)) && a[3] < 0.4, a);
+    dung('đang kéo: không có gì che nến, chú thích ghi số của nến đang dóng', !(await p.locator('#hint').isVisible()) && !(await p.locator('#selbar').isVisible()) && (await rsi()) !== r0, r0 + ' → ' + await rsi());
+    await chup(p, '18-dang-keo'); await nhac();
+    let h = await cuoi(); const n1 = so1(h);                                                                            // kéo ngang 90 điểm được n1 nến
+    dung('nhấc tay: mũi tên lưu đúng nét, đường dóng mất, chú thích về nến cuối', h.type === 'arrow' && h.pane === 'm' && h.w === 3.5 && het(a = await dut(190)) && (await rsi()) === r0, a);
+    await chup(p, '19-ve-xong');
+
+    dung('vẽ xong: nút nét vẫn hiện để đổi', await nets.isVisible() && (await chon()) === '3.5');
+    await bam(5.5); dung('đổi nét của mũi tên đang chọn', (await cuoi()).w === 5.5); await chup(p, '20-net-rat-to');
+    await p.tap('#bUndo'); await cho(100); dung('hoàn tác đổi nét', (await cuoi()).w === 3.5);
+    await p.touchscreen.tap(145, 510); await cho(200);
+    dung('chạm mũi tên cũ: thanh màu và nút nét đúng cỡ', await p.locator('#selbar').isVisible() && (await chon()) === '3.5');
+
+    const c0 = await cuoi();
+    await cham('touchStart', [190, 500]); await cho(700);                                                                // giữ lâu rồi mới kéo
+    dung('giữ tay ở đầu mũi tên: đường dóng hiện ngay', du(a = await dut(190)), a);
+    await di(190, 500, 230, 480);
+    dung('kéo đầu mũi tên: đường dóng đi theo, thanh màu cất đi', du(a = await dut(230)) && a[3] > 0.5 && !(await p.locator('#selbar').isVisible()), a);
+    await chup(p, '21-keo-dau');
+    await cham('touchStart', [230, 480], [80, 300]); await cho(60); await cham('touchMove', [230, 480], [110, 330]); await cho(60); await cham('touchMove', [230, 480], [140, 350]); await cho(60);   // ngón thứ hai chạm nhầm
+    await nhac(); h = await cuoi();
+    dung('ngón tay khác chạm vào: mũi tên không nhảy', h.a.t === c0.a.t && Math.abs((h.b.t - c0.b.t) / DAY - n1 * 40 / 90) <= 1.5, (h.b.t - c0.b.t) / DAY + ' nến');
+    dung('giữ lâu: không để lại dấu thập', het(a = await dut(230)) && (await rsi()) === r0 && await p.locator('#selbar').isVisible(), a);
+
+    await cham('touchStart', [165, 490]); await di(165, 490, 185, 490); await chup(p, '22-doi-ca-mui-ten');
+    a = await dut(120); const a2 = await dut(250); await nhac(); const h2 = await cuoi();
+    dung('dời cả mũi tên: hai đầu cùng dóng, số nến giữ nguyên', du(a) && du(a2) && so1(h2) === so1(h) && h2.a.t > h.a.t, a + ' | ' + a2);
+
+    // dấu thập còn lại từ lần giữ tay trước: bắt đầu vẽ thì cất, vẽ xong vuốt là kéo được biểu đồ ngay
+    await p.touchscreen.tap(60, 420); await cho(700); await cham('touchStart', [220, 300]); await cho(700); await nhac();
+    dung('giữ tay trên nến: dấu thập vẫn như cũ', (a = await dut(220))[3] > 0.5 && (await rsi()) !== r0, a);
+    await p.tap('[data-tool=arrow]'); await p.touchscreen.tap(110, 250); await cho(150);
+    dung('bấm điểm đầu: dấu thập cũ mất, có gợi ý bấm tiếp', (a = await dut(220))[3] < 0.4 && /đầu mũi tên/.test(await p.locator('#hint').innerText()), a);
+    await cham('touchStart', [180, 330]); await di(180, 330, 200, 300); dung('giữ tay ở điểm cuối: có đường dóng', du(a = await dut(200)) && a[3] > 0.5, a); await nhac();
+    h = await cuoi(); dung('nhấc tay mới chốt điểm cuối', (await hinh()).length === 2 && h.pane === 'price' && h.w === 5.5 && Math.abs(so1(h) - n1) <= 1, so1(h) + ' nến, nét ' + h.w);   // nét bấm gần nhất là 5.5
+    await cham('touchStart', [250, 420]); await di(250, 420, 150, 422); await nhac();
+    dung('vẽ xong vuốt biểu đồ: kéo được ngay, không còn dấu thập', (await auto()) === 'false' && (a = await dut(150))[3] < 0.4, a); await p.tap('#bAuto'); await cho(300);
+
+    // nhớ nét cho lần sau; hình vẽ từ bản cũ (không có nét) giữ cỡ 2; đường ngang cũng đổi nét được; lệnh thì không có nút nét
+    await p.tap('[data-tool=line]'); await bam(1); await cham('touchStart', [100, 640]); await di(100, 640, 200, 660); dung('đường thẳng cũng có đường dóng', du(a = await dut(200)), a); await nhac();
+    await p.reload(); await xong(p); await cho(400);
+    await p.tap('[data-tool=arrow]'); dung('mở lại app: nhớ nét đã chọn', (await chon()) === '1'); await p.tap('[data-tool=arrow]');
+    await p.evaluate(() => { const k = 'btcusdt-binance-chart:v1:draw', o = JSON.parse(localStorage.getItem(k)); delete o.items[0].w; localStorage.setItem(k, JSON.stringify(o)); });
+    await p.reload(); await xong(p); await cho(400); await p.tap('[data-tool=hline]'); await p.touchscreen.tap(200, 200); await cho(150);
+    h = await hinh(); dung('hình từ bản cũ giữ nét 2; đường ngang vẽ bằng nét đang nhớ', h.map(d => d.type + d.w).join(' ') === 'arrow2 arrow5.5 line1 hline1', h.map(d => d.type + d.w).join(' '));
+    await p.tap('[data-tool=order]'); dung('công cụ Lệnh: không có nút nét', !(await nets.isVisible())); await p.touchscreen.tap(250, 260); await cho(150); await p.touchscreen.tap(250, 300); await cho(250);
+    dung('chọn lệnh: không có nút nét', !(await nets.isVisible()) && await p.locator('#selbar').isVisible() && (await cuoi()).type === 'order');
+
+    await p.setViewportSize({ width: 780, height: 360 }); await cho(500); await p.tap('[data-tool=arrow]'); await cho(150); await chup(p, '23-ngang-cam-but');
+    dung('màn hình nằm ngang: thấy đủ nút nét và nút mũi tên', await p.evaluate(() => { const r = document.querySelector('.rail').getBoundingClientRect(); return [...document.querySelectorAll('#nets [data-w], [data-tool=arrow]')].every(b => { const q = b.getBoundingClientRect(); return q.top >= r.top - 1 && q.bottom <= r.bottom + 1; }); }));
+    sach('nhóm 8', p); await c.close();
+  };
+
   /* 6. chế độ tối, xoay ngang, màn hình laptop */
   const nhom6 = async () => {
     let [c, p] = await moi(choGia(), { colorScheme: 'dark' });
@@ -286,7 +385,7 @@ async function traLoi(C, cua, route) {
     sach('nhóm 6, laptop', p); await c.close();
   };
 
-  await Promise.all([nhom1, nhom2, nhom3, nhom4, nhom5, nhom6, nhom7].map(f => f().catch(e => dung(f.name + ' chạy hết', false, e.message.split('\n')[0]))));
+  await Promise.all([nhom1, nhom2, nhom3, nhom4, nhom5, nhom6, nhom7, nhom8].filter(f => !CHI.length || CHI.includes(f.name.slice(4))).map(f => f().catch(e => dung(f.name + ' chạy hết', false, e.message.split('\n')[0]))));
   await b.close(); may.close();
   console.log(hong ? `\n${hong} mục hỏng` : '\nĐạt hết');
   process.exit(hong ? 1 : 0);
