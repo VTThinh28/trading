@@ -2,7 +2,7 @@
 
 App biểu đồ BTCUSDT.P và XAUUSDT.P (Binance Futures) cài được trên điện thoại: https://vtthinh28.github.io/trading/
 
-Nến 5 phút, 25 phút, 1 giờ, ngày, tuần, tháng (những khung Dr. Elder hay dùng, từng cặp cách nhau chừng 5 lần); MACD, RSI, EMA 13, Impulse (màu nến, và dải của khung lớn hơn ở đáy ô giá), SMA, khối lượng, kênh ATR, chấm SL, Entry theo Elder; vẽ đường, mũi tên (chọn được nét to, nhỏ; lúc kéo có đường dóng nét đứt qua mọi ô để so nến), lệnh Entry/SL/TP; phát lại từng nến. App chỉ tính toán và hiển thị, không gửi lệnh lên sàn, không phải lời khuyên mua bán.
+Nến 5 phút, 25 phút, 1 giờ, ngày, tuần, tháng (những khung Dr. Elder hay dùng, từng cặp cách nhau chừng 5 lần); MACD, RSI, EMA 13, Impulse (màu nến, và dải của khung lớn hơn ở đáy ô giá), SMA, khối lượng, kênh ATR, chấm SL, Entry theo Elder; vẽ đường, mũi tên (cầm bút lên luôn là nét mảnh nhất, màu cam, chọn được nét to hơn cho từng hình; lúc kéo có đường dóng nét đứt qua mọi ô để so nến), lệnh Entry/SL/TP; phát lại từng nến. Nút Hiện tại đưa về nến mới nhất, nút Ẩn toàn bộ chỉ chừa biểu đồ, nút Xoay ngang màn hình điện thoại; bảng Thông số, menu Chỉ báo, Hướng dẫn thu gọn được từng mục. App chỉ tính toán và hiển thị, không gửi lệnh lên sàn, không phải lời khuyên mua bán.
 
 ## Giá mới lấy ở đâu
 
@@ -22,7 +22,7 @@ Nến 5 phút, 25 phút, 1 giờ, ngày, tuần, tháng (những khung Dr. Elder
 | `docs/cai-dat.js`, `sw.js`, `manifest.webmanifest` | Cài lên màn hình chính, mở khi mất mạng, lên bản mới |
 | `docs/data/` | Nến gốc tới lúc đóng gói. Vàng trước 1/1/2026 là PAXGUSDT giao ngay |
 | `docs/lib/` | Lightweight Charts 5.2.1 của TradingView, giấy phép Apache 2.0 |
-| `tools/thu.cjs` | Bộ thử trên Chrome, cỡ Samsung S24, 11 nhóm chạy song song, chừng một phút |
+| `tools/thu.cjs` | Bộ thử trên Chrome, cỡ Samsung S24, 12 nhóm chạy song song, chừng một phút |
 | `tools/bieu-tuong.cjs` | Vẽ biểu tượng app |
 
 ## Sửa và đưa lên
@@ -30,5 +30,7 @@ Nến 5 phút, 25 phút, 1 giờ, ngày, tuần, tháng (những khung Dr. Elder
 1. Sửa trong `docs/`, tăng `BAN` ở đầu `docs/sw.js` (không tăng thì điện thoại vẫn dùng bản cũ) và số phiên bản cuối bảng Hướng dẫn trong `index.html`.
 2. Thử: `NODE_PATH=$(npm root -g) node tools/thu.cjs /tmp/anh` (chỉ chạy lại vài nhóm: thêm số nhóm ở cuối, ví dụ `1,8`)
 3. `git push origin main`, rồi `git push origin $(git subtree split --prefix docs main):refs/heads/gh-pages`. GitHub Pages phát từ nhánh `gh-pages`.
+
+Nút Xoay ngang: Chrome Android chỉ cho giữ hướng màn hình (`screen.orientation.lock`) sau khi đã vào toàn màn hình, và tự thả khi thoát toàn màn hình; máy không cho thì app nhắc bật Tự động xoay. Bộ thử chỉ giả lập được phần này, sửa tới thì phải thử lại trên điện thoại thật.
 
 Giữ nguyên các khóa `btcusdt-binance-chart:*` và `trading-app:*` trong localStorage: hình vẽ, thông số của người dùng nằm ở đó.

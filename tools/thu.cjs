@@ -84,6 +84,7 @@ async function traLoi(C, cua, route) {
   };
   const dangBat = p => p.evaluate(() => [...document.querySelectorAll('#pInd [data-show][aria-checked=true]')].map(b => b.dataset.show).sort().join(' '));   // các chỉ báo đang bật
   const chuThich = p => p.evaluate(() => [...document.querySelectorAll('.lg .lr')].map(r => r.firstChild.textContent).join(' | '));                        // tên các dòng chú thích
+  const chiBao = async (p, k) => { await p.tap('#bInd'); if (!(await p.locator(`#pInd [data-show=${k}]`).isVisible())) await p.tap('#indGap'); await p.tap(`#pInd [data-show=${k}]`); await cho(200); await p.keyboard.press('Escape'); await cho(100); };   // bật, tắt trong menu Chỉ báo (thứ đang tắt nằm trong nhóm thu gọn)
   const MAC = 'atr dots e13 imp m rsi';                                                                                                                 // mặc định: kênh ATR, chấm SL, EMA 13, Impulse, MACD trung bình, RSI
   const sach = (ten, p) => dung(ten + ': không lỗi mã', p.loi.length === 0, p.loi.length ? p.loi.join(' | ') : undefined);
 
@@ -269,7 +270,7 @@ async function traLoi(C, cua, route) {
     dung('chú thích không còn Entry, SMA, khối lượng', (await chuThich(p)) === 'BTCUSDT.P · 1D · Binance | Impulse | Kênh ATR | EMA 13 | Chấm SL | MACD trung bình | RSI', await chuThich(p));
     dung('thông số cũ giữ nguyên', (await p.locator('[data-pv=rsi]').textContent()) === '10');
     await p.tap('[data-tf="1M"]'); await cho(300); dung('khung tháng: không có dòng Entry', !/Entry/.test(await chuThich(p)), await chuThich(p)); await p.tap('[data-tf="1d"]'); await cho(300);
-    await p.tap('#bInd'); await p.tap('#pInd [data-show=sma]'); await cho(200); await p.keyboard.press('Escape');
+    await chiBao(p, 'sma');
     dung('bật SMA trong menu thì hiện', /SMA/.test(await chuThich(p)));
     await p.tap('[data-sym=xau]'); await cho(900); dung('vàng cũng về mặc định', (await dangBat(p)) === MAC, await dangBat(p)); await p.tap('[data-sym=btc]'); await cho(500);
     await p.reload(); await xong(p); await cho(300);
@@ -290,7 +291,7 @@ async function traLoi(C, cua, route) {
     const hinh = () => p.evaluate(() => JSON.parse(localStorage.getItem('btcusdt-binance-chart:v1:draw') || '{"items":[]}').items);
     const cuoi = async () => (await hinh()).pop(), so1 = h => Math.round((h.b.t - h.a.t) / DAY), nets = p.locator('#nets'), bam = w => p.tap(`#nets [data-w="${w}"]`);
     const chon = () => p.evaluate(() => [...document.querySelectorAll('#nets [aria-pressed=true]')].map(b => b.dataset.w).join(' '));
-    // đo trên ảnh chụp, ở cột quanh x (lệch tối đa 3 điểm), từng ô từ trên xuống: tỉ lệ nét đứt màu xanh dương so với một đường dóng đủ; số cuối: phần trục thời gian là nền đen (nhãn ngày)
+    // đo trên ảnh chụp, ở cột quanh x (lệch tối đa 3 điểm), từng ô từ trên xuống: tỉ lệ nét đứt màu cam so với một đường dóng đủ; số cuối: phần trục thời gian là nền đen (nhãn ngày)
     const dut = async x => {
       const anh = (await p.screenshot()).toString('base64');
       return p.evaluate(async ([anh, x]) => {
@@ -301,7 +302,7 @@ async function traLoi(C, cua, route) {
           for (let q = Math.round((x - 3) * k); q <= (x + 3) * k; q++) {
             const d = g.getImageData(q, Math.round(r.top * k), 1, Math.round(r.height * k)).data; let n = 0, dai = 0, den = 0;
             for (let j = 0; j <= d.length; j += 4) {
-              if (j < d.length && d[j + 2] > 200 && d[j + 2] - d[j] > 60) dai++; else { if (dai >= 6 && dai <= 14) n++; dai = 0; }
+              if (j < d.length && d[j] > 200 && d[j] - d[j + 1] > 25 && d[j + 1] - d[j + 2] > 25) dai++; else { if (dai >= 6 && dai <= 14) n++; dai = 0; }
               if (j < d.length && d[j] < 40 && d[j + 1] < 45 && d[j + 2] < 60) den++;
             }
             nhat = Math.max(nhat, i === o.length - 1 ? den / (d.length / 4) : n / (r.height / 9));
@@ -318,7 +319,7 @@ async function traLoi(C, cua, route) {
     dung('chưa cầm bút: không có nút nét', !(await nets.isVisible()));
     await p.tap('[data-tool=arrow]'); await cho(150);
     const o4 = await p.locator('#nets [data-w]').evaluateAll(b => b.map(e => { const r = e.getBoundingClientRect(); return r.width >= 30 && r.height >= 30 && r.left >= 0 && r.bottom <= innerHeight; }));
-    dung('cầm bút mũi tên: 4 nút nét, đủ to để chạm, mặc định nét vừa', o4.length === 4 && o4.every(Boolean) && (await chon()) === '2', await chon());
+    dung('cầm bút mũi tên: 4 nút nét, đủ to để chạm, mặc định nét mảnh nhất', o4.length === 4 && o4.every(Boolean) && (await chon()) === '1', await chon());
     await chup(p, '17-cam-but');
     await bam(3.5); dung('chọn nét trước khi vẽ', (await chon()) === '3.5');
 
@@ -331,7 +332,7 @@ async function traLoi(C, cua, route) {
     dung('đang kéo: không có gì che nến, chú thích ghi số của nến đang dóng', !(await p.locator('#hint').isVisible()) && !(await p.locator('#selbar').isVisible()) && (await rsi()) !== r0, r0 + ' → ' + await rsi());
     await chup(p, '18-dang-keo'); await nhac();
     let h = await cuoi(); const n1 = so1(h);                                                                            // kéo ngang 90 điểm được n1 nến
-    dung('nhấc tay: mũi tên lưu đúng nét, đường dóng mất, chú thích về nến cuối', h.type === 'arrow' && h.pane === 'm' && h.w === 3.5 && het(a = await dut(190)) && (await rsi()) === r0, a);
+    dung('nhấc tay: mũi tên màu cam, đúng nét đã chọn, đường dóng mất, chú thích về nến cuối', h.type === 'arrow' && h.pane === 'm' && h.w === 3.5 && h.color === 'amber' && het(a = await dut(190)) && (await rsi()) === r0, a);
     await chup(p, '19-ve-xong');
 
     dung('vẽ xong: nút nét vẫn hiện để đổi', await nets.isVisible() && (await chon()) === '3.5');
@@ -361,17 +362,18 @@ async function traLoi(C, cua, route) {
     await p.tap('[data-tool=arrow]'); await p.touchscreen.tap(110, 250); await cho(150);
     dung('bấm điểm đầu: dấu thập cũ mất, có gợi ý bấm tiếp', (a = await dut(220))[3] < 0.4 && /đầu mũi tên/.test(await p.locator('#hint').innerText()), a);
     await cham('touchStart', [180, 330]); await di(180, 330, 200, 300); dung('giữ tay ở điểm cuối: có đường dóng', du(a = await dut(200)) && a[3] > 0.5, a); await nhac();
-    h = await cuoi(); dung('nhấc tay mới chốt điểm cuối', (await hinh()).length === 2 && h.pane === 'price' && h.w === 5.5 && Math.abs(so1(h) - n1) <= 1, so1(h) + ' nến, nét ' + h.w);   // nét bấm gần nhất là 5.5
+    h = await cuoi(); dung('nhấc tay mới chốt điểm cuối', (await hinh()).length === 2 && h.pane === 'price' && Math.abs(so1(h) - n1) <= 1, so1(h) + ' nến');
+    dung('mũi tên sau lại là nét mảnh nhất, màu cam, dù lần trước đã chọn nét rất to', h.w === 1 && h.color === 'amber', h.w + ' ' + h.color);
     await cham('touchStart', [250, 420]); await di(250, 420, 150, 422); await nhac();
     dung('vẽ xong vuốt biểu đồ: kéo được ngay, không còn dấu thập', (await auto()) === 'false' && (a = await dut(150))[3] < 0.4, a); await p.tap('#bAuto'); await cho(300);
 
-    // nhớ nét cho lần sau; hình vẽ từ bản cũ (không có nét) giữ cỡ 2; đường ngang cũng đổi nét được; lệnh thì không có nút nét
-    await p.tap('[data-tool=line]'); await bam(1); await cham('touchStart', [100, 640]); await di(100, 640, 200, 660); dung('đường thẳng cũng có đường dóng', du(a = await dut(200)), a); await nhac();
+    // chọn hình rồi đổi màu, đổi nét thì chỉ hình đó đổi; đường thẳng, đường ngang cũng bắt đầu bằng nét mảnh, màu cam; hình vẽ từ bản cũ (không có nét) giữ cỡ 2; lệnh thì không có nút nét
+    await p.tap('[data-tool=line]'); await cham('touchStart', [100, 640]); await di(100, 640, 200, 660); dung('đường thẳng cũng có đường dóng', du(a = await dut(200)), a); await nhac();
     await p.reload(); await xong(p); await cho(400);
-    await p.tap('[data-tool=arrow]'); dung('mở lại app: nhớ nét đã chọn', (await chon()) === '1'); await p.tap('[data-tool=arrow]');
+    await p.tap('[data-tool=arrow]'); dung('mở lại app: bút vẫn bắt đầu bằng nét mảnh nhất', (await chon()) === '1'); await p.tap('[data-tool=arrow]');
     await p.evaluate(() => { const k = 'btcusdt-binance-chart:v1:draw', o = JSON.parse(localStorage.getItem(k)); delete o.items[0].w; localStorage.setItem(k, JSON.stringify(o)); });
     await p.reload(); await xong(p); await cho(400); await p.tap('[data-tool=hline]'); await p.touchscreen.tap(200, 200); await cho(150);
-    h = await hinh(); dung('hình từ bản cũ giữ nét 2; đường ngang vẽ bằng nét đang nhớ', h.map(d => d.type + d.w).join(' ') === 'arrow2 arrow5.5 line1 hline1', h.map(d => d.type + d.w).join(' '));
+    h = await hinh(); dung('hình từ bản cũ giữ nét 2; đường thẳng, đường ngang vẽ bằng nét mảnh, màu cam', h.map(d => d.type + d.w).join(' ') === 'arrow2 arrow1 line1 hline1' && h.slice(1).every(d => d.color === 'amber'), h.map(d => d.type + d.w).join(' '));
     await p.tap('[data-tool=order]'); dung('công cụ Lệnh: không có nút nét', !(await nets.isVisible())); await p.touchscreen.tap(250, 260); await cho(150); await p.touchscreen.tap(250, 300); await cho(250);
     dung('chọn lệnh: không có nút nét', !(await nets.isVisible()) && await p.locator('#selbar').isVisible() && (await cuoi()).type === 'order');
 
@@ -437,12 +439,12 @@ async function traLoi(C, cua, route) {
     dung('kéo về đoạn cũ', (await auto()) === 'false'); await cham('25m'); await cho(500); dung('qua khung nhỏ: không trống, về nến mới nhất', (await auto()) === 'true'); await chup(p, '29-tu-doan-cu');
 
     // Entry: có ở 5p, 1H; 25p chỉ để xem hướng
-    await p.tap('#bInd'); await p.tap('#pInd [data-show=en]'); await cho(200); await p.keyboard.press('Escape'); await cho(200);
+    await chiBao(p, 'en');
     dung('25p: ghi rõ không tính Entry', /chỉ tính ở khung 5p, 1H, 1D, 1W/.test(await p.locator('.lg').first().innerText()));
     const dongEntry = async tf => { await cham(tf); await cho(300); return (await p.locator('.lg .lr:has-text("Entry")').first().innerText()).replace(/\n/g, ' '); };
     const e5 = await dongEntry('5m'), e1 = await dongEntry('1h'); dung('5p, 1H: có dòng Entry', /(Mua|Bán|Chờ|Đứng ngoài|Chưa)/i.test(e5) && /(Mua|Bán|Chờ|Đứng ngoài|Chưa)/i.test(e1), e5 + ' || ' + e1);
     dung('hướng dẫn: kết quả thử theo khung đang xem', /khung 1H từ \d+\/\d+\/\d{4} đến/.test(await p.locator('#helpEn').textContent()), (await p.locator('#helpEn').textContent()).slice(0, 70));
-    await p.tap('#bInd'); await p.tap('#pInd [data-show=en]'); await p.keyboard.press('Escape');
+    await chiBao(p, 'en');
 
     // bấm nhanh qua lại khi nến chưa về: không kẹt, đứng đúng khung bấm sau cùng; mỗi mã nhớ khung riêng
     await p.tap('[data-sym=xau]'); await cho(700); C.tre = 1500; await p.tap('[data-tf="5m"]'); await cho(400);
@@ -603,7 +605,147 @@ async function traLoi(C, cua, route) {
     await Promise.all([laptop([['btc', 'BTC', '1d'], ['btc', 'BTC', '1M']]), laptop([['btc', 'BTC', '1w'], ['btc', 'BTC', '1h']]), laptop([['btc', 'BTC', '5m'], ['btc', 'BTC', '25m']]), laptop([['xau', 'vàng', '1d'], ['xau', 'vàng', '1h']]), dienThoai()]);
   };
 
-  await Promise.all([nhom1, nhom2, nhom3, nhom4, nhom5, nhom6, nhom7, nhom8, nhom9, nhom10, nhom11].filter(f => !CHI.length || CHI.includes(f.name.slice(4))).map(f => f().catch(e => dung(f.name + ' chạy hết', false, e.message.split('\n')[0]))));
+  /* 12. bản 1.6: mục thu gọn trong Thông số, Chỉ báo, Hướng dẫn; xoay ngang; ẩn toàn bộ; nút Hiện tại; bút luôn mảnh nhất, màu cam */
+  const nhom12 = async () => {
+    // máy thử không xoay được: đóng giả phần khóa hướng của điện thoại, ghi lại từng lần gọi và lúc đó có đang toàn màn hình không (Chrome Android đòi vậy)
+    const GIA = () => { window.__goi = []; window.__kieu = 'ok'; ScreenOrientation.prototype.lock = function (o) { __goi.push(['khóa', o, !!document.fullscreenElement].join(' ')); return __kieu === 'ok' ? Promise.resolve() : __kieu === 'treo' ? new Promise(() => {}) : Promise.reject(new DOMException('x', 'NotSupportedError')); }; ScreenOrientation.prototype.unlock = function () { __goi.push('thả'); }; };
+    const mo = async (o = {}, luu) => {
+      const C = choGia(), [c, p] = await moi(C, { viewport: { width: 384, height: 832 }, ...o });
+      await c.addInitScript(GIA); await c.addInitScript(l => { localStorage.setItem('trading-app:an-dong-cai', '1'); for (const k in l || {}) if (localStorage.getItem(k) === null) localStorage.setItem(k, l[k]); }, luu);
+      await p.goto(URL0); await xong(p); await cho(700); return [C, c, p];
+    };
+    const thay = (p, s) => p.locator(s).first().isVisible(), toan = p => p.evaluate(() => !!document.fullscreenElement), an12 = p => p.evaluate(() => document.querySelector('.app').classList.contains('an'));
+    const anh = async p => (await p.locator('#chart').screenshot()).toString('base64');
+    const cham = async (c, p) => { const cdp = await c.newCDPSession(p); return (type, ...pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map(([x, y], id) => ({ x, y, id })) }); };
+
+    const bang = async () => {
+      const [, c, p] = await mo(); const mos = () => p.evaluate(() => [...document.querySelectorAll('#pSet details[open]')].map(d => d.dataset.g).join(' ')), ghi = k => p.locator(`#pSet [data-g=${k}] .gs`).innerText(), dau = k => p.locator(`#pSet [data-g=${k}] summary`);
+      const lai = async () => { await p.tap('#pClose'); await cho(80); await p.tap('#bSet'); await cho(200); };
+      const vua = () => p.evaluate(() => { const r = document.querySelector('.pop:not([hidden])').getBoundingClientRect(); return r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight; });
+      await p.tap('#bSet'); await cho(250); await chup(p, '35-thong-so-moi');
+      dung('Thông số: mục đang dùng mở sẵn, mục không tích chỉ còn một dòng', (await mos()) === 'macd rsi gia imp atr' && (await ghi('en')) === 'đang tắt' && (await ghi('lenh')) === 'rủi ro 10 USDT, TP 2R', await mos() + ' | ' + await ghi('en') + ' | ' + await ghi('lenh'));
+      dung('thứ không tích thì cất ô số', !(await thay(p, '#p_f0')) && !(await thay(p, '#p_s2')) && !(await thay(p, '#p_a0')) && await thay(p, '#p_m0') && await thay(p, '#p_r2') && await thay(p, '#p_d0'));
+      await p.tap('#pSet [data-c=f]'); await cho(250); dung('tích vào thì ô số hiện ngay, đúng số', await thay(p, '#p_f0') && (await p.inputValue('#p_f1')) === '17' && (await dangBat(p)) === 'atr dots e13 f imp m rsi'); await p.tap('#pSet [data-c=f]'); await cho(250); dung('bỏ tích thì cất đi', !(await thay(p, '#p_f0')) && (await dangBat(p)) === MAC);
+      await dau('rsi').tap(); await cho(150); dung('bấm dòng đầu của mục: thu gọn, còn dòng tóm tắt', !(await thay(p, '#p_r0')) && (await ghi('rsi')) === '14, ngưỡng 70 và 30', await ghi('rsi'));
+      await lai(); dung('mở lại bảng: mục đã thu gọn vẫn thu gọn', (await mos()) === 'macd gia imp atr', await mos());
+      await dau('en').tap(); await cho(400); dung('mở mục không dùng để xem', await thay(p, '#pSet [data-c=en]') && !(await thay(p, '#p_e1'))); await lai(); dung('mục không dùng: lần sau lại thu gọn', (await mos()) === 'macd gia imp atr', await mos());
+      await dau('en').tap(); await cho(400); await p.tap('#pSet [data-c=en]'); await cho(300); dung('tích Entry thì ô số của nó hiện', await thay(p, '#p_e1')); await lai(); dung('đang dùng thì lần sau mở sẵn', (await mos()) === 'macd gia imp atr en', await mos()); await p.tap('#pSet [data-c=en]'); await cho(250);
+      await dau('lenh').tap(); await cho(400); await lai(); dung('mục Lệnh nhớ theo lần bấm gần nhất', (await mos()).endsWith('lenh'), await mos());
+      await p.reload(); await xong(p); await cho(300); await p.tap('#bSet'); await cho(200); dung('mở lại app vẫn nhớ', (await mos()) === 'macd gia imp atr lenh', await mos());
+      await p.tap('#pSet .gaph'); await cho(150); const gon = await p.evaluate(() => { const e = document.querySelector('#pSet'); return [e.offsetHeight, e.scrollHeight <= e.clientHeight, document.querySelector('#pSet .gaph').textContent].join(' '); }); await chup(p, '36-thong-so-thu-gon-het');
+      dung('Thu gọn hết: cả bảng chỉ còn các dòng đầu, khỏi cuộn', (await mos()) === '' && / true Mở hết$/.test(gon) && parseInt(gon) < 480, gon); await lai(); dung('Thu gọn hết cũng được nhớ', (await mos()) === '');
+      await p.tap('#pSet .gaph'); await cho(200); dung('Mở hết: mọi mục mở, bảng vẫn nằm trong màn hình', (await mos()).split(' ').length === 7 && await vua() && await p.locator('#pSet .gaph').innerText() === 'Thu gọn hết');
+      // số gõ sai rồi thu gọn: trả lại số đang dùng; gõ đúng rồi thu gọn ngay: vẫn áp dụng
+      await p.fill('#p_r0', '0'); await cho(500); const loi = await p.locator('#pErr').innerText(); await dau('rsi').tap(); await cho(200); await dau('rsi').tap(); await cho(200);
+      dung('gõ sai rồi thu gọn: trả lại số cũ, hết báo lỗi', /RSI/.test(loi) && (await p.inputValue('#p_r0')) === '14' && (await p.locator('#pErr').innerText()) === '');
+      await p.fill('#p_r0', '10'); await dau('rsi').tap(); await cho(200); dung('gõ xong thu gọn ngay: số vẫn áp dụng', (await ghi('rsi')).startsWith('10,') && (await p.locator('[data-pv=rsi]').textContent()) === '10', await ghi('rsi'));
+      await p.tap('#pReset'); await cho(300); dung('Khôi phục mặc định', (await p.locator('[data-pv=rsi]').textContent()) === '14' && (await dangBat(p)) === MAC); await p.tap('#pClose');
+      await p.tap('[data-sym=xau]'); await cho(900); await p.tap('#bSet'); await cho(200); dung('bảng của vàng cũng vậy', await vua() && (await mos()) === 'macd gia imp atr lenh', await mos()); await p.tap('#pClose'); await p.tap('[data-sym=btc]'); await cho(500);
+
+      const muc = () => p.evaluate(() => [...document.querySelectorAll('#pInd [data-show]')].filter(b => b.offsetHeight).map(b => b.dataset.show).join(' '));
+      await p.tap('#bInd'); await cho(150); dung('Chỉ báo: chỉ thấy thứ đang bật, thứ tắt nằm trong nhóm thu gọn', (await muc()) === 'm rsi atr e13 imp dots' && await thay(p, '#indGap'), await muc());
+      await p.tap('#indGap'); await cho(150); dung('mở nhóm đang tắt', (await muc()) === 'm rsi atr e13 imp dots f s sma vol en' && await vua(), await muc()); await p.tap('#pInd [data-show=sma]'); await cho(250); dung('bật một thứ: dòng đứng yên, không nhảy chỗ', (await muc()) === 'm rsi atr e13 imp dots f s sma vol en');
+      await p.keyboard.press('Escape'); await p.tap('#bInd'); await cho(150); dung('mở lại: thứ vừa bật lên nhóm trên, nhóm đang tắt vẫn mở như lần trước', (await muc()) === 'm rsi sma atr e13 imp dots f s vol en', await muc()); await p.tap('#pInd [data-show=sma]'); await cho(150); await p.tap('#indGap'); await p.keyboard.press('Escape');
+
+      await p.tap('#bHelp'); await cho(200); const hd = () => p.evaluate(() => [document.querySelectorAll('#pHelp details').length, document.querySelectorAll('#pHelp details[open]').length, document.querySelector('#pHelp .gaph').textContent].join(' ')); await chup(p, '37-huong-dan-moi');
+      dung('Hướng dẫn: lúc đầu chỉ có các đề mục', (await hd()) === '17 0 Mở hết', await hd()); const ve = p.locator('#pHelp details:has(h4:text-is("Vẽ"))'); await ve.locator('summary').scrollIntoViewIfNeeded(); await ve.locator('summary').tap(); await cho(900); await chup(p, '38-huong-dan-ve');
+      dung('bấm một đề mục ở cuối: chỉ mục đó mở, tự cuộn cho thấy', (await hd()).startsWith('17 1') && await ve.evaluate(d => { const r = d.querySelector('p').getBoundingClientRect(), s = d.querySelector('summary').getBoundingClientRect(), q = d.closest('.pop').getBoundingClientRect(), h = d.closest('.pop').querySelector('.hhead').getBoundingClientRect(); return r.top >= q.top && s.top >= h.bottom - 1 && Math.min(r.bottom, q.bottom) - r.top > Math.min(200, r.height - 2); }));
+      await p.tap('#pHelp .gaph'); await cho(150); const g0 = await hd(); await p.tap('#pHelp .gaph'); await cho(150); const g1 = await hd(); await p.tap('#pHelp .gaph'); await cho(100); dung('Hướng dẫn: Thu gọn hết, Mở hết', g0 === '17 0 Mở hết' && g1 === '17 17 Thu gọn hết' && (await hd()) === '17 0 Mở hết', g0 + ' | ' + g1); await p.tap('#hClose');
+      dung('Hướng dẫn ghi đúng số phiên bản với bản trong máy', await p.evaluate(async () => { const sw = await (await fetch('sw.js')).text(); return document.querySelector('#pHelp .src').textContent.includes('Phiên bản ' + sw.match(/BAN = 'trading-([\d.]+)'/)[1] + '.'); }));
+      sach('nhóm 12, các bảng', p); await c.close();
+    };
+
+    const man = async () => {
+      const [, c, p] = await mo(), T = await cham(c, p), goi = () => p.evaluate(() => __goi.splice(0).join(', ')), nhan = () => p.evaluate(() => { const b = document.querySelector('#bXoay'); return b.getAttribute('aria-label') + ' ' + b.getAttribute('aria-pressed'); }), auto = () => p.getAttribute('#bAuto', 'aria-pressed');
+      const goc = () => p.evaluate(() => ['#bXoay', '#bAn'].map(s => { const r = document.querySelector(s).getBoundingClientRect(); return [r.left, r.top, r.width, r.height].map(Math.round); }));
+      const n0 = await goc(); dung('hai nút Xoay ngang, Ẩn toàn bộ ở góc dưới bên phải, đủ to để chạm', n0.every(([x, y, w, h]) => x + w <= 384 && y + h <= 832 && w >= 34 && h >= 24), JSON.stringify(n0));
+      // ẩn toàn bộ, đứng
+      await p.tap('#bAn'); await cho(400); await chup(p, '39-an-toan-bo');
+      const chi = await p.evaluate(() => { const v = s => [...document.querySelectorAll(s)].some(e => e.offsetWidth && e.offsetHeight); return ['.hdr', '.rail', '.kh', '#bLog', '#bAuto', '#rbar', '.lg', '#selbar', '.inst'].filter(v).join(' '); }), kho = await p.evaluate(() => { const r = document.querySelector('#chart').getBoundingClientRect(); return [r.left, r.top, r.width, r.height].join(' '); });
+      dung('Ẩn toàn bộ: cất hết thanh nút và chú thích, biểu đồ chiếm trọn màn hình', chi === '' && kho === '0 0 384 832' && await toan(p), chi + ' | ' + kho); dung('lần đầu có nhắc chỗ hiện lại', /góc dưới bên phải/.test(await p.locator('#hint').innerText()));
+      const truc = await p.evaluate(() => { const c = document.querySelector('#chart table tr td:nth-child(2) canvas').getBoundingClientRect(), r = [...document.querySelectorAll('#chart tr')].pop().getBoundingClientRect(); return [c.right, r.top]; }), n1 = await goc();
+      dung('hai nút mờ nằm trong góc trống giữa hai trục, không che nến', n1.every(([x, y, w, h]) => x >= truc[0] - 1 && y >= truc[1] - 1 && x + w <= 384 && y + h <= 832) && +(await p.locator('#bAn').evaluate(e => getComputedStyle(e).opacity)) < .6, JSON.stringify(n1) + ' trục ' + truc.map(Math.round));
+      await T('touchStart', [150, 300]); await cho(750); const giu = await p.evaluate(() => [...document.querySelectorAll('.lg')].map(l => [...l.querySelectorAll('.lr')].filter(r => r.offsetHeight).length + ':' + [...l.querySelectorAll('button')].filter(b => b.offsetWidth).length).join(' ')); await chup(p, '40-an-toan-bo-giu-nen'); await T('touchEnd'); await p.touchscreen.tap(150, 350); await cho(250);
+      dung('chạm giữ một nến: hiện số của nến đó, mỗi ô một dòng, không có nút; bỏ ra thì mất', giu === '1:0 1:0 1:0' && !(await thay(p, '.lg')), giu);
+      await p.tap('#bAn'); await cho(400); dung('bấm lại đúng góc đó thì hiện đủ', !(await an12(p)) && !(await toan(p)) && await thay(p, '.hdr') && await thay(p, '.rail') && await thay(p, '.lg') && JSON.stringify(await goc()) === JSON.stringify(n0));
+      await p.tap('#bAn'); await cho(300); await p.evaluate(() => document.exitFullscreen()); await cho(400); dung('nút Quay lại của điện thoại (thoát toàn màn hình): cũng hiện đủ', !(await an12(p)) && await thay(p, '.hdr'));
+
+      // hình vẽ khi đang ẩn: chạm vào không chọn, không kéo; cất cả bút đang cầm và bảng đang mở
+      await p.tap('[data-tool=hline]'); await p.touchscreen.tap(180, 330); await cho(200); await p.tap('[data-tool=arrow]'); await cho(100); await p.tap('#bAn'); await cho(400);
+      const h0 = await p.evaluate(() => localStorage.getItem('btcusdt-binance-chart:v1:draw')); for (let q = 200; q <= 420; q += 12) await p.touchscreen.tap(100, q); await cho(200);
+      dung('đang ẩn: bút đã cất, chạm vào hình vẽ không chọn, không vẽ thêm', !(await thay(p, '#selbar')) && (await p.evaluate(() => localStorage.getItem('btcusdt-binance-chart:v1:draw'))) === h0 && (await p.getAttribute('[data-tool=arrow]', 'aria-pressed')) === 'false'); await p.tap('#bAn'); await cho(400); dung('từ lần thứ ba không nhắc nữa', !(await thay(p, '#hint')));
+
+      // xoay ngang
+      await goi(); await p.tap('#bXoay'); await cho(300); const g1 = await goi(); dung('Xoay ngang: vào toàn màn hình rồi mới khóa hướng ngang', g1 === 'khóa landscape true' && await toan(p), g1);
+      await p.setViewportSize({ width: 832, height: 384 }); await cho(700); await chup(p, '41-xoay-ngang'); dung('đã nằm ngang: nút đổi thành Xoay dọc, đang sáng, biểu đồ ở dạng mặc định vừa bề rộng', (await nhan()) === 'Xoay dọc màn hình true' && (await auto()) === 'true' && !(await thay(p, '.rst')), await nhan());
+      dung('nằm ngang: chú thích ô giá gọn trong 3 dòng', (await p.locator('.lg').first().evaluate(e => e.getBoundingClientRect().height)) <= 50, await p.locator('.lg').first().evaluate(e => e.getBoundingClientRect().height));
+      await p.tap('#bAn'); await cho(400); await chup(p, '42-xoay-ngang-an-toan-bo'); dung('nằm ngang rồi ẩn toàn bộ: biểu đồ trọn màn hình', (await p.evaluate(() => { const r = document.querySelector('#chart').getBoundingClientRect(); return [r.left, r.top, r.width, r.height].join(' '); })) === '0 0 832 384' && (await goc()).every(([x, , w]) => x + w <= 832));
+      await p.tap('#bAn'); await cho(300); dung('hiện lại các nút: vẫn nằm ngang', await toan(p) && (await goi()) === '' && (await nhan()).endsWith('true')); await p.tap('#bXoay'); await cho(300); const g2 = await goi(); dung('bấm lần nữa: thả hướng, thoát toàn màn hình', g2 === 'thả' && !(await toan(p)) && (await nhan()).endsWith('false'), g2); await p.setViewportSize({ width: 384, height: 832 }); await cho(500);
+      dung('về dọc: nút lại là Xoay ngang, biểu đồ vẫn ở dạng mặc định', (await nhan()) === 'Xoay ngang màn hình false' && (await auto()) === 'true', await nhan());
+      await p.tap('#bXoay'); await cho(250); await p.tap('#bAn'); await cho(250); await goi(); await p.evaluate(() => document.exitFullscreen()); await cho(400); dung('đang xoay và ẩn mà bấm Quay lại: thả hướng, hiện đủ các nút', (await goi()) === 'thả' && !(await an12(p)) && (await nhan()).endsWith('false'));
+      await p.tap('#bAn'); await cho(300); await goi(); await p.tap('#bXoay'); await cho(250); const g3 = await goi(); await p.tap('#bXoay'); await cho(250); dung('đang ẩn vẫn xoay được, xoay lại thì vẫn đang ẩn', g3 === 'khóa landscape true' && (await goi()) === 'thả' && await an12(p) && await toan(p), g3); await p.tap('#bAn'); await cho(300);
+      for (const [k, ten] of [['chan', 'máy không cho xoay'], ['treo', 'máy không trả lời']]) { await p.evaluate(k => { __kieu = k; }, k); await p.tap('#bXoay'); await cho(k === 'treo' ? 3400 : 300); dung(ten + ': có báo, trở về như cũ, không kẹt', /Tự động xoay/.test(await p.locator('#hint').innerText()) && !(await toan(p)) && (await nhan()).endsWith('false')); }
+      await p.evaluate(() => { __kieu = 'ok'; }); await goi(); await p.tap('#bXoay'); await cho(300); dung('sau đó bấm lại vẫn chạy', (await goi()) === 'khóa landscape true'); await p.tap('#bXoay'); await cho(300);
+      // nhiều nến đang hiện (Tất cả, 1 năm) mà xoay thì khoảng đó vẫn vừa màn hình
+      const trong = async () => p.evaluate(async a => { const im = new Image(); im.src = 'data:image/png;base64,' + a; await im.decode(); const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const g = c.getContext('2d'); g.drawImage(im, 0, 0); const k = im.width / document.querySelector('#chart').clientWidth, d = g.getImageData(0, Math.round(70 * k), Math.round(60 * k), Math.round(60 * k)).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] < 225 || d[i + 1] < 225 || d[i + 2] < 225) n++; return n; }, await anh(p));   // số điểm có nét vẽ ở mép trái ô giá
+      await p.tap('[data-range=all]'); await cho(400); await p.tap('#bAn'); await p.setViewportSize({ width: 832, height: 384 }); await cho(800); await chup(p, '43-tat-ca-nam-ngang'); dung('đang xem Tất cả mà xoay: nến vẫn trải hết bề ngang', await trong() > 40, await trong()); await p.setViewportSize({ width: 384, height: 832 }); await cho(500); await p.tap('#bAn'); await cho(400);
+      sach('nhóm 12, màn hình', p); await c.close();
+    };
+
+    const hienTai = async () => {
+      const [, c, p] = await mo(), T = await cham(c, p), keo = await keoVoi(c, p), nut = p.locator('.rst.now'), auto = () => p.getAttribute('#bAuto', 'aria-pressed');
+      const nam = async () => { await T('touchStart', [200, 330]); await cho(700); await T('touchEnd'); const t = await p.evaluate(() => document.querySelector('.lg .lr .cg').previousElementSibling.textContent); await p.touchscreen.tap(120, 360); await cho(200); return t; };
+      await p.tap('#bAuto'); await cho(400); const a0 = await anh(p); dung('lúc mở app: không có nút Hiện tại', (await nut.count()) === 0);
+      await keo(120, 330, 200, 331); dung('kéo một chút là nút Hiện tại hiện ngay, trong màn hình', await nut.isVisible() && (await nut.innerText()) === 'Hiện tại' && await nut.evaluate(e => { const r = e.getBoundingClientRect(); return r.right <= innerWidth && r.height >= 26 && r.width < 90; }) && (await p.locator('.rst').count()) === 1);
+      await p.tap('.rst.now'); await cho(450); dung('bấm Hiện tại: y như lúc mở app', (await anh(p)) === a0 && (await auto()) === 'true' && (await nut.count()) === 0);
+      await p.tap('[data-range="2y"]'); await cho(300); await keo(60, 330, 300, 331); await keo(60, 330, 130, 331); await cho(600); await chup(p, '44-keo-ve-2023');
+      const xa = await nam(); await p.tap('.rst.now'); await cho(1200); const gan = await giaDong(p); dung('bấm 2 năm rồi kéo tít về năm 2023, bấm Hiện tại một cái: y như lúc mở app', xa !== gan && (await auto()) === 'true' && (await anh(p)) === a0, xa + ' → ' + gan); await chup(p, '45-ve-hien-tai');
+      // chụm hai ngón phóng to; kéo giãn trục giá; vuốt mạnh cho biểu đồ trôi rồi bấm ngay
+      await p.tap('[data-range="1y"]'); await cho(400); const a2 = await anh(p); await keo(80, 330, 260, 331); await p.tap('#bAuto'); await cho(450); dung('nút auto thì giữ khoảng vừa bấm (1 năm)', (await anh(p)) === a2 && a2 !== a0);
+      await p.tap('[data-tf="1w"]'); await cho(400); await p.tap('[data-tf="1d"]'); await cho(500);
+      await T('touchStart', [150, 330], [200, 330]); for (let i = 1; i <= 8; i++) { await T('touchMove', [150 - i * 6, 330], [200 + i * 6, 330]); await cho(16); } await T('touchEnd'); await cho(300); dung('phóng to cũng có nút Hiện tại', await nut.isVisible()); await p.tap('.rst.now'); await cho(450); dung('bấm thì hết phóng to', (await auto()) === 'true');
+      await T('touchStart', [100, 330]); for (let i = 1; i <= 5; i++) { await T('touchMove', [100 + i * 40, 330]); await cho(8); } await T('touchEnd'); await cho(60); await p.tap('.rst.now'); await cho(1500); dung('vuốt mạnh, biểu đồ đang trôi mà bấm: đứng lại ở hiện tại', (await auto()) === 'true' && (await nut.count()) === 0);
+      // đang ẩn toàn bộ cũng có nút này; dấu thập còn lại thì cất
+      await p.tap('#bAn'); await cho(3600); const a1 = await anh(p); await keo(80, 330, 260, 331); await T('touchStart', [150, 300]); await cho(700); await T('touchEnd'); await cho(100); await p.tap('.rst.now'); await cho(1200); dung('đang ẩn toàn bộ: nút Hiện tại vẫn có, bấm là về, hết dấu thập', (await anh(p)) === a1 && !(await thay(p, '.lg'))); await p.tap('#bAn'); await cho(400);
+      // khung giờ, vàng
+      await p.tap('[data-tf="1h"]'); await cho1(p, () => document.querySelector('[data-tf="1h"]').getAttribute('aria-pressed') === 'true' && document.querySelector('#load').hidden, null, 12000); await cho(400); await keo(80, 330, 260, 331); const co1 = await nut.isVisible(); await p.tap('.rst.now'); await cho(450); dung('khung 1H cũng vậy', co1 && (await auto()) === 'true'); await p.tap('[data-sym=xau]'); await cho(1000); await keo(80, 330, 260, 331); const co2 = await nut.evaluate(e => e.getBoundingClientRect().right <= innerWidth); await p.tap('.rst.now'); await cho(450); dung('vàng cũng vậy', co2 && (await auto()) === 'true'); await p.tap('[data-sym=btc]'); await cho(600); await p.tap('[data-tf="1d"]'); await cho(500);
+      // phát lại thì Hiện tại là nến đang phát
+      await p.tap('#bReplay'); await cho(200); await p.evaluate(() => { document.querySelector('#rDate').value = '2025-06-10'; }); await p.tap('#rGo'); await cho(400); for (let i = 0; i < 3; i++) await keo(80, 330, 300, 331); await p.tap('.rst.now'); await cho(450); dung('đang phát lại: Hiện tại là nến đang phát, không lộ nến sau', (await auto()) === 'true' && /10\/0?6\/2025/.test(await p.locator('#rInfo').innerText()), await p.locator('#rInfo').innerText()); await p.tap('#rExit'); await cho(300);
+      sach('nhóm 12, Hiện tại', p); await c.close();
+    };
+
+    // bút: lên từ bản 1.5 đang nhớ nét rất to, màu đỏ; mũi tên cũ giữ nguyên
+    const but = async () => {
+      const cu = [{ id: 'cu1', type: 'arrow', pane: 'price', a: { t: 0, p: 60000 }, b: { t: 0, p: 70000 }, color: 'blue', w: 3.5 }, { id: 'cu2', type: 'line', pane: 'price', a: { t: 0, p: 61000 }, b: { t: 0, p: 71000 }, color: 'red' }], g = goc.BTCUSDT.rows; cu.forEach((d, i) => { d.a.t = g[g.length - 40 - i][0]; d.b.t = g[g.length - 20 - i][0]; });
+      const [, c, p] = await mo({}, { 'btcusdt-binance-chart:v2': JSON.stringify({ v: 2, def: 2, sym: 'btc', magnet: false, color: 'red', w: 5.5, per: {} }), 'btcusdt-binance-chart:v1:draw': JSON.stringify({ items: cu }) });
+      const keo = await keoVoi(c, p), hinh = () => p.evaluate(() => JSON.parse(localStorage.getItem('btcusdt-binance-chart:v1:draw')).items.map(d => d.type + ' ' + d.color + ' ' + d.w)), chon = () => p.evaluate(() => [...document.querySelectorAll('#nets [aria-pressed=true]')].map(b => b.dataset.w).join(' '));
+      await p.tap('[data-tool=arrow]'); await cho(100); dung('bản cũ đang nhớ nét rất to: lên bản mới cầm bút là nét mảnh nhất', (await chon()) === '1'); await keo(100, 560, 200, 540);
+      dung('mũi tên mới: mảnh nhất, màu cam; hình cũ giữ nguyên', (await hinh()).join(' | ') === 'arrow blue 3.5 | line red 2 | arrow amber 1', (await hinh()).join(' | ')); await chup(p, '46-mui-ten-cam');
+      await p.tap('#nets [data-w="5.5"]'); await p.tap('#selbar [data-color=teal]'); await cho(100); dung('tự chỉnh dày hơn, đổi màu: chỉ hình đang chọn đổi', (await hinh()).pop() === 'arrow teal 5.5', (await hinh()).pop());
+      await p.tap('[data-tool=arrow]'); await keo(100, 600, 200, 590); dung('mũi tên kế tiếp lại mảnh nhất, màu cam', (await hinh()).pop() === 'arrow amber 1', (await hinh()).pop());
+      await p.tap('[data-tool=arrow]'); await p.tap('#nets [data-w="3.5"]'); await keo(100, 520, 200, 510); dung('chọn nét to trước khi vẽ: hình đó nét to', (await hinh()).pop() === 'arrow amber 3.5'); await p.tap('[data-tool=line]'); dung('cầm bút khác: lại mảnh nhất', (await chon()) === '1'); await keo(100, 700, 200, 710); await p.tap('[data-tool=hline]'); await p.touchscreen.tap(200, 300); await cho(200);
+      dung('đường thẳng, đường ngang cũng vậy', (await hinh()).slice(-2).join(' | ') === 'line amber 1 | hline amber 1'); await p.reload(); await xong(p); await cho(400); await p.tap('[data-tool=arrow]'); dung('mở lại app: vẫn mảnh nhất, hình vẽ còn đủ', (await chon()) === '1' && (await hinh()).length === 7, (await hinh()).join(' | ')); await p.tap('[data-tool=arrow]');
+      sach('nhóm 12, bút', p); await c.close();
+    };
+
+    // laptop: có Ẩn toàn bộ (không đổi cửa sổ), không có Xoay ngang
+    const laptop = async () => {
+      const [, c, p] = await mo({ viewport: { width: 1440, height: 860 }, deviceScaleFactor: 1, isMobile: false, hasTouch: false, userAgent: undefined });
+      dung('laptop: có nút Ẩn toàn bộ, không có nút Xoay ngang', await thay(p, '#bAn') && !(await thay(p, '#bXoay')) && /Ẩn toàn bộ/.test(await p.locator('#bAn').innerText()));
+      await p.click('#bAn'); await cho(300); await p.mouse.move(600, 300); await cho(200); dung('laptop: chỉ còn biểu đồ, rê chuột không hiện chú thích, cửa sổ giữ nguyên', !(await thay(p, '.hdr')) && !(await thay(p, '.lg')) && !(await toan(p)) && (await p.evaluate(() => { const r = document.querySelector('#chart').getBoundingClientRect(); return r.width + ' ' + r.height; })) === '1440 860'); await chup(p, '47-laptop-an-toan-bo');
+      await p.keyboard.press('Escape'); await cho(300); dung('laptop: phím Esc hiện lại', !(await an12(p)) && await thay(p, '.hdr') && await thay(p, '.lg'));
+      await p.mouse.move(700, 300); await p.mouse.down(); await p.mouse.move(1000, 300, { steps: 6 }); await p.mouse.up(); await cho(250); const co = await thay(p, '.rst.now'); await p.click('.rst.now'); await cho(450); dung('laptop: kéo thì có nút Hiện tại, bấm là về', co && (await p.getAttribute('#bAuto', 'aria-pressed')) === 'true');
+      const nho = async () => (await p.locator('.rst').allInnerTexts()).join(), keoTruc = async (y0, y1) => { await p.mouse.move(1410, y0); await p.mouse.down(); await p.mouse.move(1410, y1, { steps: 6 }); await p.mouse.up(); await cho(300); };
+      await keoTruc(200, 320); const t1 = await nho(); await keoTruc(560, 600); const t2 = await nho(); await p.mouse.move(700, 300); await p.mouse.down(); await p.mouse.move(1000, 300, { steps: 6 }); await p.mouse.up(); await cho(250); const t3 = await nho();
+      dung('laptop: chỉ kéo giãn trục giá thì có nút auto nhỏ như trước, từng ô; kéo cả thời gian thì ô giá thành Hiện tại', t1 === 'auto' && t2 === 'auto,auto' && t3.split(',').sort().join() === 'Hiện tại,auto', [t1, t2, t3].join(' | '));
+      await p.click('.rst.now'); await cho(500); dung('laptop: bấm Hiện tại thì mọi trục cũng về như cũ', (await nho()) === '' && (await p.getAttribute('#bAuto', 'aria-pressed')) === 'true'); await keoTruc(200, 320); await p.click('.rst'); await cho(400); dung('laptop: bấm auto nhỏ của ô giá', (await nho()) === '');
+      await p.click('#bSet'); await cho(250); await chup(p, '48-laptop-thong-so'); dung('laptop: bảng Thông số hai cột, vừa màn hình', await p.evaluate(() => { const r = document.querySelector('#pSet').getBoundingClientRect(), a = document.querySelector('[data-g=macd]').getBoundingClientRect(), b = document.querySelector('[data-g=imp]').getBoundingClientRect(); return r.bottom <= innerHeight && Math.abs(a.top - b.top) < 2 && b.left > a.right; })); await p.click('#pClose');
+      sach('nhóm 12, laptop', p); await c.close();
+    };
+    await Promise.all([bang(), man(), hienTai(), but(), laptop()]);
+  };
+
+  await Promise.all([nhom1, nhom2, nhom3, nhom4, nhom5, nhom6, nhom7, nhom8, nhom9, nhom10, nhom11, nhom12].filter(f => !CHI.length || CHI.includes(f.name.slice(4))).map(f => f().catch(e => dung(f.name + ' chạy hết', false, e.message.split('\n')[0]))));
   await b.close(); may.close();
   console.log(hong ? `\n${hong} mục hỏng` : '\nĐạt hết');
   process.exit(hong ? 1 : 0);
