@@ -7,13 +7,21 @@ const FONT = '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Ubuntu, "He
 /* ---------- dữ liệu và cài đặt ---------- */
 const START = 1672531200;          // 1/1/2023 00:00 UTC: khung ngày và tuần hiện từ đây (nến trước đó chỉ để chỉ báo khởi động)
 const VN = 7 * 3600, DAY = 86400;
-// up: khung lớn hơn một bậc, dùng để chọn chiều lệnh của Entry theo Elder; sec của khung tháng là số trung bình, chỉ dùng để nội suy
+// Sáu khung là những khung Dr. Elder hay dùng, từng cặp cách nhau chừng 5 lần: tháng và tuần, tuần và ngày, ngày và giờ, 25 phút và 5 phút.
+// tu: gộp từ loại nến nào của nen.js; up: khung lớn trong cặp, dùng để chọn chiều lệnh của Entry theo Elder; sec của khung tháng là số trung
+// bình, chỉ dùng để nội suy; ngay (chỉ khung nhỏ hơn ngày): hiện từ mấy ngày trước, phần lấy dư phía trước để chỉ báo khởi động
 const TFS = {
-  '1d': { sec: 86400, name: 'ngày', short: '1D', up: '1w' },
-  '1w': { sec: 604800, name: 'tuần', short: '1W', up: '1M' },
-  '1M': { sec: 2629800, name: 'tháng', short: '1M', up: null }
+  '5m': { sec: 300, name: '5 phút', short: '5p', up: '25m', tu: '5m', ngay: 10 },
+  '25m': { sec: 1500, name: '25 phút', short: '25p', up: null, tu: '5m', ngay: 18 },
+  '1h': { sec: 3600, name: '1 giờ', short: '1H', up: '1d', tu: '1h', ngay: 120 },
+  '1d': { sec: 86400, name: 'ngày', short: '1D', up: '1w', tu: '1d' },
+  '1w': { sec: 604800, name: 'tuần', short: '1W', up: '1M', tu: '1d' },
+  '1M': { sec: 2629800, name: 'tháng', short: '1M', up: null, tu: '1d' }
 };
-// nến ngày lấy ở nen.js; app tự gộp nến tuần, nến tháng. inv: nghịch đảo bước giá; ld: số chữ số lẻ của các mức ở chú thích;
+const nho = tf => !!TFS[tf].ngay;       // khung nhỏ hơn ngày
+const lech = () => nho(S.tf) ? VN : 0;  // nến ngày, tuần, tháng ghi theo ngày UTC như Binance; nến nhỏ ghi giờ Việt Nam
+const EN_TF = Object.values(TFS).filter(T => T.up).map(T => T.short).join(', ');   // các khung có Entry
+// nến lấy ở nen.js (ngày, 1 giờ, 5 phút); app tự gộp nến 25 phút, tuần, tháng. inv: nghịch đảo bước giá; ld: số chữ số lẻ của các mức ở chú thích;
 // od: số chữ số lẻ của giá trên nhãn lệnh; unit: đơn vị khối lượng
 const SYMS = {
   btc: { name: 'BTCUSDT.P', label: 'BTC', inv: 10, ld: 0, od: 1, unit: 'BTC' },
@@ -158,13 +166,17 @@ const hm = s => { const p = dt(s); return `${pad(p.H)}:${pad(p.M)}`; };
 const hms = s => `${hm(s)}:${pad(Math.floor(s) % 60)}`;
 const iso = s => { const p = dt(s); return `${p.y}-${pad(p.m)}-${pad(p.d)}`; };
 function barLabel(t) {
-  const p = dt(t);
+  const p = dt(t + lech());
+  if (nho(S.tf)) return `${WD[p.w]} ${pad(p.d)}/${pad(p.m)} ${pad(p.H)}:${pad(p.M)}`;
   return S.tf === '1M' ? `Tháng ${p.m}/${p.y}` : S.tf === '1w' ? `Tuần từ ${pad(p.d)}/${pad(p.m)}/${p.y}` : `${WD[p.w]} ${pad(p.d)}/${pad(p.m)}/${p.y}`;
 }
 const weekStart = t => t - ((Math.floor(t / DAY) + 3) % 7) * DAY;   // thứ Hai 00:00 UTC (1/1/1970 là thứ Năm)
 const monthStart = t => { const d = new Date(t * 1000); return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1) / 1000; };
-const barEnd = (t, tf) => { if (tf !== '1M') return t + TFS[tf].sec; const d = new Date(t * 1000); return Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1) / 1000; };   // giờ đóng của nến mở lúc t
-function tickLabel(time, type) {
+const dayStart = t => Math.floor(t / DAY) * DAY;
+const p25 = t => { const d = dayStart(t); return d + Math.floor((t - d) / 1500) * 1500; };   // nến 25 phút đếm từ đầu mỗi ngày UTC (7 giờ sáng giờ Việt Nam), nến cuối ngày chỉ có 15 phút
+const KY = { '25m': p25, '1d': dayStart, '1w': weekStart, '1M': monthStart };   // khung → giờ mở của nến chứa lúc t
+const barEnd = (t, tf) => { if (tf === '25m') return Math.min(t + 1500, dayStart(t) + DAY); if (tf !== '1M') return t + TFS[tf].sec; const d = new Date(t * 1000); return Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1) / 1000; };   // giờ đóng của nến mở lúc t
+function tickLabel(time, type) {   // time: giờ đã đưa cho thư viện vẽ (nến nhỏ thì là giờ Việt Nam)
   const p = dt(time);
   if (type === 0) return String(p.y);
   if (type === 1) return `Thg ${p.m}`;
@@ -246,7 +258,7 @@ function impulseArr(c) {
 //   Impulse của nến j − 1 ngược chiều thì nến j chưa vào lệnh;
 //   TP = EMA ± k × ATR của kênh; khoảng SL rk = hệ số × ATR của chấm SL; mức chờ E = TP ∓ m × rk, nên khớp ở E thì lời gấp đúng m lần lỗ.
 // why[j]: 0 có kế hoạch; 1 chưa đủ số liệu; 2 EMA khung lớn lên nhưng Impulse khung lớn đỏ; 3 EMA khung lớn xuống nhưng Impulse khung lớn xanh;
-//   4 EMA khung lớn đi ngang; 5 Impulse nến trước đỏ nên chưa mua; 6 Impulse nến trước xanh nên chưa bán; 7 khung này không có Entry (khung tháng).
+//   4 EMA khung lớn đi ngang; 5 Impulse nến trước đỏ nên chưa mua; 6 Impulse nến trước xanh nên chưa bán; 7 khung này không có Entry (tháng, 25 phút).
 // trades: các lần lệnh chờ khớp, mỗi lúc một lệnh. Giá mở cửa đã vượt mức chờ thì khớp ở giá mở cửa. SL = giá khớp ∓ rk, TP giữ nguyên.
 //   Nến chạm cả SL và TP tính là SL; ở nến khớp chỉ xét SL. fill[j], exit[j]: số thứ tự lệnh khớp, kết thúc ở nến j (−1 nếu không có).
 function elder(D, tf, ce, ca, da) {
@@ -255,7 +267,7 @@ function elder(D, tf, ce, ca, da) {
     why: new Uint8Array(N).fill(up ? 1 : 7), trades: [], fill: new Int32Array(N).fill(-1), exit: new Int32Array(N).fill(-1) };
   if (!up) return res;
   const { sd, E, tp, rk, why } = res, [k, m] = S.p.en, K = S.p.sl[0];
-  const H = getD(S.sym, up), hs = up === '1w' ? weekStart : monthStart;
+  const H = getD(S.sym, up), hs = KY[up];
   const h26 = ema(H.c, EL.s), himp = impulseArr(H.c), imp = impulseArr(D.c);
   let p = -1;
   for (let j = 1; j < N; j++) {
@@ -290,7 +302,7 @@ function elder(D, tf, ce, ca, da) {
   }
   return res;
 }
-function enStats(en, D) {   // kết quả các lệnh khớp từ 1/1/2023: số lệnh đã xong, số lần chạm TP, tổng số R; lệnh còn mở để riêng
+function enStats(en, D) {   // kết quả các lệnh khớp từ 1/1/2023 (nến nhỏ thì từ nến đầu tiên đang có): số lệnh đã xong, số lần chạm TP, tổng số R; lệnh còn mở để riêng
   let n = 0, w = 0, tot = 0, open = 0;
   for (const tr of en.trades) { if (D.t[tr.j] < START) continue; if (tr.x < 0) { open++; continue; } n++; if (tr.r > 0) w++; tot += tr.r; }
   return { n, w, l: n - w, tot, open };
@@ -304,24 +316,44 @@ function macd(c, p) {
 }
 
 /* ---------- tải dữ liệu nến ---------- */
-// RAW[mã]: nến ngày đang có (nen.js: tệp gốc + phần giữ trong máy + phần mới lấy từ Binance); DS['mã:khung']: nến của một khung (khung tuần, tháng gộp từ nến ngày), start = nến đầu tiên được hiện
-const RAW = {}, PENDING = {}, DS = {};
+// RAW[mã] là nến ngày đang có, RAW['mã:1h'], RAW['mã:5m'] là nến nhỏ (nen.js: phần giữ trong máy + phần mới lấy từ Binance);
+// DS['mã:khung']: nến của một khung (25 phút, tuần, tháng gộp từ nến nhỏ hơn), start = nến đầu tiên được hiện; TU: khung nhỏ hiện từ lúc nào
+const RAW = {}, PENDING = {}, DS = {}, TU = {};
+const rid = (sym, loai) => loai === '1d' ? sym : sym + ':' + loai;
+const cur = () => rid(S.sym, TFS[S.tf].tu);   // bộ nến mà khung đang xem dùng tới
 function setLoad(txt) { $('#load').hidden = false; $('#loadTx').textContent = txt; }
 const newD = N => ({ N, t: new Float64Array(N), o: new Float64Array(N), h: new Float64Array(N), l: new Float64Array(N), c: new Float64Array(N), v: new Float64Array(N), start: 0 });
-function loadSym(sym) {
-  if (RAW[sym]) return Promise.resolve(RAW[sym]);
-  if (PENDING[sym]) return PENDING[sym];
-  PENDING[sym] = Nen.load(sym).then(D => RAW[sym] || (RAW[sym] = D));
-  PENDING[sym].catch(() => { delete PENDING[sym]; });
-  return PENDING[sym];
+function loadSym(sym, loai = '1d') {
+  const id = rid(sym, loai);
+  if (RAW[id]) return Promise.resolve(RAW[id]);
+  if (PENDING[id]) return PENDING[id];
+  PENDING[id] = Nen.load(sym, loai).then(D => RAW[id] || (RAW[id] = D));
+  PENDING[id].catch(() => { delete PENDING[id]; });
+  return PENDING[id];
 }
-function getD(sym, tf) {   // gọi sau khi loadSym(sym) đã xong
-  const key = sym + ':' + tf;
+// chờ có đủ nến cho một khung của một mã; nến nhỏ mở lần đầu phải hỏi Binance nên hiện dòng chờ.
+// Trả về 1: đủ; 0: không lấy được; −1: trong lúc chờ đã bấm qua mã khác, khung khác nên thôi
+let xin = 0;
+async function ready(sym, tf) {
+  const me = ++xin, loai = TFS[tf].tu, hide = () => { if (V) $('#load').hidden = true; };
+  hide();
+  if (RAW[sym] && RAW[rid(sym, loai)]) return 1;
+  const t = setTimeout(setLoad, V ? 120 : 0, loai === '1d' ? `Đang mở biểu đồ ${SYMS[sym].label}…` : `Đang lấy nến ${TFS[tf].name} của ${SYMS[sym].label}…`);
+  let ok = 0;
+  try { await loadSym(sym); await loadSym(sym, loai); ok = 1; }
+  catch (e) { if (me === xin) flash(`Không lấy được nến ${TFS[tf].name} của ${SYMS[sym].label}: ${why(e)}.`, true); }
+  clearTimeout(t);
+  if (me !== xin) return -1;
+  hide();
+  return ok;
+}
+function getD(sym, tf) {   // gọi sau khi loadSym đã xong
+  const key = sym + ':' + tf, { tu, ngay } = TFS[tf];
   if (DS[key]) return DS[key];
-  const R0 = RAW[sym];
+  const R0 = RAW[rid(sym, tu)];
   let D = R0;
-  if (tf !== '1d') {   // gộp nến ngày: tuần mở thứ Hai, tháng mở ngày 1 (giờ UTC), khớp nến 1w, 1M của Binance
-    const ks = tf === '1w' ? weekStart : monthStart, n = R0.N, idx = [];
+  if (tf !== tu) {   // gộp nến: tuần mở thứ Hai, tháng mở ngày 1 (giờ UTC), khớp nến 1w, 1M của Binance; 25 phút gộp từ 5 phút
+    const ks = KY[tf], n = R0.N, idx = [];
     for (let i = 0; i < n; i++) if (!i || ks(R0.t[i]) !== ks(R0.t[i - 1])) idx.push(i);
     D = newD(idx.length);
     for (let b = 0; b < idx.length; b++) {
@@ -331,88 +363,93 @@ function getD(sym, tf) {   // gọi sau khi loadSym(sym) đã xong
       D.t[b] = ks(R0.t[a]); D.o[b] = R0.o[a]; D.h[b] = hi; D.l[b] = lo; D.c[b] = R0.c[z - 1]; D.v[b] = vol;
     }
   }
-  if (tf !== '1M') { const s0 = tf === '1w' ? START - 6 * DAY : START; while (D.start < D.N - 1 && D.t[D.start] < s0) D.start++; }   // khung tháng hiện toàn bộ
+  if (ngay) {
+    if (!(TU[key] > D.t[0])) TU[key] = D.t[D.N - 1] - ngay * DAY;   // giữ một mốc trong suốt lần mở app, để thêm nến mới thì các nến cũ không đổi thứ tự
+    while (D.start < D.N - 1 && D.t[D.start] < TU[key]) D.start++;
+  } else if (tf !== '1M') { const s0 = tf === '1w' ? START - 6 * DAY : START; while (D.start < D.N - 1 && D.t[D.start] < s0) D.start++; }   // khung tháng hiện toàn bộ
   DS[key] = D;
   return D;
 }
 /* ---------- giá mới: chạy liên tục khi đang mở app ---------- */
 const NHIP = 3000;                      // lấy xong một lượt thì 3 giây sau lấy lượt kế tiếp; hỏng thì giãn dần, tối đa 30 giây
-const FAIL = {}, OK_AT = {};            // từng mã: lý do lỗi của lượt gần nhất, lúc lấy được gần nhất (ms)
+const FAIL = {}, OK_AT = {};            // từng bộ nến (như RAW): lý do lỗi của lượt gần nhất, lúc lấy được gần nhất (ms)
 let loop = 0, loopT = 0, failN = 0, spin = 0;   // loop: vòng đang chạy (mở vòng mới thì vòng cũ tự thôi); spin: số lượt đang làm nút xoay
-async function live(byHand) {           // lấy ngay giá của mã đang xem rồi cứ thế lặp lại; app bị che thì thôi, hiện lại thì chạy tiếp
-  const me = ++loop;
+async function live(byHand) {           // lấy ngay giá của khung đang xem rồi cứ thế lặp lại; app bị che thì thôi, hiện lại thì chạy tiếp
+  const me = ++loop, sym = S.sym, id = cur(), stop = () => me !== loop || document.hidden;
   clearTimeout(loopT);
   if (!V || document.hidden) return;
-  await refresh(S.sym, byHand);
-  if (me !== loop || document.hidden) return;
-  failN = FAIL[S.sym] ? failN + 1 : 0;
+  await refresh(sym, TFS[S.tf].tu, byHand);
+  if (stop()) return;
+  if (id !== sym && !(Date.now() - OK_AT[sym] < 60e3)) { await refresh(sym); if (stop()) return; }   // đang xem khung nhỏ thì nến ngày cũng tới hôm nay, mỗi phút lấy một lần
+  failN = FAIL[id] ? failN + 1 : 0;
   loopT = setTimeout(live, Math.min(30e3, NHIP * 2 ** failN));
 }
 const why = e => !e ? 'lỗi mạng' : e.name === 'AbortError' ? 'mạng chậm' : e.name === 'TypeError' ? 'không nối được tới Binance' : e.message || 'lỗi mạng';
-async function refresh(sym, byHand) {
+async function refresh(sym, loai = '1d', byHand) {
+  const id = rid(sym, loai);
   // nút xoay khi bấm tay, khi lấy lượt đầu, hoặc khi mạng chậm quá 1,5 giây; các lượt đều đặn thì lấy lặng lẽ
   let on = false;
-  const turn = () => { if (!on && sym === S.sym) { on = true; spin++; setUpd(); } }, t0 = performance.now();
-  if (byHand || !OK_AT[sym]) turn();
+  const turn = () => { if (!on && id === cur()) { on = true; spin++; setUpd(); } }, t0 = performance.now();
+  if (byHand || !OK_AT[id]) turn();
   const slow = setTimeout(turn, 1500);
   try {
-    const D = RAW[sym] = await Nen.update(sym, byHand);
-    FAIL[sym] = D.live ? '' : 'mới có nến đã đóng';
-    if (D.live) OK_AT[sym] = Date.now();
-    if (sym === S.sym) applyNew(byHand); else dropDS(sym);
+    const D = RAW[id] = await Nen.update(sym, byHand, loai);
+    FAIL[id] = D.live ? '' : 'mới có nến đã đóng';
+    if (D.live) OK_AT[id] = Date.now();
+    if (id === cur()) applyNew(byHand); else dropDS(sym);
     if (byHand) flash(!D.live ? 'Chưa lấy được giá đang chạy, mới có nến đã đóng.' : D.tam ? 'Chưa vào được Binance Futures, nến mới nhất tạm tính theo giá giao ngay của Binance.' : `Đã tải lại từ Binance lúc ${hms(D.asOf + VN)}.`, true);
   } catch (e) {
-    FAIL[sym] = why(e);
-    if (byHand) flash('Chưa lấy được giá mới: ' + FAIL[sym] + '.', true);
+    FAIL[id] = why(e);
+    if (byHand) flash('Chưa lấy được giá mới: ' + FAIL[id] + '.', true);
   }
   clearTimeout(slow);
   if (on) setTimeout(() => { spin--; setUpd(); }, byHand ? Math.max(0, 800 - (performance.now() - t0)) : 0);   // bấm tay thì xoay ít nhất một vòng cho thấy
   setUpd();
 }
 function dropDS(sym) { for (const k in DS) if (k.startsWith(sym + ':')) delete DS[k]; }
-// so hai bộ nến: 2 là giống hệt, 1 là chỉ khác nến cuối (giá đang chạy), 0 là khác nhiều hơn (có nến mới, nến đã đóng được sửa)
+// so hai bộ nến: 2 là giống hệt, 1 là chỉ khác từ nến cuối trở đi (giá đang chạy, có nến mới), 0 là khác nhiều hơn (nến đã đóng được sửa)
 function same(A, B) {
   const n = A.N - 1;
-  if (B.N - 1 !== n || A.start !== B.start || A.t[n] !== B.t[n]) return 0;
+  if (B.N <= n || A.start !== B.start || A.t[n] !== B.t[n]) return 0;
   const eq = i => A.t[i] === B.t[i] && A.o[i] === B.o[i] && A.h[i] === B.h[i] && A.l[i] === B.l[i] && A.c[i] === B.c[i] && A.v[i] === B.v[i];
   for (let i = 0; i < n; i++) if (!eq(i)) return 0;
-  return eq(n) ? 2 : 1;
+  return B.N === A.N && eq(n) ? 2 : 1;
 }
 let newT = 0;
 function applyNew(again) {   // đưa nến mới lấy lên biểu đồ; again (bấm nút tải lại): dựng lại cả biểu đồ
   clearTimeout(newT);
   if (!V) return;
   dropDS(S.sym);
-  const k = again ? 0 : same(V.D, getD(S.sym, S.tf));
+  const D = getD(S.sym, S.tf), k = again ? 0 : same(V.D, D);
   if (k === 2) return;
-  if (k === 1) { lastBar(); return; }
-  if (R.on || R.picking || draft || drag || ptrDown) { newT = setTimeout(applyNew, 1500, again); return; }   // đang vẽ, đang kéo hay đang phát lại thì chờ xong mới dựng lại
+  if (k === 1 && D.N === V.D.N) { lastBar(); return; }
+  if (R.on || R.picking || draft || drag || ptrDown) { newT = setTimeout(applyNew, 1500, again); return; }   // đang vẽ, đang kéo hay đang phát lại thì chờ xong mới thêm nến, mới dựng lại
+  if (k === 1 && D.N - V.D.N < 50) { lastBar(); if (timeAuto) goDefault(); return; }   // lâu mới mở lại, thêm nhiều nến một lúc thì dựng lại nhanh hơn
   V = makeView();
   build(!timeAuto || !priceAuto());   // đang phóng to, kéo tay thì giữ đúng đoạn đang xem
   syncEn();
 }
-function lastBar() {   // chỉ nến cuối đổi giá: vẽ lại nến cuối và số cuối của các chỉ báo, không dựng lại nên không nháy, không mất chỗ đang xem
-  const wide = fmtP(V.D.c[V.D.N - 1]).length;
+function lastBar() {   // chỉ nến cuối đổi giá, hoặc có thêm nến mới: vẽ lại từ nến cuối cũ trở đi, không dựng lại nên không nháy, không mất chỗ đang xem
+  const wide = fmtP(V.D.c[V.D.N - 1]).length, n0 = V.n, all = shown() === n0;   // đang phát lại thì nến cuối chưa hiện
   V = makeView();
-  const n = V.n;
-  if (shown() === n) { for (const { s, k } of SER) s.update(V.arr[k][n - 1]); updLastPL(); syncMarks(); }   // đang phát lại thì nến cuối chưa hiện
+  if (all) { for (const { s, k } of SER) for (let i = n0 - 1; i < V.n; i++) s.update(V.arr[k][i]); updLastPL(); syncMarks(); }
   updLegends(crossI); syncReplay(); syncEn();
   if (fmtP(V.D.c[V.D.N - 1]).length !== wide) remeasureAxes(timeAuto);   // giá thêm hoặc bớt một chữ số: đo lại bề rộng trục giá
 }
 function setUpd() {   // dòng trên cùng: biểu đồ đã có tới nến ngày nào, giá lấy lúc mấy giờ (giờ Việt Nam)
-  const R0 = RAW[S.sym], el = $('#updTx'), box = $('#upd');
+  const id = cur(), R0 = RAW[id], el = $('#updTx'), box = $('#upd');
   box.classList.toggle('busy', spin > 0);
   el.textContent = '';
   if (!R0) return;
-  const last = R0.t[R0.N - 1], p = dt(last), a = R0.asOf, s = a + VN;
-  const bad = !!FAIL[S.sym] && Date.now() - (OK_AT[S.sym] || 0) > 15e3, tam = R0.tam && R0.live;   // rớt mạng vài giây thì chưa báo
+  const last = R0.t[R0.N - 1] + lech(), p = dt(last), a = R0.asOf, s = a + VN;
+  const bad = !!FAIL[id] && Date.now() - (OK_AT[id] || 0) > 15e3, tam = R0.tam && R0.live;   // rớt mạng vài giây thì chưa báo
   box.classList.toggle('warn', bad || tam);
   el.append(mk('span', 'lf', 'Cập nhật tới ngày '), mk('span', 'sf', 'Tới '), mk('b', '', `${pad(p.d)}/${pad(p.m)}/${p.y}`));
-  if (!bad && !OK_AT[S.sym]) el.append(mk('span', '', ' · đang lấy giá mới'));
+  if (!bad && !OK_AT[id]) el.append(mk('span', '', ' · đang lấy giá mới'));
   else if (bad) el.append(mk('span', 'late', ' · chưa có giá mới'));
   else if (tam) el.append(mk('span', 'late', ' · giá tạm tính'));
   else el.append(mk('span', '', ` · ${hms(s)}`));
-  box.title = `${SY().name}: nến ngày mới nhất là ${dmy(last)}${R0.forming ? ' (đang chạy)' : ' (đã đóng)'}${a ? `, giá lúc ${hms(s)} ngày ${dmy(s)} giờ Việt Nam` : ''}. ${bad ? 'Chưa lấy được giá mới: ' + FAIL[S.sym] + '. ' : tam ? 'Chưa vào được Binance Futures, nến mới nhất tạm tính theo giá giao ngay của Binance. ' : ''}Bấm để tải lại biểu đồ.`;
+  box.title = `${SY().name}: nến mới nhất là ${nho(S.tf) ? hm(last) + ' ' : ''}${dmy(last)}${R0.forming ? ' (đang chạy)' : ' (đã đóng)'}${a ? `, giá lúc ${hms(s)} ngày ${dmy(s)} giờ Việt Nam` : ''}. ${bad ? 'Chưa lấy được giá mới: ' + FAIL[id] + '. ' : tam ? 'Chưa vào được Binance Futures, nến mới nhất tạm tính theo giá giao ngay của Binance. ' : ''}Bấm để tải lại biểu đồ.`;
   $('#helpAsOf').textContent = a ? `${hms(s)} ngày ${dmy(s)}` : 'chưa có';
 }
 
@@ -437,8 +474,8 @@ function makeView() {
   const raw = { sma1: sma(D.c, S.p.sma[0]), sma2: sma(D.c, S.p.sma[1]), rsi: rsi(D.c, S.p.rsi) };
   if (S.o.ma !== 'none') raw.rsima = S.o.ma === 'ema' ? ema(raw.rsi, S.o.maLen) : smaSkip(raw.rsi, S.o.maLen);
   for (const k of MK) raw[k] = macd(D.c, S.p[k]);
-  const T = new Array(n), arr = {};
-  for (let i = 0; i < n; i++) T[i] = D.t[st + i];
+  const T = new Array(n), arr = {}, tz = lech();   // T: giờ đưa cho thư viện vẽ; nến nhỏ cộng sẵn 7 giờ để vạch chia ngày rơi đúng nửa đêm giờ Việt Nam
+  for (let i = 0; i < n; i++) T[i] = D.t[st + i] + tz;
   const line = a => { const r = new Array(n); for (let i = 0; i < n; i++) { const v = a[st + i]; r[i] = v === v ? { time: T[i], value: v } : { time: T[i] }; } return r; };
   arr.candles = new Array(n); arr.close = new Array(n); arr.vol = new Array(n);
   for (let i = 0; i < n; i++) {
@@ -461,8 +498,8 @@ function makeView() {
   arr.ent = line(raw.en.E);
   if (raw.rsima) arr.rsima = line(raw.rsima);
   // nến chứa ngày 1/1 của mỗi năm (khung tuần: nến tuần có ngày 1/1 nằm trong; khung tháng: nến tháng 1)
-  const years = [];
-  for (let i = 0; i < n; i++) { const end = barEnd(T[i], S.tf), t1 = Date.UTC(dt(end - 1).y, 0, 1) / 1000; if (T[i] <= t1 && t1 < end) years.push(i); }
+  const years = [];   // khung nhỏ thì không đánh dấu
+  for (let i = 0; i < n && !tz; i++) { const end = barEnd(T[i], S.tf), t1 = Date.UTC(dt(end - 1).y, 0, 1) / 1000; if (T[i] <= t1 && t1 < end) years.push(i); }
   for (const k of MK) {
     const { h } = raw[k], hs = new Array(n);
     for (let i = 0; i < n; i++) {
@@ -471,7 +508,7 @@ function makeView() {
     }
     arr[k + 'h'] = hs;
   }
-  return { D, n, st, times: D.t.slice(st), arr, raw, years };
+  return { D, n, st, T, times: D.t.slice(st), arr, raw, years };
 }
 
 /* ---------- chuyển đổi thời gian/giá sang toạ độ ---------- */
@@ -727,7 +764,7 @@ function enPlan(j) {   // kế hoạch của nến j: chiều, giá vào (mức 
   const lim = E.E[j], o = V.D.o[j], gap = s > 0 ? o <= lim : o >= lim, e = gap ? o : lim, r = E.rk[j];
   return { s, long: s > 0, lim, gap, e, sl: e - s * r, tp: E.tp[j], rr: s * (E.tp[j] - e) / r };
 }
-const EN_WHY = ['', 'chưa đủ số liệu', 'Đứng ngoài: EMA 26 %H đi lên nhưng Impulse %H đỏ', 'Đứng ngoài: EMA 26 %H đi xuống nhưng Impulse %H xanh', 'Đứng ngoài: EMA 26 %H đi ngang', 'Chưa mua: Impulse nến trước đỏ', 'Chưa bán: Impulse nến trước xanh', 'Khung tháng chỉ để xem xu hướng lớn; Entry xem ở 1D, 1W'];
+const EN_WHY = ['', 'chưa đủ số liệu', 'Đứng ngoài: EMA 26 %H đi lên nhưng Impulse %H đỏ', 'Đứng ngoài: EMA 26 %H đi xuống nhưng Impulse %H xanh', 'Đứng ngoài: EMA 26 %H đi ngang', 'Chưa mua: Impulse nến trước đỏ', 'Chưa bán: Impulse nến trước xanh', 'Khung này chỉ để xem hướng; Entry xem ở ' + EN_TF];
 const enWhy = j => { const E = V.raw.en; return EN_WHY[E.why[j]].replace(/%H/g, E.up ? TFS[E.up].name : ''); };
 function drawOrder(t, e, sl, tp, msg) {   // thay lệnh đang có bằng lệnh mới, TP đặt sẵn ở đường kênh
   setTool('cursor');
@@ -756,8 +793,8 @@ function syncMarks() {   // mũi tên Mua, Bán ở nến lệnh chờ khớp, c
   for (let k = 0; k < V.raw.en.trades.length; k++) {
     const tr = V.raw.en.trades[k], i = tr.j - st, x = tr.x - st, up = tr.sd > 0;
     if (i >= n) break;
-    if (i >= 0) out.push({ time: V.times[i], position: up ? 'belowBar' : 'aboveBar', shape: up ? 'arrowUp' : 'arrowDown', color: up ? C.up : C.down, text: up ? 'Mua' : 'Bán', size: 1.25, id: 'en:' + k });
-    if (tr.x >= 0 && x >= 0 && x < n) { const win = tr.out === 'TP'; out.push({ time: V.times[x], position: win === up ? 'aboveBar' : 'belowBar', shape: 'circle', color: win ? C.up : C.down, text: tr.out, size: 0.6, id: 'ex:' + k }); }
+    if (i >= 0) out.push({ time: V.T[i], position: up ? 'belowBar' : 'aboveBar', shape: up ? 'arrowUp' : 'arrowDown', color: up ? C.up : C.down, text: up ? 'Mua' : 'Bán', size: 1.25, id: 'en:' + k });
+    if (tr.x >= 0 && x >= 0 && x < n) { const win = tr.out === 'TP'; out.push({ time: V.T[x], position: win === up ? 'aboveBar' : 'belowBar', shape: 'circle', color: win ? C.up : C.down, text: tr.out, size: 0.6, id: 'ex:' + k }); }
   }
   mks.setMarkers(out);
 }
@@ -946,7 +983,7 @@ function lockChart(on) {
 }
 
 /* ---------- nút auto: đưa biểu đồ về dạng mặc định như TradingView ---------- */
-let defRange = null;      // null: khung lúc mở trang; hoặc khoảng vừa bấm ở thanh dưới ('3m', '6m', 'ytd', '1y', '2y', 'all')
+let defRange = null;      // null: khung lúc mở trang; hoặc khoảng vừa bấm ở thanh dưới ('3m', '6m', 'ytd', '1y', '2y', 'all'; khung nhỏ: 'd1', 'd3', 'd7', 'd14', 'd30')
 let timeAuto = true;      // trục thời gian chưa bị phóng to, thu nhỏ hay kéo bằng tay kể từ lần về mặc định gần nhất
 let ptrDown = false, userAt = -1e9, progN = 0, lastTS = null;
 function afterFrames(n, fn) { const tick = () => (--n > 0 ? requestAnimationFrame(tick) : fn()); requestAnimationFrame(tick); }
@@ -1037,8 +1074,8 @@ function build(keep, anchor) {
     grid: { vertLines: { color: C.grid }, horzLines: { color: C.grid } },
     crosshair: { mode: LWC.CrosshairMode.Normal, vertLine: { color: C.mute, style: LWC.LineStyle.LargeDashed, width: 1, labelBackgroundColor: C.xlab }, horzLine: { color: C.mute, style: LWC.LineStyle.LargeDashed, width: 1, labelBackgroundColor: C.xlab } },
     rightPriceScale: { borderColor: C.line },
-    timeScale: { borderColor: C.line, timeVisible: false, secondsVisible: false, rightOffset: 6, barSpacing: 8, minBarSpacing: 0.5, tickMarkFormatter: tickLabel },
-    localization: { locale: 'vi-VN', timeFormatter: barLabel },
+    timeScale: { borderColor: C.line, timeVisible: nho(S.tf), secondsVisible: false, rightOffset: 6, barSpacing: 8, minBarSpacing: 0.1, tickMarkFormatter: tickLabel },
+    localization: { locale: 'vi-VN', timeFormatter: t => barLabel(t - lech()) },
     handleScroll: { vertTouchDrag: false }
   });
   SER = [];
@@ -1124,7 +1161,7 @@ function build(keep, anchor) {
     const last = shown() - 1;
     let r = Math.min(tToL(anchor.tR), last), l = tToL(anchor.tL), span = r - l;
     if (!(span >= 12 && span <= 2500)) { span = Math.min(defaultBars(), last + 1); l = r - span; }
-    setLR({ from: l, to: r + 6 });
+    if (r < 12) { timeAuto = true; goDefault(); } else setLR({ from: l, to: r + 6 });   // đang xem đoạn cũ mà khung mới không có nến tới đó (khung nhỏ): về mặc định
   } else goDefault();
   chart.subscribeCrosshairMove(onCross);
   chart.subscribeClick(onChartClick);
@@ -1143,11 +1180,12 @@ function initialRange() {
   const n = shown(), k = Math.min(defaultBars(), n + 2);
   setLR({ from: n - k, to: n - 1 + 6 });
 }
+const NGAY = { d1: 1, d3: 3, d7: 7, d14: 14, d30: 30 };   // các khoảng của khung nhỏ, tính bằng ngày
 function rangeView(kind) {
   const n = shown(), last = V.times[n - 1];
   if (kind === 'all') { setLR({ from: -n * 0.012 - 2, to: n - 1 + n * 0.012 + 4 }); return; }
-  const d = dt(last), back = { '3m': 3, '6m': 6, '1y': 12, '2y': 24 }[kind];
-  const t0 = kind === 'ytd' ? Date.UTC(d.y, 0, 1) / 1000 : Date.UTC(d.y, d.m - 1 - back, d.d) / 1000;
+  const d = dt(last), back = { '3m': 3, '6m': 6, '1y': 12, '2y': 24 }[kind], ng = NGAY[kind];
+  const t0 = ng ? last - ng * DAY : kind === 'ytd' ? Date.UTC(d.y, 0, 1) / 1000 : Date.UTC(d.y, d.m - 1 - back, d.d) / 1000;
   const from = Math.max(-1, tToL(t0) - 0.5);
   setLR({ from, to: n - 1 + Math.max(3, (n - 1 - from) * 0.03) });
 }
@@ -1225,8 +1263,8 @@ function makeLegends(panes) {
       let r;
       // Entry theo Elder đứng ngay dưới dòng giá: kế hoạch của nến đang trỏ (chờ mua, chờ bán ở đâu, SL, TP) hoặc lý do đứng ngoài
       let eS = null, eLv = null, eE = null, eSL = null, eTP = null, eRR = null, eB = null;
-      if (!V.raw.en.up) {   // khung tháng: không có khung lớn hơn để lọc chiều, nên không tính Entry; ghi một dòng ngắn cho khỏi thắc mắc
-        if (S.show.en) { const r0 = mk('div', 'lr keep'); r0.append(mk('span', '', 'Entry'), mk('span', 'k', 'chỉ tính ở khung 1D và 1W')); el.append(r0); }
+      if (!V.raw.en.up) {   // khung tháng, 25 phút: là khung lớn để xem hướng, không có khung lớn hơn để lọc chiều nên không tính Entry; ghi một dòng ngắn cho khỏi thắc mắc
+        if (S.show.en) { const r0 = mk('div', 'lr keep'); r0.append(mk('span', '', 'Entry'), mk('span', 'k', 'chỉ tính ở khung ' + EN_TF)); el.append(r0); }
       } else if ((r = ov('en', 'Entry theo Elder', 'Entry', `TP ±${S.p.en[0]} ATR · ${fmtK(S.p.en[1])}R`, true, 'keep'))) {
         eB = mk('button', 'lt', 'Vẽ lệnh'); eB.type = 'button'; eB.addEventListener('click', placePlan); r.append(eB);   // trước dòng trạng thái: nút đứng yên khi rê chuột
         eS = mk('em'); r.append(eS);
@@ -1346,8 +1384,8 @@ function startPick() {
   setTool('cursor');
   R.picking = true; pickX = null;
   const di = $('#rDate');
-  di.min = iso(V.times[0]); di.max = iso(V.times[V.n - 1]);
-  if (!di.value) di.value = iso(R.on ? V.times[R.n - 1] : V.times[Math.max(0, V.n - 120)]);
+  di.min = iso(V.T[0]); di.max = iso(V.T[V.n - 1]);
+  if (!(di.value >= di.min && di.value <= di.max)) di.value = iso(R.on ? V.T[R.n - 1] : V.T[Math.max(0, V.n - 120)]);
   showRbar(); hint(); redraw();
 }
 function cancelPick() { R.picking = false; pickX = null; pickDown = null; showRbar(); hint(); redraw(); }
@@ -1414,24 +1452,30 @@ function jumpTo(n) {
 }
 
 /* ---------- đổi khung, đổi mã, kiểu biểu đồ, chỉ báo ---------- */
-function setTF(tf) {
-  if (!V || tf === S.tf || !TFS[tf]) return;
+async function setTF(tf) {
+  if (!V || !TFS[tf]) return;
+  if (tf === S.tf) { ready(S.sym, tf); return; }   // bấm lại khung đang xem: thôi chờ khung vừa bấm lỡ
+  if (await ready(S.sym, tf) < 1) return;
+  const cu = cur();
   const ts = chart.timeScale(), r = ts.getVisibleLogicalRange(), wasAuto = timeAuto && priceAuto();
   let anchor = null;
   if (r) anchor = { tL: lToT(clamp(r.from, 0, shown() - 1)), tR: lToT(clamp(r.to, 0, shown() - 1)) };
   const cut = R.on ? barEnd(V.times[R.n - 1], S.tf) : null;   // đang phát lại: giữ đúng thời điểm đang phát tới
   stopPlay();
   draft = null; downAt = null;
+  if (nho(tf) !== nho(S.tf)) defRange = null;   // hai loại khung có hai dãy nút khoảng thời gian khác nhau
   S.tf = tf; syncTop(); save();
   V = makeView();
   if (R.on) {
     let n = 0;
     while (n < V.n && barEnd(V.times[n], tf) <= cut) n++;
-    R.n = Math.max(1, n);
+    if (!n && nho(tf)) { R.on = false; showRbar(); flash(`Khung ${TFS[tf].name} chỉ có nến ${TFS[tf].ngay} ngày gần đây nên thôi phát lại.`, true); }
+    else R.n = Math.max(1, n);
   }
   if (R.picking) pickX = null;
   build(false, wasAuto ? null : anchor);   // đang auto thì khung mới cũng về mặc định; đã phóng to, kéo tay thì giữ đúng đoạn đang xem
-  syncReplay(); syncEn();
+  syncReplay(); syncEn(); setUpd();
+  if (cur() !== cu) live();   // qua loại nến khác: lấy ngay giá mới nhất
 }
 // Đổi mã (BTC, vàng). Hai mã độc lập: cất phần riêng của mã cũ (khung, kiểu, chỉ báo, thông số, thang log) cùng đoạn đang xem,
 // rồi lấy phần riêng của mã mới ra dùng. Thoát phát lại, nạp hình vẽ của mã mới.
@@ -1441,12 +1485,12 @@ function snapView() {
   return { defRange, lr: r ? { from: r.from, to: r.to } : null };
 }
 async function setSym(sym) {
-  if (!V || sym === S.sym || !has(SYMS, sym)) return;
+  if (!V || !has(SYMS, sym)) return;
+  if (sym === S.sym) { ready(sym, S.tf); return; }   // bấm lại mã đang xem: thôi chờ mã vừa bấm lỡ
   stopPlay();
-  if (!RAW[sym]) setLoad(`Đang mở biểu đồ ${SYMS[sym].label}…`);
-  try { await loadSym(sym); } catch (e) { $('#load').hidden = true; flash(`Không tải được nến ${SYMS[sym].name}: ${e.message}`); return; }
-  $('#load').hidden = true;
-  if (sym === S.sym) return;     // bấm hai lần liền trong lúc chờ tải
+  const k = await ready(sym, PER[sym].tf);
+  if (k < 0 || !RAW[sym]) return;
+  if (!k) PER[sym].tf = '1d';    // mã kia đang để khung nhỏ mà không lấy được nến nhỏ: mở ở khung ngày
   flushParams();                 // số vừa gõ trong bảng Thông số còn chờ áp dụng là của mã cũ
   VIEW[S.sym] = snapView();
   R.on = false; R.picking = false; pickX = null; pickDown = null; showRbar();
@@ -1472,16 +1516,17 @@ function syncEn() {
   const a = $('#helpEn'), b = $('#setEn');
   if (!V) return;
   const E = V.raw.en, D = V.D, name = `${SY().name} khung ${TFS[S.tf].short}`;
-  if (!E.up) { a.textContent = 'Khung 1M không có Entry; chuyển sang 1D hoặc 1W để xem kết quả thử.'; b.textContent = ''; return; }
-  const st = enStats(E, D), m = S.p.en[1], be = Math.ceil(100 / (1 + m));
+  if (!E.up) { a.textContent = `Khung ${TFS[S.tf].short} không có Entry; chuyển sang ${EN_TF} để xem kết quả thử.`; b.textContent = ''; return; }
+  const st = enStats(E, D), m = S.p.en[1], be = Math.ceil(100 / (1 + m)), tu = nho(S.tf) ? dmy(D.t[0] + VN) : '1/1/2023';
   const res = st.n ? `${st.n} lệnh đã xong, ${st.w} lần chạm TP, ${st.l} lần chạm SL, cộng lại ${st.tot > 0 ? '+' : st.tot < 0 ? '−' : ''}${fmt(Math.abs(st.tot), 1)}R` : 'chưa có lệnh nào đã xong';
   const open = st.open ? `, còn ${st.open} lệnh đang mở` : '';
-  a.textContent = `Thử trên ${name} từ 1/1/2023 đến ${dmy(D.t[D.N - 1])} với thông số đang đặt (TP ở đường ±${S.p.en[0]} ATR, SL ${fmtK(S.p.sl[0])} ATR ${S.p.sl[1]}, lời gấp ${fmtK(m)} lần lỗ): ${res}${open}. R là số tiền chịu rủi ro ở mỗi lệnh; muốn hòa vốn thì cần khoảng ${be}% số lệnh chạm TP.`;
-  b.textContent = `Thử trên ${name} từ 1/1/2023: ${res}${open}.`;
+  a.textContent = `Thử trên ${name} từ ${tu} đến ${dmy(D.t[D.N - 1] + lech())} với thông số đang đặt (TP ở đường ±${S.p.en[0]} ATR, SL ${fmtK(S.p.sl[0])} ATR ${S.p.sl[1]}, lời gấp ${fmtK(m)} lần lỗ): ${res}${open}. R là số tiền chịu rủi ro ở mỗi lệnh; muốn hòa vốn thì cần khoảng ${be}% số lệnh chạm TP.`;
+  b.textContent = `Thử trên ${name} từ ${tu}: ${res}${open}.`;
 }
 
 function syncTop() {
   $$('[data-tf]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.tf === S.tf)));
+  $$('[data-range][data-on]').forEach(b => { b.hidden = !b.dataset.on.split(' ').includes(S.tf); });
   $$('[data-type]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.type === S.type)));
   $$('[data-show]').forEach(b => b.setAttribute('aria-checked', String(!!S.show[b.dataset.show])));
   $$('#pSet [data-c]').forEach(c => { c.checked = !!S.show[c.dataset.c]; });
@@ -1851,7 +1896,7 @@ function bind() {
     if (!v) return;
     const [y, m, d] = v.split('-').map(Number), t0 = Date.UTC(y, m - 1, d) / 1000;
     let n = 0;
-    while (n < V.n && V.times[n] <= t0) n++;
+    while (n < V.n && V.T[n] <= t0) n++;
     startReplay(Math.max(1, n));
   });
   $('#rPlay').addEventListener('click', () => { R.playing ? stopPlay() : play(); });
@@ -1893,6 +1938,7 @@ async function boot() {
   readColors();
   try { await loadSym(S.sym); }
   catch (e) { setLoad('Không mở được dữ liệu nến (' + e.message + '). Kiểm tra mạng rồi mở lại app.'); return; }
+  if (await ready(S.sym, S.tf) < 1) { S.tf = '1d'; syncTop(); }   // lần trước xem khung nhỏ mà nay không lấy được nến nhỏ: mở ở khung ngày, lần sau vẫn thử khung cũ
   V = makeView();
   $('#load').hidden = true;
   build(false);
