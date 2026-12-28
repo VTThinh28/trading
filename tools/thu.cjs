@@ -30,15 +30,22 @@ function nen(C, sym, t) {
   const c = chay ? o * (1.003 + 0.001 * C.buoc) : o * 1.012;
   return [t, o, Math.max(o, c) * 1.004, o * 0.996, c, chay ? 111 + C.buoc : 99999].map((x, j) => j ? +x.toFixed(2) : x);
 }
+// nến nhỏ (1 giờ, 5 phút): giá lượn quanh giá đóng cửa cuối của tệp gốc, nến đang chạy đổi theo C.buoc
+function nenNho(C, sym, t, sec) {
+  const g = goc[sym].rows, g0 = g[g.length - 1][4], gia = x => g0 * (1 + 0.02 * Math.sin(x / 40000) + 0.004 * Math.sin(x / 3000)), o = gia(t), chay = t + sec > C.now, c = chay ? o * (1 + 0.0005 * C.buoc) : gia(t + sec);
+  return [t, o, Math.max(o, c) * 1.0004, Math.min(o, c) * 0.9996, c, chay ? 10 + C.buoc : 500].map((x, j) => j ? +x.toFixed(2) : x);
+}
+const GIAY = { '1d': DAY, '1h': 3600, '5m': 300 };
 async function traLoi(C, cua, route) {
   const u = new URL(route.request().url()), sym = u.searchParams.get('symbol'), from = +u.searchParams.get('startTime') / 1000, lim = +u.searchParams.get('limit'), kieu = C[cua];
-  C.goi.push({ cua, sym, from, lim, luc: Date.now() });
+  const loai = u.searchParams.get('interval'), sec = GIAY[loai], het = Math.min(C.now, (+u.searchParams.get('endTime') || Infinity) / 1000);
+  C.goi.push({ cua, sym, from, lim, loai, luc: Date.now() });
   if (kieu === 'that') return route.continue();
   if (kieu === 'chan') return route.fulfill({ status: 451, headers: { 'access-control-allow-origin': '*' }, body: '{}' });
   if (kieu === 'dut') return route.abort('connectionfailed');
   if (kieu === 'treo') return;
   const out = [], he = cua === 'spot' ? 0.99 : 1;      // giá giao ngay giả thấp hơn đúng 1%
-  for (let t = from; t <= C.now && out.length < lim; t += DAY) { const r = nen(C, sym, t); out.push([t * 1000, ...r.slice(1).map(x => String(x * he)), (t + DAY) * 1000 - 1]); }
+  for (let t = from; t <= het && out.length < lim; t += sec) { const r = sec === DAY ? nen(C, sym, t) : nenNho(C, sym, t, sec); out.push([t * 1000, ...r.slice(1).map(x => String(x * he)), (t + sec) * 1000 - 1]); }
   const tre = C.tre; C.tre = 0;                        // tre: lần hỏi kế tiếp trả lời chậm bấy nhiêu ms
   if (tre) await cho(tre);
   return route.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*' }, contentType: 'application/json', body: kieu === 'hong' ? '[[1,"x"]]' : JSON.stringify(out) }).catch(() => {});
@@ -385,7 +392,111 @@ async function traLoi(C, cua, route) {
     sach('nhóm 6, laptop', p); await c.close();
   };
 
-  await Promise.all([nhom1, nhom2, nhom3, nhom4, nhom5, nhom6, nhom7, nhom8].filter(f => !CHI.length || CHI.includes(f.name.slice(4))).map(f => f().catch(e => dung(f.name + ' chạy hết', false, e.message.split('\n')[0]))));
+  /* 9. khung nhỏ: 5 phút, 25 phút, 1 giờ */
+  const nhom9 = async () => {
+    const C = choGia(); let [c, p] = await moi(C); const cham = async tf => { await p.tap(`[data-tf="${tf}"]`); return cho1(p, t => document.querySelector(`[data-tf="${t}"]`).getAttribute('aria-pressed') === 'true' && document.querySelector('#load').hidden, tf, 12000); };
+    const dong = async (sym, sec, buoc) => so(nenNho(C, sym, Math.floor(C.now / sec) * sec, sec)[4]), auto = () => p.getAttribute('#bAuto', 'aria-pressed');
+    const hienKhung = () => p.locator('.lg .tt').first().innerText(), nutKhoang = () => p.evaluate(() => [...document.querySelectorAll('[data-range]')].filter(b => b.offsetWidth).map(b => b.dataset.range).join(' '));
+    await c.addInitScript(() => localStorage.setItem('trading-app:an-dong-cai', '1'));
+    await p.goto(URL0); await xong(p); await cho(1500);
+    dung('360 điểm: đủ sáu khung và các nút, không phải cuộn', await p.evaluate(() => { const t = document.querySelector('.top'), b = [...t.querySelectorAll('button')].filter(x => x.offsetWidth); return b.length === 10 && t.scrollWidth <= t.clientWidth && b.every(x => { const r = x.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth - 30 && r.width >= 26; }); }), await p.evaluate(() => { const t = document.querySelector('.top'); return t.scrollWidth + ' / ' + t.clientWidth; }));
+    dung('khung ngày: dãy nút khoảng thời gian như cũ', (await nutKhoang()) === '3m 6m 1y 2y all', await nutKhoang());
+    C.goi = []; dung('bấm 5p: mở được', await cham('5m') && (await hienKhung()).includes('5p'), await hienKhung()); await cho(500);
+    const g5 = C.goi.filter(g => g.loai === '5m'), dau = Math.min(...g5.map(g => g.from));
+    dung('lần đầu lấy đủ 20 ngày nến 5 phút, bốn trang, không gọi thừa', g5.filter(g => g.lim === 1500).length === 3 && g5.length <= 6 && Math.abs((C.now - dau) / DAY - 20.8) < 0.1, g5.map(g => g.lim).join(' '));
+    dung('5p: đúng giá nến đang chạy', (await giaDong(p)) === await dong('BTCUSDT', 300), await giaDong(p));
+    dung('5p: dãy nút 1 ngày, 3 ngày, 1 tuần', (await nutKhoang()) === 'd1 d3 d7 all', await nutKhoang()); await chup(p, '24-5-phut');
+    await danh(p); C.buoc = 7; await cho(3700); dung('5p: giá tự chạy, không dựng lại', (await giaDong(p)) === await dong('BTCUSDT', 300) && await conCu(p));
+    C.now += 300; C.buoc = 2; await cho(3700);
+    dung('5p: có nến mới thì thêm vào, không dựng lại, vẫn ở khung mặc định', (await giaDong(p)) === await dong('BTCUSDT', 300) && await conCu(p) && (await auto()) === 'true');
+    const so2 = await p.evaluate(async () => { const D = await Nen.update('btc', false, '5m'); let hut = 0; for (let i = 1; i < D.N; i++) if (D.t[i] - D.t[i - 1] !== 300) hut++; return [D.N, hut, D.v[D.N - 2]]; });
+    dung('5p: nến liền nhau, nến vừa đóng là số lúc đóng', so2[1] === 0 && so2[2] === 500 && so2[0] === 5991, so2.join(' '));
+    await p.tap('[data-range=d7]'); await cho(400); await chup(p, '25-5-phut-mot-tuan');
+
+    dung('bấm 25p: mở ngay từ nến 5 phút', await cham('25m')); await cho(400); await chup(p, '26-25-phut');
+    dung('25p: giá đóng là giá đang chạy; dãy nút của 25p', (await giaDong(p)) === await dong('BTCUSDT', 300) && (await nutKhoang()) === 'd3 d7 d14 all', await nutKhoang());
+    // phát lại để đọc giờ từng nến 25 phút: đếm lại từ 7:00 sáng giờ Việt Nam, nến 06:45 chỉ dài 15 phút
+    await p.tap('#bReplay'); await cho(200); const homQua = await p.evaluate(() => { const e = document.querySelector('#rDate'); return e.value = new Date(Date.parse(e.max) - 864e5).toISOString().slice(0, 10); }); await p.tap('#rGo'); await cho(400);
+    const gio = [], dc = []; for (let i = 0; i < 22; i++) { const t = await p.locator('#rInfo').innerText(); gio.push(t.slice(0, 14)); dc.push(t.match(/Đóng ([\d.,]+)/)[1]); if (await p.locator('#rFwd').isDisabled()) break; await p.tap('#rFwd'); await cho(40); }
+    const g7 = gio.findIndex(x => x.endsWith('07:00')), hom7 = Date.parse(homQua) / 1000;   // 0 giờ UTC ngày đã chọn, tức 7 giờ sáng giờ Việt Nam
+    dung('25p: phát lại từ nến chứa 0 giờ giờ Việt Nam của ngày đã chọn', gio[0].endsWith('23:40') && gio[1] === vn(hom7).slice(0, 5).padStart(8, gio[1].slice(0, 3)) + ' 00:05', gio[0] + ' | ' + gio[1]);
+    dung('25p: nến 06:45 đóng lúc 7 giờ rồi đếm lại', g7 > 0 && gio[g7 - 1].endsWith('06:45') && gio[g7 - 2].endsWith('06:20') && gio[g7 + 1].endsWith('07:25') && dc[g7 - 1] === so(nenNho(C, 'BTCUSDT', hom7 - 300, 300)[4]), gio.slice(g7 - 2, g7 + 2).join(' | '));
+    await p.tap('#rExit'); await cho(300);
+
+    C.goi = []; dung('bấm 1H: mở được', await cham('1h')); await cho(500);
+    const g1 = C.goi.filter(g => g.loai === '1h'), d1 = Math.min(...g1.map(g => g.from));
+    dung('1H: lấy 124 ngày, đúng giá', Math.abs((C.now - d1) / DAY - 124.6) < 0.2 && (await giaDong(p)) === await dong('BTCUSDT', 3600) && (await nutKhoang()) === 'd7 d14 d30 3m all', await nutKhoang()); await chup(p, '27-1-gio');
+    await p.tap('[data-range="3m"]'); await cho(400); await chup(p, '28-1-gio-3-thang');
+    C.goi = []; await cho(3500); dung('đang xem 1H: chỉ hỏi nến giờ, nhẹ', C.goi.length > 0 && C.goi.filter(g => g.sym === 'BTCUSDT').every(g => g.loai === '1h' && g.lim === 99), C.goi.map(g => g.loai).join(' '));
+    await cham('1d'); await cho(500); dung('về 1D: giá nến ngày, khoảng thời gian về mặc định', (await giaDong(p)) === so(nen(C, 'BTCUSDT', ngay(C.now))[4]) && (await auto()) === 'true' && (await nutKhoang()) === '3m 6m 1y 2y all');
+
+    // đường ngang kẻ ở khung nhỏ còn nguyên ở khung ngày; đang xem đoạn cũ của khung ngày mà qua khung nhỏ thì về nến mới nhất
+    await cham('5m'); await p.tap('[data-tool=hline]'); await p.touchscreen.tap(180, 300); await cho(200); await cham('1d');
+    dung('hình vẽ dùng chung các khung', await p.evaluate(() => JSON.parse(localStorage.getItem('btcusdt-binance-chart:v1:draw')).items.length) === 1);
+    const keo = await keoVoi(c, p); await p.tap('[data-range="2y"]'); await cho(300); for (let i = 0; i < 6; i++) await keo(90, 330, 290, 332);
+    dung('kéo về đoạn cũ', (await auto()) === 'false'); await cham('25m'); await cho(500); dung('qua khung nhỏ: không trống, về nến mới nhất', (await auto()) === 'true'); await chup(p, '29-tu-doan-cu');
+
+    // Entry: có ở 5p, 1H; 25p chỉ để xem hướng
+    await p.tap('#bInd'); await p.tap('#pInd [data-show=en]'); await cho(200); await p.keyboard.press('Escape'); await cho(200);
+    dung('25p: ghi rõ không tính Entry', /chỉ tính ở khung 5p, 1H, 1D, 1W/.test(await p.locator('.lg').first().innerText()));
+    const dongEntry = async tf => { await cham(tf); await cho(300); return (await p.locator('.lg .lr:has-text("Entry")').first().innerText()).replace(/\n/g, ' '); };
+    const e5 = await dongEntry('5m'), e1 = await dongEntry('1h'); dung('5p, 1H: có dòng Entry', /(Mua|Bán|Chờ|Đứng ngoài|Chưa)/i.test(e5) && /(Mua|Bán|Chờ|Đứng ngoài|Chưa)/i.test(e1), e5 + ' || ' + e1);
+    dung('hướng dẫn: kết quả thử theo khung đang xem', /khung 1H từ \d+\/\d+\/\d{4} đến/.test(await p.locator('#helpEn').textContent()), (await p.locator('#helpEn').textContent()).slice(0, 70));
+    await p.tap('#bInd'); await p.tap('#pInd [data-show=en]'); await p.keyboard.press('Escape');
+
+    // bấm nhanh qua lại khi nến chưa về: không kẹt, đứng đúng khung bấm sau cùng; mỗi mã nhớ khung riêng
+    await p.tap('[data-sym=xau]'); await cho(700); C.tre = 1500; await p.tap('[data-tf="5m"]'); await cho(400);
+    dung('nến nhỏ chưa về: có dòng chờ', /Đang lấy nến 5 phút của vàng/.test(await p.locator('#load').innerText())); await p.tap('[data-tf="1w"]'); await cho(2500);
+    dung('bấm khung khác lúc đang chờ: theo lần bấm sau', (await hienKhung()).includes('1W') && !(await p.locator('#load').isVisible()), await hienKhung());
+    await cham('5m'); await cho(300); dung('vàng 5p', (await giaDong(p)) === await dong('XAUUSDT', 300), await giaDong(p)); await chup(p, '30-vang-5-phut');
+    await p.tap('[data-sym=btc]'); await cho(700); dung('BTC vẫn ở khung của nó', (await hienKhung()).includes('BTCUSDT.P · 1H'), await hienKhung());
+    C.goi = []; await p.tap('#upd .xoay'); await cho(900); dung('nút tròn ở khung nhỏ: lấy lại 480 nến', C.goi.some(g => g.loai === '1h' && g.lim > 480 && g.lim < 500) && /Đã tải lại/.test(await p.locator('#hint').innerText()));
+
+    // mở lại app: vào đúng khung nhỏ lần trước, dùng nến đã giữ, chỉ hỏi phần mới
+    await an(p, true); await cho(400); await an(p, false); C.goi = []; await p.reload(); await xong(p); await cho(600);
+    dung('mở lại: vẫn 1H, không tải lại cả đoạn', (await hienKhung()).includes('1H') && C.goi.filter(g => g.loai !== '1d').every(g => g.lim === 99) && (await giaDong(p)) === await dong('BTCUSDT', 3600), C.goi.map(g => g.loai + ':' + g.lim).join(' '));
+    await p.waitForFunction(() => navigator.serviceWorker.controller, null, { timeout: 15000 });
+    C.fapi = C.www = C.spot = 'dut'; await c.setOffline(true); await p.reload(); await xong(p); await cho(500);
+    dung('mất mạng: vẫn mở được khung nhỏ bằng nến đã giữ', (await hienKhung()).includes('1H') && (await tx(p)).includes('chưa có giá mới'), await tx(p));
+    C.fapi = C.www = C.spot = 'ok'; await c.setOffline(false); await cho1(p, () => !document.querySelector('#upd.warn'), null, 5000);
+
+    // lâu không mở: nến giữ trong máy cũ quá thì lấy lại cả đoạn, không để hở
+    C.now += 200 * DAY; await p.clock.install({ time: C.now * 1000 }); C.goi = []; await p.reload(); await xong(p); await cho(800);
+    const s3 = await p.evaluate(async () => { const D = await Nen.update('btc', false, '1h'); let hut = 0; for (let i = 1; i < D.N; i++) if (D.t[i] - D.t[i - 1] !== 3600) hut++; return [D.N, hut]; });
+    dung('200 ngày sau: lấy lại cả đoạn, không hở', s3[0] === 2990 && s3[1] === 0, s3.join(' '));
+    sach('nhóm 9', p); await c.close();
+  };
+
+  /* 10. khung nhỏ khi không vào được Futures, khi mất mạng, và trên màn hình laptop */
+  const nhom10 = async () => {
+    let c, p;
+    // không vào được Futures: nến nhỏ tạm tính từ giá giao ngay, nhân tỉ lệ; vào lại được thì về số thật
+    const T = choGia(); T.fapi = T.www = 'chan'; [c, p] = await moi(T); await c.route('https://data.binance.vision/**', r => r.fulfill({ status: 404, headers: { 'access-control-allow-origin': '*' }, body: '' }));
+    await p.goto(URL0); await xong(p); await cho(800); await p.tap('[data-tf="5m"]'); await cho1(p, () => document.querySelector('[data-tf="5m"]').getAttribute('aria-pressed') === 'true', null, 12000); await cho(600);
+    const tam = await p.evaluate(async () => { const D = await Nen.update('btc', false, '5m'); let hut = 0; for (let i = 1; i < D.N; i++) if (D.t[i] - D.t[i - 1] !== 300) hut++; return [D.N, hut, D.c[D.N - 1], D.c[100], D.tam]; });
+    const moc = nenNho(T, 'BTCUSDT', Math.floor(T.now / 300) * 300, 300)[4], k0 = 1;   // giá giao ngay giả thấp hơn đúng 1%, nhân tỉ lệ xong phải ra giá hợp đồng
+    dung('Futures bị chặn: 5p vẫn có, ghi giá tạm tính, đúng tỉ lệ', tam[0] === 5990 && tam[1] === 0 && tam[4] && Math.abs(tam[2] / (moc * k0) - 1) < 1e-4 && (await tx(p)).includes('tạm tính'), tam.join(' ') + ' so với ' + moc);
+    T.goi = []; await cho(3600); dung('tạm tính: các lượt sau chỉ hỏi phần mới', T.goi.filter(g => g.cua === 'spot' && g.loai === '5m').length > 0 && T.goi.filter(g => g.cua === 'spot').every(g => g.lim === 99), T.goi.map(g => g.cua + g.lim).join(' '));
+    T.fapi = T.www = 'ok'; dung('vào lại được: 5p về số thật', await cho1(p, () => /\d\d:\d\d:\d\d/.test(document.querySelector('#updTx').textContent) && !document.querySelector('#upd.warn'), null, 40000), await tx(p));
+    const that = await p.evaluate(async () => { const D = await Nen.update('btc', false, '5m'); return [D.N, D.v[50], D.tam]; }); dung('số thật thay hết số tạm', that[1] === 500 && !that[2], that.join(' '));
+    sach('nhóm 10, giá tạm', p); await c.close();
+
+    // không có mạng mà chưa từng mở khung nhỏ: báo, ở lại khung cũ
+    const M = choGia(); [c, p] = await moi(M); await p.goto(URL0); await xong(p); await cho(800); M.fapi = M.www = M.spot = 'dut'; await p.tap('[data-tf="25m"]'); await cho(1500);
+    dung('không lấy được nến nhỏ: báo, ở lại khung ngày', /Không lấy được nến 25 phút của BTC/.test(await p.locator('#hint').innerText()) && (await p.locator('.lg .tt').first().innerText()).includes('1D') && !(await p.locator('#load').isVisible()), await p.locator('#hint').innerText());
+    sach('nhóm 10, mất mạng', p); await c.close();
+
+    // laptop: hàng trên đủ chỗ ở các bề rộng, số mở, cao, thấp, đóng của nến 25 phút khớp nến 5 phút gộp lại
+    const L = choGia(); [c, p] = await moi(L, { viewport: { width: 1440, height: 800 }, deviceScaleFactor: 1, isMobile: false, hasTouch: false, userAgent: undefined }); await p.goto(URL0); await xong(p); await cho(500);
+    await p.click('[data-tf="25m"]'); await cho1(p, () => document.querySelector('[data-tf="25m"]').getAttribute('aria-pressed') === 'true', null, 12000); await cho(500);
+    const d0 = ngay(L.now), t25 = d0 + Math.floor((L.now - d0) / 1500) * 1500, nho = []; for (let t = t25; t <= L.now; t += 300) nho.push(nenNho(L, 'BTCUSDT', t, 300));
+    const mong = [nho[0][1], Math.max(...nho.map(r => r[2])), Math.min(...nho.map(r => r[3])), nho[nho.length - 1][4]].map(so).join(' '), thay = await p.evaluate(() => [...document.querySelectorAll('.lg')[0].querySelectorAll('.lr:first-child em')].slice(0, 4).map(e => e.textContent).join(' '));
+    dung('25p: mở, cao, thấp, đóng đúng như gộp từ nến 5 phút', thay === mong, thay + ' | ' + mong);
+    const hep = []; for (const w of [1440, 1280, 1100, 1024, 900, 760, 700, 641]) { await p.setViewportSize({ width: w, height: 800 }); await cho(250); const o = await p.evaluate(() => { const t = document.querySelector('.top'); return [t.scrollWidth <= t.clientWidth, document.documentElement.scrollWidth <= innerWidth]; }); if (!o.every(Boolean)) hep.push(w); if (w === 1440 || w === 1024) await chup(p, '31-laptop-' + w); }
+    dung('laptop, máy tính bảng: thanh trên không bị cắt', !hep.length, hep.join(' ')); sach('nhóm 10, laptop', p); await c.close();
+  };
+
+  await Promise.all([nhom1, nhom2, nhom3, nhom4, nhom5, nhom6, nhom7, nhom8, nhom9, nhom10].filter(f => !CHI.length || CHI.includes(f.name.slice(4))).map(f => f().catch(e => dung(f.name + ' chạy hết', false, e.message.split('\n')[0]))));
   await b.close(); may.close();
   console.log(hong ? `\n${hong} mục hỏng` : '\nĐạt hết');
   process.exit(hong ? 1 : 0);

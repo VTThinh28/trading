@@ -2,15 +2,16 @@
 
 App biểu đồ BTCUSDT.P và XAUUSDT.P (Binance Futures) cài được trên điện thoại: https://vtthinh28.github.io/trading/
 
-Nến ngày, tuần, tháng; MACD, RSI, SMA, khối lượng, kênh ATR, chấm SL, Entry theo Elder; vẽ đường, mũi tên (chọn được nét to, nhỏ; lúc kéo có đường dóng nét đứt qua mọi ô để so nến), lệnh Entry/SL/TP; phát lại từng nến. App chỉ tính toán và hiển thị, không gửi lệnh lên sàn, không phải lời khuyên mua bán.
+Nến 5 phút, 25 phút, 1 giờ, ngày, tuần, tháng (những khung Dr. Elder hay dùng, từng cặp cách nhau chừng 5 lần); MACD, RSI, SMA, khối lượng, kênh ATR, chấm SL, Entry theo Elder; vẽ đường, mũi tên (chọn được nét to, nhỏ; lúc kéo có đường dóng nét đứt qua mọi ô để so nến), lệnh Entry/SL/TP; phát lại từng nến. App chỉ tính toán và hiển thị, không gửi lệnh lên sàn, không phải lời khuyên mua bán.
 
 ## Giá mới lấy ở đâu
 
-Đang mở app thì cứ khoảng 3 giây điện thoại hỏi thẳng Binance Futures một lần, từ nến đã đóng gần nhất trở đi, rồi vẽ lại nến cuối (`lastBar`), không dựng lại biểu đồ. App bị che thì thôi hỏi, hiện lại thì hỏi ngay. Nút tròn góc trên lấy lại 90 nến gần nhất và dựng lại cả biểu đồ. Không cần máy chủ, không cần lịch chạy.
+Đang mở app thì cứ khoảng 3 giây điện thoại hỏi thẳng Binance Futures một lần, từ nến đã đóng gần nhất trở đi, rồi vẽ lại từ nến cuối (`lastBar`), không dựng lại biểu đồ. App bị che thì thôi hỏi, hiện lại thì hỏi ngay. Nút tròn góc trên lấy lại 90 nến gần nhất và dựng lại cả biểu đồ. Không cần máy chủ, không cần lịch chạy.
 
 1. `fapi.binance.com`; hỏng hoặc quá 2,5 giây chưa trả lời thì hỏi thêm `www.binance.com/fapi` (cùng số liệu).
 2. Không vào được Futures: nến đã đóng lấy từ kho `data.binance.vision` (số thật, trễ một đến hai ngày); các ngày kho chưa có và nến đang chạy tính từ giá giao ngay `data-api.binance.vision` (BTCUSDT, XAUTUSDT) nhân tỉ lệ ở nến thật gần nhất, màn hình ghi "giá tạm tính". Cứ 30 giây thử lại Futures ở phía sau, vào được thì số thật thay số tạm.
-3. Mất mạng: dùng nến giữ trong máy, tự thử lại sau 6, 12, 24, 30 giây, hoặc ngay khi có mạng.
+3. Nến nhỏ: hỏi Binance hai loại 5 phút (20 ngày) và 1 giờ (124 ngày), chỉ khi mở khung đó; 25 phút gộp từ 5 phút, đếm từ 00:00 UTC mỗi ngày. Giữ trong bộ nhớ Cache của trình duyệt (`nen-trading-v1`), lần sau chỉ hỏi phần thiếu. Không vào được Futures thì cả phần thiếu tính từ giá giao ngay.
+4. Mất mạng: dùng nến giữ trong máy, tự thử lại sau 6, 12, 24, 30 giây, hoặc ngay khi có mạng.
 
 ## Thư mục
 
@@ -21,7 +22,7 @@ Nến ngày, tuần, tháng; MACD, RSI, SMA, khối lượng, kênh ATR, chấm 
 | `docs/cai-dat.js`, `sw.js`, `manifest.webmanifest` | Cài lên màn hình chính, mở khi mất mạng, lên bản mới |
 | `docs/data/` | Nến gốc tới lúc đóng gói. Vàng trước 1/1/2026 là PAXGUSDT giao ngay |
 | `docs/lib/` | Lightweight Charts 5.2.1 của TradingView, giấy phép Apache 2.0 |
-| `tools/thu.cjs` | Bộ thử trên Chrome, cỡ Samsung S24, 8 nhóm chạy song song, chừng 50 giây |
+| `tools/thu.cjs` | Bộ thử trên Chrome, cỡ Samsung S24, 10 nhóm chạy song song, chừng một phút |
 | `tools/bieu-tuong.cjs` | Vẽ biểu tượng app |
 
 ## Sửa và đưa lên
