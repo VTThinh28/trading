@@ -33,12 +33,12 @@ const MNAME = { f: 'MACD nhanh', m: 'MACD trung bình', s: 'MACD chậm' };
 const COLORS = ['blue', 'red', 'amber', 'teal', 'ink'];
 const NETS = [1, 2, 3.5, 5.5];   // độ to nhỏ của nét vẽ (px), từ bản 1.3; hình vẽ từ trước đều là 2
 const PKEYS = ['price', 'f', 'm', 's', 'rsi'];   // các ô vẽ được: giá, ba bộ MACD, RSI
-// o: cách hiện RSI (nền giữa ngưỡng, tô vùng vượt ngưỡng, đường 50, đường trung bình, độ dày) và dải đầu năm
+// o: cách hiện RSI (nền giữa ngưỡng, tô vùng vượt ngưỡng, đường 50, đường trung bình, độ dày), dải đầu năm, nến tô màu theo Impulse (nen)
 // atr: [độ dài EMA, độ dài ATR] của kênh; sl: [hệ số, độ dài ATR] của chấm SL, cũng là khoảng SL của Entry theo Elder;
 // en: [TP ở đường kênh ±mấy ATR, lời gấp mấy lần lỗ] của Entry theo Elder; risk: số USDT chịu mất mỗi lệnh; rr: TP cách Entry bao nhiêu lần rủi ro
 // (kênh EMA 26 ± 1, 2, 3 ATR 13 và chấm đỏ = đóng cửa nến trước + 2 ATR 26 đo lại từ chỉ báo Entry_SL_TP trên TradingView, 4/12/2026)
-// show (người dùng chốt ngày 27/12/2026): chỉ hiện RSI, MACD trung bình, kênh ATR, chấm SL; Entry, SMA, khối lượng và hai bộ MACD kia ẩn sẵn
-const DEF = { sym: 'btc', tf: '1d', type: 'candle', show: { f: false, m: true, s: false, rsi: true, sma: false, vol: false, atr: true, dots: true, en: false }, p: { f: [8, 17, 9], m: [12, 26, 9], s: [19, 39, 9], rsi: 14, ob: 70, os: 30, sma: [100, 200], atr: [26, 13], sl: [2, 26], en: [3, 2], risk: 10, rr: 2 }, o: { band: true, zone: false, mid: true, ma: 'none', maLen: 14, w: 1, year: true, side: 'short', lg: '' }, log: false, magnet: false, color: 'blue', w: 2 };   // color, w: màu và nét của hình vẽ kế tiếp
+// show (người dùng chốt ngày 27 và 28/12/2026): chỉ hiện RSI, MACD trung bình, kênh ATR, chấm SL, EMA 13, Impulse; Entry, SMA, khối lượng và hai bộ MACD kia ẩn sẵn
+const DEF = { sym: 'btc', tf: '1d', type: 'candle', show: { f: false, m: true, s: false, rsi: true, sma: false, vol: false, atr: true, dots: true, en: false, e13: true, imp: true }, p: { f: [8, 17, 9], m: [12, 26, 9], s: [19, 39, 9], rsi: 14, ob: 70, os: 30, sma: [100, 200], atr: [26, 13], sl: [2, 26], en: [3, 2], risk: 10, rr: 2 }, o: { band: true, zone: false, mid: true, ma: 'none', maLen: 14, w: 1, year: true, side: 'short', lg: '', nen: true }, log: false, magnet: false, color: 'blue', w: 2 };   // color, w: màu và nét của hình vẽ kế tiếp
 const SIDES = ['short', 'long', 'both'];
 const EL = { f: 13, s: 26, mp: [12, 26, 9] };   // Elder: Impulse = EMA 13 và cột MACD 12·26·9 cùng chiều; xu hướng khung lớn = độ dốc EMA 26
 const KEY = 'btcusdt-binance-chart:v1';    // bản lưu tới bản 18 (một bộ dùng chung cho hai mã); hình vẽ vẫn lưu dưới khóa này
@@ -64,7 +64,7 @@ function ownOf(o) {
   if (has(TFS, o.tf)) s.tf = o.tf;
   if (o.type === 'candle' || o.type === 'line') s.type = o.type;
   // nhớ các ô, các lớp đã bật cho lần mở sau
-  if (isObj(o.show)) for (const k of ['m', 'f', 's', 'rsi', 'sma', 'vol', 'atr', 'dots', 'en']) if (typeof o.show[k] === 'boolean') s.show[k] = o.show[k];
+  if (isObj(o.show)) for (const k of ['m', 'f', 's', 'rsi', 'sma', 'vol', 'atr', 'dots', 'en', 'e13', 'imp']) if (typeof o.show[k] === 'boolean') s.show[k] = o.show[k];
   if (isObj(o.p)) {
     for (const k of MK) if (Array.isArray(o.p[k]) && validMacd(o.p[k])) s.p[k] = o.p[k];
     if (isInt(o.p.rsi, 2, 200)) s.p.rsi = o.p.rsi;
@@ -78,7 +78,7 @@ function ownOf(o) {
     if (validRr(o.p.rr)) s.p.rr = o.p.rr;
   }
   if (isObj(o.o)) {
-    for (const k of ['band', 'zone', 'mid', 'year']) if (typeof o.o[k] === 'boolean') s.o[k] = o.o[k];
+    for (const k of ['band', 'zone', 'mid', 'year', 'nen']) if (typeof o.o[k] === 'boolean') s.o[k] = o.o[k];
     if (o.o.lg === 'min' || o.o.lg === 'full') s.o.lg = o.o.lg;
     if (['none', 'sma', 'ema'].includes(o.o.ma)) s.o.ma = o.o.ma;
     if (isInt(o.o.maLen, 2, 200)) s.o.maLen = o.o.maLen;
@@ -251,6 +251,20 @@ function impulseArr(c) {
   for (let j = 1; j < N; j++) { const de = e[j] - e[j - 1], dh = h[j] - h[j - 1]; if (de === de && dh === dh) out[j] = de > 0 && dh > 0 ? 1 : de < 0 && dh < 0 ? -1 : 0; }
   return out;
 }
+// Impulse khung lớn ở từng nến của khung đang xem: màu của nến khung lớn đã đóng gần nhất trước kỳ chứa nến đó (không nhìn trước tương lai);
+// 2 khi chưa đủ số liệu, hoặc khung đang xem không có khung lớn (tháng, 25 phút)
+function impulseUp(D, tf) {
+  const up = TFS[tf].up, out = new Int8Array(D.N).fill(2);
+  if (!up) return out;
+  const H = getD(S.sym, up), hs = KY[up], h = impulseArr(H.c);
+  let p = -1;
+  for (let j = 0; j < D.N; j++) {
+    const s0 = hs(D.t[j]);
+    while (p + 1 < H.N && H.t[p + 1] < s0) p++;
+    if (p >= 0) out[j] = h[p];
+  }
+  return out;
+}
 // Entry theo Elder, tính ngược từ TP và SL (Step by Step Trading tr. 45–49, 63–65; Come Into My Trading Room tr. 95–99, 191–193;
 // The New Sell and Sell Short: viết ra Entry, TP, SL trước khi vào lệnh, lời phải gấp ít nhất 2 lần lỗ).
 // Kế hoạch của nến j chỉ dùng số liệu tới nến j − 1 và nến khung lớn đã đóng trước kỳ chứa nến j (không nhìn trước tương lai):
@@ -261,20 +275,20 @@ function impulseArr(c) {
 //   4 EMA khung lớn đi ngang; 5 Impulse nến trước đỏ nên chưa mua; 6 Impulse nến trước xanh nên chưa bán; 7 khung này không có Entry (tháng, 25 phút).
 // trades: các lần lệnh chờ khớp, mỗi lúc một lệnh. Giá mở cửa đã vượt mức chờ thì khớp ở giá mở cửa. SL = giá khớp ∓ rk, TP giữ nguyên.
 //   Nến chạm cả SL và TP tính là SL; ở nến khớp chỉ xét SL. fill[j], exit[j]: số thứ tự lệnh khớp, kết thúc ở nến j (−1 nếu không có).
-function elder(D, tf, ce, ca, da) {
+function elder(D, tf, ce, ca, da, imp, big) {   // imp: Impulse của nến khung này; big: Impulse khung lớn (impulseUp)
   const N = D.N, up = TFS[tf].up;
   const res = { up, sd: new Int8Array(N), E: new Float64Array(N).fill(NaN), tp: new Float64Array(N).fill(NaN), rk: new Float64Array(N).fill(NaN),
     why: new Uint8Array(N).fill(up ? 1 : 7), trades: [], fill: new Int32Array(N).fill(-1), exit: new Int32Array(N).fill(-1) };
   if (!up) return res;
   const { sd, E, tp, rk, why } = res, [k, m] = S.p.en, K = S.p.sl[0];
   const H = getD(S.sym, up), hs = KY[up];
-  const h26 = ema(H.c, EL.s), himp = impulseArr(H.c), imp = impulseArr(D.c);
+  const h26 = ema(H.c, EL.s);
   let p = -1;
   for (let j = 1; j < N; j++) {
     const s0 = hs(D.t[j]), i = j - 1;
     while (p + 1 < H.N && H.t[p + 1] < s0) p++;   // nến khung lớn đã đóng gần nhất trước kỳ chứa nến j
-    if (p < 1 || himp[p] === 2 || h26[p - 1] !== h26[p - 1] || imp[i] === 2 || ce[i] !== ce[i] || ca[i] !== ca[i] || da[i] !== da[i]) continue;
-    const d = h26[p] - h26[p - 1], s = d > 0 && himp[p] >= 0 ? 1 : d < 0 && himp[p] <= 0 ? -1 : 0;
+    if (p < 1 || big[j] === 2 || h26[p - 1] !== h26[p - 1] || imp[i] === 2 || ce[i] !== ce[i] || ca[i] !== ca[i] || da[i] !== da[i]) continue;
+    const d = h26[p] - h26[p - 1], s = d > 0 && big[j] >= 0 ? 1 : d < 0 && big[j] <= 0 ? -1 : 0;
     if (!s) { why[j] = d > 0 ? 2 : d < 0 ? 3 : 4; continue; }
     if (imp[i] === -s) { why[j] = s > 0 ? 5 : 6; continue; }
     const t = ce[i] + s * k * ca[i], r = K * da[i], e = t - s * m * r;
@@ -461,9 +475,10 @@ const C = {};
 function cv(n) { probe.style.color = `var(--${n})`; return getComputedStyle(probe).color; }
 function rgba(c, a) { const m = c.match(/[\d.]+/g); return m && m.length >= 3 ? `rgba(${m[0]},${m[1]},${m[2]},${a})` : c; }
 function readColors() {
-  for (const k of ['bg', 'ink', 'mute', 'line', 'grid', 'acc', 'up', 'down', 'cup', 'cdn', 'edge', 'lineC', 'sma1', 'sma2', 'rsi', 'rsima', 'hup', 'hdn', 'amber', 'dblue', 'xlab', 'yband', 'chu', 'chd', 'che', 'ent']) C[k] = cv(k);
+  for (const k of ['bg', 'ink', 'mute', 'line', 'grid', 'acc', 'up', 'down', 'cup', 'cdn', 'edge', 'lineC', 'sma1', 'sma2', 'rsi', 'rsima', 'hup', 'hdn', 'amber', 'dblue', 'xlab', 'yband', 'chu', 'chd', 'che', 'ent', 'e13', 'iup', 'idn', 'ib']) C[k] = cv(k);
   C.hUp = C.hup; C.hUpL = rgba(C.hup, .4); C.hDn = C.hdn; C.hDnL = rgba(C.hdn, .4);
   C.vUp = rgba(C.up, .35); C.vDn = rgba(C.down, .35);
+  C.im = { 1: C.iup, 0: C.ib, '-1': C.idn };   // ba màu của Impulse
   C.dw = { blue: C.dblue, red: C.down, amber: C.amber, teal: C.up, ink: C.ink };
 }
 
@@ -474,17 +489,20 @@ function makeView() {
   const raw = { sma1: sma(D.c, S.p.sma[0]), sma2: sma(D.c, S.p.sma[1]), rsi: rsi(D.c, S.p.rsi) };
   if (S.o.ma !== 'none') raw.rsima = S.o.ma === 'ema' ? ema(raw.rsi, S.o.maLen) : smaSkip(raw.rsi, S.o.maLen);
   for (const k of MK) raw[k] = macd(D.c, S.p[k]);
+  Object.assign(raw, { e13: ema(D.c, EL.f), imp: impulseArr(D.c), big: impulseUp(D, S.tf) });
   const T = new Array(n), arr = {}, tz = lech();   // T: giờ đưa cho thư viện vẽ; nến nhỏ cộng sẵn 7 giờ để vạch chia ngày rơi đúng nửa đêm giờ Việt Nam
   for (let i = 0; i < n; i++) T[i] = D.t[st + i] + tz;
   const line = a => { const r = new Array(n); for (let i = 0; i < n; i++) { const v = a[st + i]; r[i] = v === v ? { time: T[i], value: v } : { time: T[i] }; } return r; };
   arr.candles = new Array(n); arr.close = new Array(n); arr.vol = new Array(n);
+  const toNen = S.show.imp && S.o.nen;   // nến tô màu theo Impulse như trong sách: nến tăng lõi rỗng, nến giảm lõi đặc
   for (let i = 0; i < n; i++) {
     const j = st + i;
-    arr.candles[i] = { time: T[i], open: D.o[j], high: D.h[j], low: D.l[j], close: D.c[j] };
+    const b = arr.candles[i] = { time: T[i], open: D.o[j], high: D.h[j], low: D.l[j], close: D.c[j] };
+    if (toNen && raw.imp[j] !== 2) { b.borderColor = b.wickColor = C.im[raw.imp[j]]; b.color = D.c[j] >= D.o[j] ? C.cup : b.wickColor; }
     arr.close[i] = { time: T[i], value: D.c[j] };
     arr.vol[i] = { time: T[i], value: D.v[j], color: D.c[j] >= D.o[j] ? C.vUp : C.vDn };
   }
-  arr.sma1 = line(raw.sma1); arr.sma2 = line(raw.sma2); arr.rsi = line(raw.rsi);
+  arr.sma1 = line(raw.sma1); arr.sma2 = line(raw.sma2); arr.e13 = line(raw.e13); arr.rsi = line(raw.rsi);
   // kênh ATR: EMA ± 1, 2, 3 ATR; chấm SL của nến j tính từ nến j − 1 (biết trước khi nến j mở, không nhìn trước tương lai)
   const N = D.N, ce = ema(D.c, S.p.atr[0]), ca = atrW(D, S.p.atr[1]), da = atrW(D, S.p.sl[1]), K = S.p.sl[0];
   const dotS = new Float64Array(N).fill(NaN), dotL = new Float64Array(N).fill(NaN);
@@ -494,7 +512,7 @@ function makeView() {
   for (const k of CH) { const r = new Float64Array(N); for (let j = 0; j < N; j++) { const x = ce[j] + k * ca[j]; r[j] = x > 0 ? x : NaN; } arr['ch' + k] = line(r); }
   arr.dotS = line(dotS); arr.dotL = line(dotL);
   // Entry theo Elder: chấm ở mức chờ của từng nến có kế hoạch (chuỗi chỉ vẽ chấm, không nối đường, nên đoạn đứng ngoài để trống)
-  raw.en = elder(D, S.tf, ce, ca, da);
+  raw.en = elder(D, S.tf, ce, ca, da, raw.imp, raw.big);
   arr.ent = line(raw.en.E);
   if (raw.rsima) arr.rsima = line(raw.rsima);
   // nến chứa ngày 1/1 của mỗi năm (khung tuần: nến tuần có ngày 1/1 nằm trong; khung tháng: nến tháng 1)
@@ -663,6 +681,36 @@ function paintYears(ctx, size) {
     ctx.fillRect(Math.round(x - w / 2), 0, Math.max(1, Math.round(w)), size.height);
   }
 }
+/* ---------- Impulse: dải màu ở đáy ô giá ---------- */
+const IM_TEN = { 1: 'xanh lá', 0: 'xanh dương', '-1': 'đỏ', 2: '–' };
+// một khung đỏ là đủ cấm mua, một khung xanh lá là đủ cấm bán khống (The New Trading for a Living tr. 178–182)
+function impCam(a) {
+  const mua = a.includes(-1), ban = a.includes(1);
+  return mua && ban ? 'đứng ngoài' : mua ? 'cấm mua' : ban ? 'cấm bán khống' : a.includes(2) ? '' : 'không cấm';
+}
+// các dải từ dưới lên: khung lớn; khung đang xem thì chỉ khi màu của nó chưa nằm sẵn trên nến
+const impDai = () => !S.show.imp ? [] : [['big', TFS[S.tf].up], ['imp', S.type === 'line' || !S.o.nen ? S.tf : null]].filter(d => d[1]);
+class ImpLayer {
+  constructor() { this.v = [{ zOrder: () => 'normal', renderer: () => ({ draw: t => t.useMediaCoordinateSpace(s => paintImp(s.context, s.mediaSize)) }) }]; }
+  paneViews() { return this.v; }
+}
+function paintImp(ctx, size) {
+  const R0 = V && chart ? impDai() : [], x0 = R0.length ? xOfL(0) : null;
+  if (x0 == null) return;
+  const w = xOfL(1) - x0, i0 = Math.max(0, Math.floor(-x0 / w)), i1 = Math.min(shown() - 1, Math.ceil((size.width - x0) / w));
+  R0.forEach(([k, tf], d) => {
+    const a = V.raw[k], y = size.height - 6 - d * 12;
+    for (let i = i0, z; i <= i1; i = z) {   // các nến liền nhau cùng màu thì vẽ một đoạn
+      const m = a[V.st + i];
+      for (z = i + 1; z <= i1 && a[V.st + z] === m; z++);
+      if (m !== 2) { ctx.fillStyle = C.im[m]; ctx.fillRect(x0 + (i - .5) * w, y, (z - i) * w, 5); }
+    }
+    ctx.font = '600 9.5px ' + FONT;
+    const t = TFS[tf].short, tw = ctx.measureText(t).width + 6;
+    ctx.fillStyle = C.bg; ctx.fillRect(0, y - 4, tw, 10);
+    ctx.fillStyle = C.mute; ctx.textBaseline = 'middle'; ctx.textAlign = 'left'; ctx.fillText(t, 3, y + 1.5);
+  });
+}
 let layers = [];
 const redraw = () => { for (const L of layers) if (L.req) L.req(); };
 
@@ -753,6 +801,7 @@ const fmtR = r => (Math.abs(r - Math.round(r)) < 0.05 ? String(Math.round(r)) : 
 function orderSnaps(j) {   // nam châm của công cụ Lệnh: giá mở, cao, thấp, đóng, các mức kênh ATR, chấm SL, chấm Entry đang hiện
   const D = V.D, out = [D.o[j], D.h[j], D.l[j], D.c[j]];
   if (S.show.atr) { const e = V.raw.ce[j], a = V.raw.ca[j]; for (const k of CH) out.push(e + k * a); }
+  if (S.show.e13) out.push(V.raw.e13[j]);
   if (S.show.dots) { if (S.o.side !== 'long') out.push(V.raw.dotS[j]); if (S.o.side !== 'short') out.push(V.raw.dotL[j]); }
   if (S.show.en) { const x = V.raw.en.E[j]; if (x === x) out.push(x); }
   return out;
@@ -764,7 +813,7 @@ function enPlan(j) {   // kế hoạch của nến j: chiều, giá vào (mức 
   const lim = E.E[j], o = V.D.o[j], gap = s > 0 ? o <= lim : o >= lim, e = gap ? o : lim, r = E.rk[j];
   return { s, long: s > 0, lim, gap, e, sl: e - s * r, tp: E.tp[j], rr: s * (E.tp[j] - e) / r };
 }
-const EN_WHY = ['', 'chưa đủ số liệu', 'Đứng ngoài: EMA 26 %H đi lên nhưng Impulse %H đỏ', 'Đứng ngoài: EMA 26 %H đi xuống nhưng Impulse %H xanh', 'Đứng ngoài: EMA 26 %H đi ngang', 'Chưa mua: Impulse nến trước đỏ', 'Chưa bán: Impulse nến trước xanh', 'Khung này chỉ để xem hướng; Entry xem ở ' + EN_TF];
+const EN_WHY = ['', 'chưa đủ số liệu', 'Đứng ngoài: EMA 26 %H đi lên nhưng Impulse %H đỏ', 'Đứng ngoài: EMA 26 %H đi xuống nhưng Impulse %H xanh lá', 'Đứng ngoài: EMA 26 %H đi ngang', 'Chưa mua: Impulse nến trước đỏ', 'Chưa bán: Impulse nến trước xanh lá', 'Khung này chỉ để xem hướng; Entry xem ở ' + EN_TF];
 const enWhy = j => { const E = V.raw.en; return EN_WHY[E.why[j]].replace(/%H/g, E.up ? TFS[E.up].name : ''); };
 function drawOrder(t, e, sl, tp, msg) {   // thay lệnh đang có bằng lệnh mới, TP đặt sẵn ở đường kênh
   setTool('cursor');
@@ -1085,6 +1134,7 @@ function build(keep, anchor) {
     const look = { 3: [C.chu, 1, .85], 2: [C.chu, 1, .5], 1: [C.chu, 1, .28], 0: [C.che, 2, .8], '-1': [C.chd, 1, .28], '-2': [C.chd, 1, .5], '-3': [C.chd, 1, .85] };
     for (const k of CH) { const [col, w, al] = look[k]; SER.push({ s: chart.addSeries(LWC.LineSeries, { ...base, color: al < 1 ? rgba(col, al) : col, lineWidth: w }, 0), k: 'ch' + k }); }
   }
+  if (S.show.e13) SER.push({ s: chart.addSeries(LWC.LineSeries, { color: C.e13, lineWidth: 1, priceFormat: F_PRICE, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false }, 0), k: 'e13' });
   const dot = { priceFormat: F_PRICE, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false, lineVisible: false, pointMarkersVisible: true, pointMarkersRadius: 1.6 };
   if (S.show.dots) {
     if (S.o.side !== 'long') SER.push({ s: chart.addSeries(LWC.LineSeries, { ...dot, color: rgba(C.chd, .6) }, 0), k: 'dotS' });
@@ -1106,7 +1156,7 @@ function build(keep, anchor) {
   cs.priceScale().applyOptions({ mode: S.log ? LWC.PriceScaleMode.Logarithmic : LWC.PriceScaleMode.Normal, scaleMargins: PM });
   if (S.show.vol) {
     const v = chart.addSeries(LWC.HistogramSeries, { priceScaleId: 'vol', priceFormat: { type: 'volume' }, lastValueVisible: false, priceLineVisible: false }, 0);
-    chart.priceScale('vol', 0).applyOptions({ scaleMargins: { top: 0.82, bottom: 0 }, visible: false });
+    chart.priceScale('vol', 0).applyOptions({ scaleMargins: { top: 0.82, bottom: impDai().length * .03 }, visible: false });   // chừa chỗ cho dải Impulse
     SER.push({ s: v, k: 'vol' });
   }
   if (S.show.sma) {
@@ -1147,6 +1197,7 @@ function build(keep, anchor) {
   setAll(shown());
   layers = PANES.map(P => { const L = new DrawLayer(P.key); P.s.attachPrimitive(L); return L; });
   pickLayers = ps.map((p, i) => { const L = new PickLayer(i === 0); p.attachPrimitive(L); p.attachPrimitive(new YearLayer()); return L; });
+  ps[0].attachPrimitive(new ImpLayer());
   // hình đang vẽ, đang kéo hoặc đang chọn nằm ở ô vừa bị ẩn thì bỏ
   drag = null;
   if (draft && !paneBy(draft.pane)) { draft = null; downAt = null; }
@@ -1224,9 +1275,9 @@ function mk(tag, cls, text) { const e = document.createElement(tag); if (cls) e.
 function kv(row, label, cls) { const s = mk('span', cls || ''); s.append(mk('span', 'k', label + ' ')); const v = mk('em'); s.append(v); row.append(s); return v; }
 function lbtn(title, icon, fn) { const b = mk('button', 'lb'); b.type = 'button'; b.title = title; b.setAttribute('aria-label', title); b.innerHTML = ICON[icon]; b.addEventListener('click', fn); return b; }
 const gearBtn = () => { const b = lbtn('Thông số', 'gear', e => openPop('pSet', e.currentTarget)); b.classList.add('gr'); return b; };
-const hideBtn = (k, name) => lbtn('Ẩn ' + name, 'x', () => { S.show[k] = false; save(); syncTop(); if (V) build(true); });
+const hideBtn = (k, name) => lbtn('Ẩn ' + name, 'x', () => setShow(k, false));
 // nút con mắt: bấm để ẩn, bấm lần nữa để hiện
-const eyeBtn = (k, name) => lbtn((S.show[k] ? 'Ẩn ' : 'Hiện ') + name, S.show[k] ? 'eye' : 'eyeOff', () => { S.show[k] = !S.show[k]; save(); syncTop(); if (V) build(true); });
+const eyeBtn = (k, name) => lbtn((S.show[k] ? 'Ẩn ' : 'Hiện ') + name, S.show[k] ? 'eye' : 'eyeOff', () => setShow(k, !S.show[k]));
 function makeLegends(panes) {
   const box = $('#lgs');
   box.textContent = '';
@@ -1237,8 +1288,8 @@ function makeLegends(panes) {
     if (key === 'price') {
       const r1 = mk('div', 'lr');
       r1.append(mk('span', 'tt', `${SY().name} · ${TFS[S.tf].short} · Binance`));
-      // nút thu gọn (ngay sau tên mã, trước các con số để không bị đẩy xuống dòng): chỉ giữ dòng giá và dòng Entry (nếu đang bật),
-      // ẩn các dòng kênh, chấm SL, SMA, khối lượng cho thoáng biểu đồ. App nhớ theo lần bấm gần nhất.
+      // nút thu gọn (ngay sau tên mã, trước các con số để không bị đẩy xuống dòng): chỉ giữ dòng giá, dòng Impulse và dòng Entry (nếu đang bật),
+      // ẩn các dòng kênh, EMA 13, chấm SL, SMA, khối lượng cho thoáng biểu đồ. App nhớ theo lần bấm gần nhất.
       const min = lgMin();
       r1.append(lbtn(min ? 'Mở đủ các dòng chú thích' : 'Thu gọn chú thích', min ? 'down' : 'up', () => {
         S.o.lg = lgMin() ? 'full' : 'min'; save(); makeLegends(PANES); updLegends(null); requestAnimationFrame(placeLegends);
@@ -1248,7 +1299,7 @@ function makeLegends(panes) {
       const cg = mk('span', 'cg'); cg.append(chg); c.parentNode.append(' ', cg);
       if (min) el.classList.add('min');
       el.append(r1);
-      // các lớp vẽ trên ô giá (Entry, kênh ATR, chấm SL, SMA, khối lượng): nút con mắt ẩn, hiện như TradingView. Kênh ATR, chấm SL
+      // các lớp vẽ trên ô giá (Entry, Impulse, kênh ATR, EMA 13, chấm SL, SMA, khối lượng): nút con mắt ẩn, hiện như TradingView. Lớp hiện sẵn
       // đang ẩn thì vẫn giữ dòng chú thích (chữ mờ, không có số) để bấm con mắt hiện lại; lớp vốn ẩn sẵn thì tắt là mất luôn dòng
       const ov = (k, name, label, pv, gear, cls) => {
         if (!S.show[k] && !DEF.show[k]) return null;
@@ -1275,16 +1326,30 @@ function makeLegends(panes) {
         eRR = mk('span', 'k x'); eLv.append(eRR);
         r.append(eLv);
       }
+      // Impulse khung lớn rồi khung đang xem, và hai màu đó cấm gì
+      let iC = null, iV = null, e13 = null;
+      if ((r = ov('imp', 'Impulse', 'Impulse', '', false, 'keep'))) {
+        iC = [];
+        for (const [k, tf] of [['big', TFS[S.tf].up], ['imp', S.tf]]) {
+          if (!tf) continue;
+          const o1 = mk('span', 'imc'), sq = mk('i'), ten = mk('span', 'x');
+          o1.append(mk('span', 'k', TFS[tf].short), sq, ten); r.append(o1); iC.push({ k, sq, ten });
+        }
+        iV = mk('b'); r.append(iV);
+      }
       let ch = null, dS = null, dL = null;
-      if ((r = ov('atr', 'kênh ATR', 'Kênh ATR', S.p.atr.join(' '), true))) {
+      const tenK = mk('span', '', 'Kênh'); tenK.append(mk('span', 'x', ' ATR'));
+      if ((r = ov('atr', 'kênh ATR', tenK, S.p.atr.join(' '), true))) {
         ch = {};
         for (const k of CH) {
           const x = k === 1 || k === 2 || k === -1 || k === -2 ? ' x' : '';   // màn hẹp: chỉ giữ +3, EMA, −3
           ch[k] = kv(r, k ? (k > 0 ? '+' : '−') + Math.abs(k) : 'EMA', x.trim());   // nhãn và số thành một cặp: xuống dòng thì đi cả cặp
+          if (!k) ch[k].previousSibling.append(mk('span', 'x', S.p.atr[0] + ' '));
           ch[k].className = k > 0 ? 'c-chu' : k < 0 ? 'c-chd' : 'c-che';
         }
         ch.a = kv(r, 'ATR', 'x');
       }
+      if ((r = ov('e13', 'EMA 13', 'EMA 13', '', false))) { e13 = mk('em', 'c-e13'); r.append(e13); }
       if ((r = ov('dots', 'chấm SL', 'Chấm SL', `${fmtK(S.p.sl[0])} ATR ${S.p.sl[1]}`, true))) {
         if (S.o.side !== 'long') { r.append(mk('span', 'k' + (S.o.side === 'both' ? '' : ' x'), 'lệnh bán')); dS = mk('em', 'c-chd'); r.append(dS); }
         if (S.o.side !== 'short') { r.append(mk('span', 'k' + (S.o.side === 'both' ? '' : ' x'), 'lệnh mua')); dL = mk('em', 'c-chu'); r.append(dL); }
@@ -1308,6 +1373,11 @@ function makeLegends(panes) {
         if (v) { v.textContent = D.v[j] ? fmt(D.v[j], 0) + unit : '–'; v.className = cls; }
         if (s1) { const a = V.raw.sma1[j], b = V.raw.sma2[j]; s1.textContent = a === a ? fmtP(a) : '–'; s2.textContent = b === b ? fmtP(b) : '–'; }
         if (ch) { const e = V.raw.ce[j], a = V.raw.ca[j]; for (const k of CH) ch[k].textContent = e === e && a === a ? fmtLv(e + k * a) : '–'; ch.a.textContent = fmtL(a); }
+        if (iC) {
+          for (const x of iC) { const m = V.raw[x.k][j]; x.sq.style.background = m === 2 ? 'transparent' : C.im[m]; x.ten.textContent = IM_TEN[m]; }
+          iV.textContent = impCam(iC.map(x => V.raw[x.k][j]));
+        }
+        if (e13) e13.textContent = fmtL(V.raw.e13[j]);
         if (dS) dS.textContent = fmtL(V.raw.dotS[j]);
         if (dL) dL.textContent = fmtL(V.raw.dotL[j]);
         if (eS) {
@@ -1510,6 +1580,8 @@ async function setSym(sym) {
   syncEn();
   live();
 }
+// bật, tắt một ô hay một lớp vẽ; màu Impulse nằm sẵn trong số liệu của nến nên phải tính lại phần hiển thị rồi mới dựng lại
+function setShow(k, on) { S.show[k] = on; save(); syncTop(); if (!V) return; if (k === 'imp') V = makeView(); build(true); }
 function rebuildView() { V = makeView(); build(true); syncReplay(); syncEn(); }
 // kết quả thử Entry theo Elder trên mã và khung đang xem, với thông số đang đặt: ghi vào Hướng dẫn và bảng Thông số
 function syncEn() {
@@ -1660,7 +1732,7 @@ let paramT = 0;
 function onParam(e) {
   const el = e.target;
   if (el.dataset.c) {   // hiện/ẩn một ô hay một đường: áp dụng ngay
-    S.show[el.dataset.c] = el.checked; save(); syncTop(); if (V) build(true);
+    setShow(el.dataset.c, el.checked);
     return;
   }
   if (el.id === 'p_ma') $('#p_maLen').disabled = el.value === 'none';
@@ -1856,7 +1928,7 @@ function bind() {
   $$('[data-tf]').forEach(b => b.addEventListener('click', () => setTF(b.dataset.tf)));
   $$('[data-sym]').forEach(b => b.addEventListener('click', () => setSym(b.dataset.sym)));
   $$('[data-type]').forEach(b => b.addEventListener('click', () => { if (S.type === b.dataset.type) return; S.type = b.dataset.type; save(); syncTop(); if (V) { build(true); syncReplay(); } }));
-  $$('[data-show]').forEach(b => b.addEventListener('click', () => { const k = b.dataset.show; S.show[k] = !S.show[k]; save(); syncTop(); if (V) build(true); }));
+  $$('[data-show]').forEach(b => b.addEventListener('click', () => setShow(b.dataset.show, !S.show[b.dataset.show])));
   $$('[data-range]').forEach(b => b.addEventListener('click', () => setRange(b.dataset.range)));
   $('#bLog').addEventListener('click', () => { S.log = !S.log; save(); syncTop(); if (cs) cs.priceScale().applyOptions({ mode: S.log ? LWC.PriceScaleMode.Logarithmic : LWC.PriceScaleMode.Normal }); });
   $('#bAuto').addEventListener('click', applyAuto);

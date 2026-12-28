@@ -8,6 +8,7 @@
   --cup:light-dark(#ffffff,#131722);--cdn:light-dark(#000000,#d1d4dc);--edge:light-dark(#000000,#d1d4dc);
   --lineC:light-dark(#2962ff,#4c7dff);--sma1:light-dark(#f57c00,#ffa726);--sma2:light-dark(#8d6e63,#bcaaa4);
   --chu:light-dark(#4caf50,#66bb6a);--chd:light-dark(#f23645,#f7525f);--che:light-dark(#9c27b0,#ce93d8);--ent:light-dark(#2962ff,#5b8cff);
+  --e13:light-dark(#f57c00,#ffa726);--iup:light-dark(#17a34a,#30b068);--idn:light-dark(#c81030,#d92b44);--ib:light-dark(#2962ff,#5b8cff);
   --rsi:light-dark(#7e57c2,#9e80e0);--rsima:light-dark(#e08600,#ffca28);--hup:#26a69a;--hdn:#ff5252;
   --yband:light-dark(rgba(255,171,0,.24),rgba(255,193,7,.17));
   --amber:light-dark(#f57c00,#ffa726);--dblue:light-dark(#2962ff,#4c7dff);--xlab:light-dark(#131722,#363a45);
@@ -107,10 +108,12 @@ svg.i{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-widt
 .lg .lt:disabled{opacity:.45;cursor:default}
 .lg .lt:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
 .lg .cg{margin-left:3px}
+.lg .imc{display:inline-flex;align-items:center;gap:4px}.lg .imc i{width:10px;height:10px;border-radius:2px}.lg .imc .k{font-weight:600}
+.lg b{font-weight:600}
 @media (pointer:coarse){.lg .lb,.lg .lt{position:relative}.lg .lb::after,.lg .lt::after{content:'';position:absolute;inset:-5px -1px}}   /* màn cảm ứng: nút nhỏ nhưng vùng chạm cao hơn */
 .pos{color:var(--up)}.neg{color:var(--down)}
 .c-sma1{color:var(--sma1)}.c-sma2{color:var(--sma2)}.c-rsi{color:var(--rsi)}.c-rsima{color:var(--rsima)}
-.c-chu{color:var(--chu)}.c-chd{color:var(--chd)}.c-che{color:var(--che)}.c-ent{color:var(--ent)}
+.c-chu{color:var(--chu)}.c-chd{color:var(--chd)}.c-che{color:var(--che)}.c-ent{color:var(--ent)}.c-e13{color:var(--e13)}
 
 /* gợi ý, thanh hình đang chọn, màn tải */
 .hint{position:absolute;top:6px;left:50%;transform:translateX(-50%);z-index:5;background:var(--xlab);color:#fff;font-size:12px;line-height:1.35;padding:4px 10px;border-radius:4px;pointer-events:none;width:max-content;max-width:calc(100% - 110px);text-align:center}
@@ -207,7 +210,8 @@ kbd{font:600 12px var(--font);border:1px solid var(--line);border-bottom-width:2
   .rail{width:36px}.rail .tb{width:30px;height:30px}
   .bot{height:28px;padding:0 2px}.bot .tb{height:24px;min-width:28px;font-size:12px}
   .lg{max-width:calc(100% - 74px)}.lg .x{display:none}
-  .lg .keep .gr{display:none}   /* dòng Entry trên màn hẹp: bỏ nút bánh răng (đã có nút Thông số ở thanh trên) để trạng thái nằm cùng dòng */
+  .lg{display:flex;flex-wrap:wrap;column-gap:4px}.lr{column-gap:4px}.lg::before{content:'';flex:0 0 100%;order:-1}.lg .lr:first-child{order:-2}   /* chú thích trên màn hẹp: dòng ngắn thì nằm cạnh nhau, riêng dòng giá đứng một mình */
+  .lg .lr+.lr .gr{display:none}   /* và bỏ nút bánh răng của các lớp trên ô giá (đã có nút Thông số ở thanh trên) cho vừa một dòng */
   .lf{display:none}.sf{display:inline}
   .hint{max-width:calc(100% - 24px)}
   .rbar .tb,.rbar select,.rbar input[type=date]{height:28px}

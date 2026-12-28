@@ -28,7 +28,7 @@ function nen(C, sym, t) {
   if (i < g.length) return g[i];
   const c0 = g[g.length - 1][4], k = i - g.length, o = c0 * (1 + 0.004 * k), chay = t + DAY > C.now;
   const c = chay ? o * (1.003 + 0.001 * C.buoc) : o * 1.012;
-  return [t, o, Math.max(o, c) * 1.004, o * 0.996, c, chay ? 111 + C.buoc : 99999].map((x, j) => j ? +x.toFixed(2) : x);
+  return [t, o, Math.max(o, c) * 1.004, Math.min(o, c) * 0.996, c, chay ? 111 + Math.abs(C.buoc) : 99999].map((x, j) => j ? +x.toFixed(2) : x);
 }
 // nến nhỏ (1 giờ, 5 phút): giá lượn quanh giá đóng cửa cuối của tệp gốc, nến đang chạy đổi theo C.buoc
 function nenNho(C, sym, t, sec) {
@@ -84,7 +84,7 @@ async function traLoi(C, cua, route) {
   };
   const dangBat = p => p.evaluate(() => [...document.querySelectorAll('#pInd [data-show][aria-checked=true]')].map(b => b.dataset.show).sort().join(' '));   // các chỉ báo đang bật
   const chuThich = p => p.evaluate(() => [...document.querySelectorAll('.lg .lr')].map(r => r.firstChild.textContent).join(' | '));                        // tên các dòng chú thích
-  const MAC = 'atr dots m rsi';                                                                                                                         // mặc định: kênh ATR, chấm SL, MACD trung bình, RSI
+  const MAC = 'atr dots e13 imp m rsi';                                                                                                                 // mặc định: kênh ATR, chấm SL, EMA 13, Impulse, MACD trung bình, RSI
   const sach = (ten, p) => dung(ten + ': không lỗi mã', p.loi.length === 0, p.loi.length ? p.loi.join(' | ') : undefined);
 
   /* 1. mở app, đổi mã, đổi khung, các bảng, vẽ bằng cảm ứng, phát lại */
@@ -96,7 +96,7 @@ async function traLoi(C, cua, route) {
     dung('giữ trong máy, hôm qua là nến đóng gần nhất', s.closed === hom - DAY && s.src === 'binance');
     dung('hỏi Binance từ đúng nến đã đóng gần nhất', C.goi[0].cua === 'fapi' && C.goi[0].from === goc.BTCUSDT.last_closed);
     dung('lấy cả vàng', !!(await luu(p, 'xau')));
-    dung('mặc định chỉ hiện RSI, MACD, kênh ATR, chấm SL', (await dangBat(p)) === MAC, await dangBat(p));
+    dung('mặc định chỉ hiện RSI, MACD, kênh ATR, chấm SL, EMA 13, Impulse', (await dangBat(p)) === MAC, await dangBat(p));
     dung('không tràn ngang', await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     const nut = await p.locator('#upd .xoay').boundingBox(), dong = await p.locator('#updTx').evaluate(e => e.scrollWidth <= e.clientWidth + 1);
     dung('nút xoay tròn, đủ to để chạm, dòng cập nhật không bị cắt', nut.width === nut.height && nut.width >= 30 && nut.x + nut.width <= 360 && dong, `${nut.width} x ${nut.height}`);
@@ -260,13 +260,13 @@ async function traLoi(C, cua, route) {
     sach('nhóm 5', p); await c.close();
   };
 
-  /* 7. mặc định chỉ hiện RSI, MACD, kênh ATR, chấm SL; máy đang bật thứ khác từ bản cũ thì được đưa về mặc định một lần */
+  /* 7. mặc định chỉ hiện RSI, MACD, kênh ATR, chấm SL, EMA 13, Impulse; máy đang bật thứ khác từ bản cũ thì được đưa về mặc định một lần */
   const nhom7 = async () => {
     const [c, p] = await moi(choGia()), cu = () => ({ tf: '1d', type: 'candle', show: { f: true, m: true, s: false, rsi: true, sma: true, vol: true, atr: true, dots: true, en: true }, p: { rsi: 10 }, o: {}, log: false });
     await c.addInitScript(o => { if (!localStorage.getItem('btcusdt-binance-chart:v2')) localStorage.setItem('btcusdt-binance-chart:v2', o); }, JSON.stringify({ v: 2, sym: 'btc', magnet: false, color: 'red', per: { btc: cu(), xau: cu() } }));
     await p.goto(URL0); await xong(p); await cho(300);
-    dung('máy dùng bản cũ: về đúng bốn thứ mặc định', (await dangBat(p)) === MAC, await dangBat(p));
-    dung('chú thích không còn Entry, SMA, khối lượng', (await chuThich(p)) === 'BTCUSDT.P · 1D · Binance | Kênh ATR | Chấm SL | MACD trung bình | RSI', await chuThich(p));
+    dung('máy dùng bản cũ: về đúng sáu thứ mặc định', (await dangBat(p)) === MAC, await dangBat(p));
+    dung('chú thích không còn Entry, SMA, khối lượng', (await chuThich(p)) === 'BTCUSDT.P · 1D · Binance | Impulse | Kênh ATR | EMA 13 | Chấm SL | MACD trung bình | RSI', await chuThich(p));
     dung('thông số cũ giữ nguyên', (await p.locator('[data-pv=rsi]').textContent()) === '10');
     await p.tap('[data-tf="1M"]'); await cho(300); dung('khung tháng: không có dòng Entry', !/Entry/.test(await chuThich(p)), await chuThich(p)); await p.tap('[data-tf="1d"]'); await cho(300);
     await p.tap('#bInd'); await p.tap('#pInd [data-show=sma]'); await cho(200); await p.keyboard.press('Escape');
@@ -277,7 +277,7 @@ async function traLoi(C, cua, route) {
     await p.locator('.lg .lr:has-text("SMA") .lb').first().tap(); await cho(300);
     dung('bấm con mắt của SMA: mất hẳn dòng', !/SMA/.test(await chuThich(p)));
     await p.locator('.lg .lr:has-text("Chấm SL") .lb').first().tap(); await cho(300);
-    dung('bấm con mắt của chấm SL: còn dòng mờ để bật lại', /Chấm SL/.test(await chuThich(p)) && (await dangBat(p)) === 'atr m rsi');
+    dung('bấm con mắt của chấm SL: còn dòng mờ để bật lại', /Chấm SL/.test(await chuThich(p)) && (await dangBat(p)) === 'atr e13 imp m rsi');
     sach('nhóm 7', p); await c.close();
   };
 
@@ -496,7 +496,114 @@ async function traLoi(C, cua, route) {
     dung('laptop, máy tính bảng: thanh trên không bị cắt', !hep.length, hep.join(' ')); sach('nhóm 10, laptop', p); await c.close();
   };
 
-  await Promise.all([nhom1, nhom2, nhom3, nhom4, nhom5, nhom6, nhom7, nhom8, nhom9, nhom10].filter(f => !CHI.length || CHI.includes(f.name.slice(4))).map(f => f().catch(e => dung(f.name + ' chạy hết', false, e.message.split('\n')[0]))));
+  /* 11. EMA 13 và Impulse: tính lại bằng đoạn mã riêng rồi so từng nến với app ở các khung; màu nến, dải khung lớn; bật, tắt; lên từ bản 1.4 */
+  const nhom11 = async () => {
+    const TEN = { 1: 'xanh lá', 0: 'xanh dương', '-1': 'đỏ' }, RGB = { 1: [23, 163, 74], 0: [41, 98, 255], '-1': [200, 16, 48] };
+    const tb = (a, n) => { const r = []; let q = null; a.forEach((x, i) => { if (i === n - 1) q = a.slice(0, n).reduce((u, v) => u + v) / n; else if (i >= n) q += (x - q) * 2 / (n + 1); r.push(q); }); return r; };   // EMA, mở đầu bằng trung bình n nến
+    const mau = c => {                                                                                                   // màu Impulse của từng nến, null khi chưa đủ số liệu (cột MACD có từ nến thứ 34)
+      const e = tb(c, 13), a = tb(c, 12), b = tb(c, 26), m = c.map((_, i) => i < 25 ? null : a[i] - b[i]).slice(25), s = tb(m, 9), h = c.map((_, i) => i < 33 ? null : m[i - 25] - s[i - 25]);
+      return { e, x: c.map((_, i) => { if (i < 34) return null; const u = e[i] > e[i - 1], v = h[i] > h[i - 1], u1 = e[i] < e[i - 1], v1 = h[i] < h[i - 1]; return u && v ? 1 : u1 && v1 ? -1 : 0; }) };
+    };
+    const KY = { '25m': t => ngay(t) + Math.floor((t - ngay(t)) / 1500) * 1500, '1d': ngay, '1w': t => Math.floor((t / DAY + 3) / 7), '1M': t => new Date(t * 1000).toISOString().slice(0, 7), '1h': t => t, '5m': t => t };
+    const gop = (R, tf) => { const o = []; let k = null; for (const [t, m, h, l, c] of R) { const q = KY[tf](t); if (q !== k) { k = q; o.push([t, m, h, l, c]); } else { const z = o[o.length - 1]; z[2] = Math.max(z[2], h); z[3] = Math.min(z[3], l); z[4] = c; } } return o; };
+    const LON = { '5m': '25m', '1h': '1d', '1d': '1w', '1w': '1M' }, GOC = { '5m': '5m', '25m': '5m', '1h': '1h', '1d': '1d', '1w': '1d', '1M': '1d' };
+    const lay = (p, sym, loai) => p.evaluate(async ([s, l]) => { const D = await Nen.update(s, false, l); return Array.from(D.t, (t, i) => [t, D.o[i], D.h[i], D.l[i], D.c[i]]); }, [sym, loai]);
+    const mongDoi = async (p, sym, tf) => {                                                                             // từng nến của khung: số mở, cao, thấp, đóng, màu khung này, màu khung lớn (nến khung lớn đã đóng gần nhất), EMA 13
+      const D = gop(await lay(p, sym, GOC[tf]), tf), M = mau(D.map(r => r[4])), up = LON[tf];
+      let lon = () => null;
+      if (up) { const H = gop(await lay(p, sym, GOC[up]), up), hm = mau(H.map(r => r[4])).x, vt = new Map(H.map((r, i) => [KY[up](r[0]), i])); lon = t => { const i = vt.get(KY[up](t)); return i > 0 ? hm[i - 1] : null; }; }
+      return D.map((r, i) => ({ gia: r.slice(1).map(so).join(' '), m: M.x[i], lon: lon(r[0]), e: M.e[i] }));
+    };
+    const doc = p => p.evaluate(() => { const L = document.querySelector('.lg'), d = [...L.querySelectorAll('.lr')], im = d.find(r => /^Impulse/.test(r.textContent)), e = L.querySelector('.c-e13'); return [[...d[0].querySelectorAll('em')].slice(0, 4).map(x => x.textContent).join(' '), im ? [...im.querySelectorAll('.imc')].map(x => x.lastChild.textContent) : [], im ? im.querySelector('b').textContent : '', e ? e.textContent : '']; });
+    const CAM = a => a.includes(-1) && a.includes(1) ? 'đứng ngoài' : a.includes(-1) ? 'cấm mua' : a.includes(1) ? 'cấm bán khống' : 'không cấm';
+    const diem = async (p, ds) => p.evaluate(async ([a, ds]) => {                                                       // màu của các điểm trên ảnh chụp trang
+      const im = new Image(); im.src = 'data:image/png;base64,' + a; await im.decode();
+      const c = document.createElement('canvas'), k = im.width / innerWidth; c.width = im.width; c.height = im.height; const g = c.getContext('2d'); g.drawImage(im, 0, 0);
+      return ds.map(([x, y0, y1]) => { const d = g.getImageData(Math.round(x * k), Math.round(y0 * k), 1, Math.max(1, Math.round((y1 - y0) * k))).data, o = []; for (let i = 0; i < d.length; i += 4) o.push([d[i], d[i + 1], d[i + 2]]); return o; });
+    }, [(await p.screenshot()).toString('base64'), ds]);
+    const giong = (a, b) => a.every((x, i) => Math.abs(x - b[i]) <= 8), oGia = p => p.evaluate(() => { const r = document.querySelector('#chart table tr td:nth-child(2) canvas').getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; });
+
+    // laptop: rê chuột qua từng nến, so chú thích với số tự tính
+    const laptop = async khung => {
+    const C = choGia(), [c, p] = await moi(C, { viewport: { width: 1440, height: 800 }, deviceScaleFactor: 1, isMobile: false, hasTouch: false, userAgent: undefined });
+    await p.goto(URL0); await xong(p); await cho(1200);
+    for (const [sym, ma, tf] of khung) {
+      await p.click(`[data-sym=${sym}]`); await p.click(`[data-tf="${tf}"]`); await cho1(p, t => document.querySelector(`[data-tf="${t}"]`).getAttribute('aria-pressed') === 'true' && document.querySelector('#load').hidden, tf, 12000); await cho(700);
+      if (tf === '1w') { await p.click('[data-range="2y"]'); await cho(400); }                                           // nhiều tuần hơn để gặp đủ ba màu
+      const M = await mongDoi(p, sym, tf), theo = new Map(M.map((r, i) => [r.gia, i])), o = await oGia(p), thay = new Map(), sai = [];
+      for (let x = o.x + 2; x < o.x + o.w - 2; x += 5) {
+        await p.mouse.move(x, o.y + o.h * .6);
+        const [gia, ten, cam, e] = await doc(p), j = theo.get(gia); if (j === undefined) { sai.push('không thấy nến ' + gia); continue; }
+        const r = M[j], cap = LON[tf] ? [r.lon, r.m] : [r.m]; if (cap.includes(null)) continue;
+        if (ten.join() !== cap.map(v => TEN[v]).join() || cam !== CAM(cap) || Math.abs(+e.replace(/\./g, '').replace(',', '.') - r.e) > .51) sai.push([gia, ten, cam, e, cap, r.e].join(' | '));
+        if (!thay.has(j)) thay.set(j, [x, cap]);
+      }
+      const dem = [...thay.values()].map(v => v[1]), co = i => [...new Set(dem.map(v => v[i]))].length;
+      dung(`${ma} ${tf}: màu Impulse, điều cấm, EMA 13 đúng ở mọi nến đang hiện`, !sai.length && thay.size >= (tf === '1M' ? 20 : 90), `${thay.size} nến, ${co(LON[tf] ? 1 : 0)} màu` + (LON[tf] ? `, khung lớn ${co(0)} màu` : '') + (sai.length ? ', sai ' + sai.length + ': ' + sai[0] : ''));
+      await p.mouse.move(5, 5); await cho(200);
+      // dải ở đáy ô giá, và chính cây nến, có đúng màu đó
+      const ds = [...thay.entries()], px = await diem(p, ds.flatMap(([, [x]]) => [[x, o.y + o.h - 5, o.y + o.h - 2], [x + 2, o.y + o.h - 5, o.y + o.h - 2]])), day = ds.filter(([, [x, cap]], i) => x > o.x + 24 && LON[tf] && ![...px[2 * i], ...px[2 * i + 1]].some(q => giong(q, RGB[cap[0]])));   // hai điểm sát nhau: chỗ giáp hai màu có một điểm pha
+      dung(LON[tf] ? `${ma} ${tf}: dải khung lớn đúng màu từng nến` : `${ma} ${tf}: khung lớn, không có dải`, LON[tf] ? !day.length : px.every(a => !a.some(q => Object.values(RGB).some(m => giong(q, m)))), LON[tf] ? ds.length + ' nến' : undefined);
+      if (tf === '1d') {
+        const giua = new Map(); for (let x = o.x + o.w - 430; x < o.x + o.w - 60; x++) { await p.mouse.move(x, o.y + o.h * .6); const j = theo.get((await doc(p))[0]); if (j !== undefined) giua.set(j, [...(giua.get(j) || []), x]); }
+        await p.mouse.move(5, 5); await cho(200);
+        const cay = [...giua.entries()].slice(1, -1).map(([j, xs]) => [j, xs[(xs.length - 1) >> 1]]), cot = await diem(p, cay.map(([, x]) => [x, o.y + 90, o.y + o.h - 14])), lech = cay.filter(([j], i) => !cot[i].some(q => giong(q, RGB[M[j].m])));
+        dung(`${ma} ${tf}: cây nến tô đúng màu Impulse`, cay.length > 40 && !lech.length, cay.length + ' nến' + (lech.length ? ', sai ' + lech.length : ''));
+        await chup(p, '32-impulse-' + sym);
+        if (sym === 'btc') {                                                                                            // nam châm của công cụ Lệnh bám vào EMA 13: chọn cây nến mà EMA 13 nằm xa bốn giá của nến nhất
+          const xa = j => { const v = M[j].gia.split(' ').map(x => +x.replace(/\./g, '').replace(',', '.')); return Math.min(...v.map(q => Math.abs(q - M[j].e))) / M[j].e; };
+          const co = cay.map(([j, x], i) => [j, x, cot[i].findIndex(q => q[0] > 235 && q[1] > 110 && q[1] < 190 && q[2] < 130 && q[1] - q[2] > 50)]).filter(([, , i]) => i >= 0).sort((a, b) => xa(b[0]) - xa(a[0]))[0] || [], [j, x, i13] = co, y = o.y + 90 + i13;
+          if ((await p.locator('#bMag').getAttribute('aria-pressed')) !== 'true') await p.click('#bMag');
+          await p.click('[data-tool=order]'); await p.mouse.click(x, y + 4); await cho(150); await p.mouse.click(x, y + 70); await cho(250);
+          const L = await p.evaluate(() => JSON.parse(localStorage.getItem('btcusdt-binance-chart:v1:draw') || '{"items":[]}').items.find(d => d.type === 'order'));
+          dung('nam châm của công cụ Lệnh bám vào EMA 13', !!L && Math.abs(L.a.p - M[j].e) <= .051, L ? `Entry ${so(L.a.p)}, EMA 13 ${so(M[j].e)}` : 'không có lệnh');
+          await p.click('#bUndo');
+        }
+      }
+    }
+    sach('nhóm 11, laptop ' + khung.map(k => k[1] + ' ' + k[2]).join(', '), p); await c.close();
+    };
+
+    // điện thoại đang dùng bản 1.4: hai thứ mới tự hiện, những gì đã chỉnh giữ nguyên
+    const dienThoai = async () => {
+    const C = choGia(), [c, p] = await moi(C, { viewport: { width: 384, height: 750 } });
+    const cu = { tf: '1d', type: 'candle', show: { f: false, m: true, s: false, rsi: true, sma: true, vol: false, atr: true, dots: false, en: false }, p: { rsi: 9 }, o: { lg: '' }, log: false };
+    await c.addInitScript(o => { localStorage.setItem('trading-app:an-dong-cai', '1'); if (!localStorage.getItem('btcusdt-binance-chart:v2')) localStorage.setItem('btcusdt-binance-chart:v2', o); }, JSON.stringify({ v: 2, def: 2, sym: 'btc', magnet: false, color: 'red', w: 2, per: { btc: cu } }));
+    await p.goto(URL0); await xong(p); await cho(500);
+    dung('từ bản 1.4 lên: thêm EMA 13, Impulse, còn lại giữ như đã chỉnh', (await dangBat(p)) === 'atr e13 imp m rsi sma' && (await p.locator('[data-pv=rsi]').textContent()) === '9', await dangBat(p));
+    await p.locator('.lg .lr:has-text("SMA") .lb').first().tap(); await p.locator('.lg .lr:has-text("Chấm SL") .lb').first().tap(); await cho(400);
+    const cao = () => p.locator('.lg').first().evaluate(e => e.getBoundingClientRect().height);
+    dung('chú thích ô giá gọn trong 5 dòng, không lấn trục giá', (await cao()) <= 5 * 16 + 2 && await p.evaluate(() => { const w = document.querySelector('#chart table tr td:nth-child(2)').getBoundingClientRect().right; return [...document.querySelectorAll('.lg .lr')].every(r => r.getBoundingClientRect().right <= w); }), await cao());
+    await chup(p, '33-impulse-dien-thoai');
+    const o = await oGia(p), day = async i => { const d = await diem(p, [[o.x + o.w - 40, o.y + o.h - 5 - i * 12, o.y + o.h - 2 - i * 12], [o.x + 60, o.y + o.h - 5 - i * 12, o.y + o.h - 2 - i * 12]]); return d.some(a => a.some(q => Object.values(RGB).some(m => giong(q, m)))); };
+    const den = async () => { const d = await diem(p, Array.from({ length: 120 }, (_, i) => [o.x + o.w - 170 + i, o.y + 100, o.y + o.h - 30])); return d.reduce((n, a) => n + a.filter(q => q.every(v => v < 12)).length, 0); };   // số điểm đen: nến không tô màu
+    dung('mặc định: nến có màu, một dải khung lớn', (await den()) < 5 && await day(0) && !(await day(1)), await den());
+    await p.tap('#bSet'); await cho(200); await p.evaluate(() => document.querySelector('[data-o=nen]').scrollIntoView({ block: 'center' })); await p.tap('[data-o=nen]'); await p.tap('#pClose'); await cho(500); await chup(p, '34-nen-den-trang');
+    dung('bỏ Tô màu nến: nến đen trắng, hai dải', (await den()) > 300 && await day(0) && await day(1), await den());
+    await p.reload(); await xong(p); await cho(500); dung('mở lại vẫn nhớ', (await den()) > 300 && await day(1));
+    await p.tap('#bSet'); await cho(200); await p.evaluate(() => document.querySelector('[data-o=nen]').scrollIntoView({ block: 'center' })); await p.tap('[data-o=nen]'); await p.tap('#pClose'); await cho(500);
+    await p.locator('[data-type=line]').tap(); await cho(400); dung('kiểu đường: có đủ hai dải', await day(0) && await day(1)); await p.locator('[data-type=candle]').tap(); await cho(400);
+    await p.locator('.lg .lr:has-text("Impulse") .lb').first().tap(); await cho(400);
+    dung('bấm con mắt của Impulse: nến đen trắng, hết dải, còn dòng mờ', (await den()) > 300 && !(await day(0)) && /Impulse/.test(await chuThich(p)), [await den(), await day(0), await chuThich(p)].join(' ; '));
+    await p.locator('.lg .lr:has-text("Impulse") .lb').first().tap(); await cho(400); dung('bấm lần nữa thì hiện lại', (await den()) < 5 && await day(0));
+    await p.locator('.lg .lr:has-text("EMA 13") .lb').first().tap(); await cho(300); dung('ẩn riêng EMA 13', (await dangBat(p)) === 'atr dots imp m rsi', await dangBat(p)); await p.locator('.lg .lr:has-text("EMA 13") .lb').first().tap(); await cho(300);
+    await p.locator('.lg .lr:first-child .lb').first().tap(); await cho(300);
+    dung('thu gọn chú thích: còn dòng giá và Impulse', await p.evaluate(() => [...document.querySelector('.lg').querySelectorAll('.lr')].filter(r => r.offsetHeight).map(r => r.firstChild.textContent).join(' | ')) === 'BTCUSDT.P · 1D · Binance | Impulse'); await p.locator('.lg .lr:first-child .lb').first().tap();
+    for (const tf of ['1M', '1d']) { await p.tap(`[data-tf="${tf}"]`); await cho(500); if (tf === '1M') dung('1M: chú thích chỉ một màu, không có dải', (await p.locator('.lg .imc').count()) === 1 && !(await day(0))); }
+    // phát lại: nến cuối đang phát có đúng màu tính tới lúc đó, không lộ nến sau
+    const M = await mongDoi(p, 'btc', '1d'); await p.tap('#bReplay'); await cho(200); await p.evaluate(() => { document.querySelector('#rDate').value = '2026-09-07'; }); await p.tap('#rGo'); await cho(400);
+    const lech = []; for (let i = 0; i < 12; i++) { const [gia] = await doc(p), dongImp = await p.evaluate(() => { const r = [...document.querySelectorAll('.lg .lr')].find(x => /^Impulse/.test(x.textContent)); return [[...r.querySelectorAll('.imc i')].map(e => getComputedStyle(e).backgroundColor), r.querySelector('b').textContent]; }), r = M.find(m => m.gia === gia); if (!r || dongImp[0].join() !== [r.lon, r.m].map(v => `rgb(${RGB[v].join(', ')})`).join() || dongImp[1] !== CAM([r.lon, r.m])) lech.push(gia); await p.tap('#rFwd'); await cho(60); }
+    dung('phát lại: màu của nến đang phát đúng', !lech.length, lech.join(' ; ')); await p.tap('#rExit'); await cho(300);
+    // nến đang chạy đổi giá thì màu và chú thích đổi theo, không dựng lại
+    const gia0 = await giaDong(p); await danh(p); C.buoc = -200; await cho1(p, g => document.querySelector('.lg .lr .cg').previousElementSibling.textContent !== g, gia0); const giam = await p.evaluate(() => getComputedStyle([...document.querySelectorAll('.lg .imc i')].pop()).backgroundColor);
+    const gia1 = await giaDong(p); C.buoc = 90; await cho1(p, g => document.querySelector('.lg .lr .cg').previousElementSibling.textContent !== g, gia1); const tang = await p.evaluate(() => getComputedStyle([...document.querySelectorAll('.lg .imc i')].pop()).backgroundColor);
+    dung('giá chạy thì màu nến cuối đổi theo, không dựng lại biểu đồ', giam === `rgb(${RGB[-1].join(', ')})` && tang === `rgb(${RGB[1].join(', ')})` && await conCu(p), [gia0, gia1, await giaDong(p)].join(' → ') + ': ' + giam + ' → ' + tang);
+    sach('nhóm 11, điện thoại', p); await c.close();
+    };
+    await Promise.all([laptop([['btc', 'BTC', '1d'], ['btc', 'BTC', '1M']]), laptop([['btc', 'BTC', '1w'], ['btc', 'BTC', '1h']]), laptop([['btc', 'BTC', '5m'], ['btc', 'BTC', '25m']]), laptop([['xau', 'vàng', '1d'], ['xau', 'vàng', '1h']]), dienThoai()]);
+  };
+
+  await Promise.all([nhom1, nhom2, nhom3, nhom4, nhom5, nhom6, nhom7, nhom8, nhom9, nhom10, nhom11].filter(f => !CHI.length || CHI.includes(f.name.slice(4))).map(f => f().catch(e => dung(f.name + ' chạy hết', false, e.message.split('\n')[0]))));
   await b.close(); may.close();
   console.log(hong ? `\n${hong} mục hỏng` : '\nĐạt hết');
   process.exit(hong ? 1 : 0);
