@@ -54,6 +54,13 @@
     <hr>
     <button class="tb" id="bUndo" title="Hoàn tác (Ctrl+Z)" aria-label="Hoàn tác" disabled><svg class="i" viewBox="0 0 20 20"><path d="M7.5 4.5L4 8l3.5 3.5"/><path d="M4 8h7.5a4.5 4.5 0 0 1 0 9H9"/></svg></button>
     <button class="tb" id="bClear" title="Xóa tất cả hình vẽ" aria-label="Xóa tất cả hình vẽ"><svg class="i" viewBox="0 0 20 20"><path d="M4 6h12M8 6V4h4v2M5.8 6l.9 10.5h6.6L14.2 6"/><path d="M8.5 9.5l3 4M11.5 9.5l-3 4"/></svg></button>
+    <div class="nets" id="nets" role="group" aria-label="Độ to nhỏ của nét vẽ" hidden>
+      <hr>
+      <button class="tb" data-w="1" aria-pressed="false" title="Nét mảnh" aria-label="Nét mảnh"><svg class="i" viewBox="0 0 20 20"><path d="M4 10h12" stroke-width="1.1"/></svg></button>
+      <button class="tb" data-w="2" aria-pressed="false" title="Nét vừa" aria-label="Nét vừa"><svg class="i" viewBox="0 0 20 20"><path d="M4 10h12" stroke-width="2.2"/></svg></button>
+      <button class="tb" data-w="3.5" aria-pressed="false" title="Nét to" aria-label="Nét to"><svg class="i" viewBox="0 0 20 20"><path d="M4 10h12" stroke-width="3.9"/></svg></button>
+      <button class="tb" data-w="5.5" aria-pressed="false" title="Nét rất to" aria-label="Nét rất to"><svg class="i" viewBox="0 0 20 20"><path d="M4 10h12" stroke-width="6.1"/></svg></button>
+    </div>
   </nav>
   <main class="cwrap" id="wrap">
     <div id="chart"></div>
@@ -243,8 +250,8 @@
   <h4>Phát lại</h4>
   <p>Bấm <b>Phát lại</b>, rồi bấm vào nến muốn bắt đầu: các nến sau đó bị ẩn và hiện dần khi bấm Phát.</p>
   <h4>Vẽ</h4>
-  <p>Chọn Đường thẳng, Mũi tên hoặc Đường ngang ở cột trái, rồi bấm điểm đầu và điểm cuối (hoặc kéo) trên ô giá, ô MACD hay ô RSI. Mũi tên ghi số nến giữa hai đầu, nhãn đặt ở đuôi mũi tên. Chạm vào hình để chọn: thanh nhỏ phía trên cho đổi màu hoặc xóa; hình đang chọn thì kéo được. Lỡ tay thì bấm <b>Hoàn tác</b> ở cột trái. Nút nam châm làm điểm vẽ bám vào giá mở, cao, thấp, đóng; trên MACD và RSI thì bám vào giá trị chỉ báo. Hình vẽ, lệnh và thông số lưu ngay trong điện thoại này, không chung với bản trên máy tính.</p>
-  <p class="src">Dữ liệu: Binance Futures, hợp đồng vĩnh cửu BTCUSDT và XAUUSDT (trên TradingView là BTCUSDT.P, XAUUSDT.P); riêng vàng trước 1/1/2026 là PAXGUSDT giao ngay của Binance. Khi máy không vào được Binance Futures, app tạm lấy nến đã đóng từ kho dữ liệu công khai của Binance (data.binance.vision) và giá giao ngay BTCUSDT, XAUTUSDT cho các nến kho chưa có. Giá của mã đang xem lấy lúc: <span id="helpAsOf">…</span> (giờ Việt Nam). Nến tính theo giờ UTC, nên nến ngày mở lúc 7:00 sáng giờ Việt Nam; nến tuần mở thứ Hai, nến tháng mở ngày 1, như trên Binance. Biểu đồ vẽ bằng thư viện Lightweight Charts™ của <a href="https://www.tradingview.com/" target="_blank" rel="noopener">TradingView</a>. Phiên bản 1.2.</p>
+  <p>Chọn Đường thẳng, Mũi tên hoặc Đường ngang ở cột trái, rồi bấm điểm đầu và điểm cuối (hoặc kéo) trên ô giá, ô MACD hay ô RSI. Mũi tên ghi số nến giữa hai đầu, nhãn đặt ở đuôi mũi tên. Khi cầm một nút vẽ, cuối cột trái hiện bốn nút độ to nhỏ của nét, từ mảnh tới rất to; app nhớ nét vừa dùng. Lúc đang vẽ hoặc kéo, mỗi đầu mũi tên có một đường nét đứt dọc chạy qua mọi ô để so với nến, MACD, RSI cùng ngày: ngày của nến ghi ở trục thời gian, các số của nến đó ghi ở chú thích. Chạm vào hình để chọn: thanh nhỏ phía trên cho đổi màu hoặc xóa, bốn nút ở cột trái đổi nét; hình đang chọn thì kéo được. Lỡ tay thì bấm <b>Hoàn tác</b> ở cột trái. Nút nam châm làm điểm vẽ bám vào giá mở, cao, thấp, đóng; trên MACD và RSI thì bám vào giá trị chỉ báo. Hình vẽ, lệnh và thông số lưu ngay trong điện thoại này, không chung với bản trên máy tính.</p>
+  <p class="src">Dữ liệu: Binance Futures, hợp đồng vĩnh cửu BTCUSDT và XAUUSDT (trên TradingView là BTCUSDT.P, XAUUSDT.P); riêng vàng trước 1/1/2026 là PAXGUSDT giao ngay của Binance. Khi máy không vào được Binance Futures, app tạm lấy nến đã đóng từ kho dữ liệu công khai của Binance (data.binance.vision) và giá giao ngay BTCUSDT, XAUTUSDT cho các nến kho chưa có. Giá của mã đang xem lấy lúc: <span id="helpAsOf">…</span> (giờ Việt Nam). Nến tính theo giờ UTC, nên nến ngày mở lúc 7:00 sáng giờ Việt Nam; nến tuần mở thứ Hai, nến tháng mở ngày 1, như trên Binance. Biểu đồ vẽ bằng thư viện Lightweight Charts™ của <a href="https://www.tradingview.com/" target="_blank" rel="noopener">TradingView</a>. Phiên bản 1.3.</p>
 </div>
 
 <script src="lib/lightweight-charts-5.2.1.js"></script>

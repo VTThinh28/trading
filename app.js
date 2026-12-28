@@ -23,13 +23,14 @@ const MK = ['f', 'm', 's'];
 const CH = [3, 2, 1, 0, -1, -2, -3];   // các mức của kênh ATR, tính bằng số lần ATR cách EMA
 const MNAME = { f: 'MACD nhanh', m: 'MACD trung bình', s: 'MACD chậm' };
 const COLORS = ['blue', 'red', 'amber', 'teal', 'ink'];
+const NETS = [1, 2, 3.5, 5.5];   // độ to nhỏ của nét vẽ (px), từ bản 1.3; hình vẽ từ trước đều là 2
 const PKEYS = ['price', 'f', 'm', 's', 'rsi'];   // các ô vẽ được: giá, ba bộ MACD, RSI
 // o: cách hiện RSI (nền giữa ngưỡng, tô vùng vượt ngưỡng, đường 50, đường trung bình, độ dày) và dải đầu năm
 // atr: [độ dài EMA, độ dài ATR] của kênh; sl: [hệ số, độ dài ATR] của chấm SL, cũng là khoảng SL của Entry theo Elder;
 // en: [TP ở đường kênh ±mấy ATR, lời gấp mấy lần lỗ] của Entry theo Elder; risk: số USDT chịu mất mỗi lệnh; rr: TP cách Entry bao nhiêu lần rủi ro
 // (kênh EMA 26 ± 1, 2, 3 ATR 13 và chấm đỏ = đóng cửa nến trước + 2 ATR 26 đo lại từ chỉ báo Entry_SL_TP trên TradingView, 4/12/2026)
 // show (người dùng chốt ngày 27/12/2026): chỉ hiện RSI, MACD trung bình, kênh ATR, chấm SL; Entry, SMA, khối lượng và hai bộ MACD kia ẩn sẵn
-const DEF = { sym: 'btc', tf: '1d', type: 'candle', show: { f: false, m: true, s: false, rsi: true, sma: false, vol: false, atr: true, dots: true, en: false }, p: { f: [8, 17, 9], m: [12, 26, 9], s: [19, 39, 9], rsi: 14, ob: 70, os: 30, sma: [100, 200], atr: [26, 13], sl: [2, 26], en: [3, 2], risk: 10, rr: 2 }, o: { band: true, zone: false, mid: true, ma: 'none', maLen: 14, w: 1, year: true, side: 'short', lg: '' }, log: false, magnet: false, color: 'blue' };
+const DEF = { sym: 'btc', tf: '1d', type: 'candle', show: { f: false, m: true, s: false, rsi: true, sma: false, vol: false, atr: true, dots: true, en: false }, p: { f: [8, 17, 9], m: [12, 26, 9], s: [19, 39, 9], rsi: 14, ob: 70, os: 30, sma: [100, 200], atr: [26, 13], sl: [2, 26], en: [3, 2], risk: 10, rr: 2 }, o: { band: true, zone: false, mid: true, ma: 'none', maLen: 14, w: 1, year: true, side: 'short', lg: '' }, log: false, magnet: false, color: 'blue', w: 2 };   // color, w: màu và nét của hình vẽ kế tiếp
 const SIDES = ['short', 'long', 'both'];
 const EL = { f: 13, s: 26, mp: [12, 26, 9] };   // Elder: Impulse = EMA 13 và cột MACD 12·26·9 cùng chiều; xu hướng khung lớn = độ dốc EMA 26
 const KEY = 'btcusdt-binance-chart:v1';    // bản lưu tới bản 18 (một bộ dùng chung cho hai mã); hình vẽ vẫn lưu dưới khóa này
@@ -92,7 +93,7 @@ function loadState() {
     if (old) PER[k].show = clone(DEF.show);
     if (v2 && isObj(o.per[k])) SEEN[k] = JSON.stringify(o.per[k]);
   }
-  const s = { sym: ok && has(SYMS, o.sym) ? o.sym : DEF.sym, magnet: ok && typeof o.magnet === 'boolean' ? o.magnet : DEF.magnet, color: ok && COLORS.includes(o.color) ? o.color : DEF.color };
+  const s = { sym: ok && has(SYMS, o.sym) ? o.sym : DEF.sym, magnet: ok && typeof o.magnet === 'boolean' ? o.magnet : DEF.magnet, color: ok && COLORS.includes(o.color) ? o.color : DEF.color, w: ok && NETS.includes(o.w) ? o.w : DEF.w };
   for (const k of OWN) s[k] = PER[s.sym][k];
   return s;
 }
@@ -115,7 +116,7 @@ function save() {
     const cur = JSON.stringify(o.per[k]);
     if (cur !== SEEN[k]) { PER[k] = ownOf(o.per[k]); SEEN[k] = cur; }
   }
-  if (store(KEY2, { v: 2, def: DEFV, sym: S.sym, magnet: S.magnet, color: S.color, per: PER })) for (const k in SYMS) SEEN[k] = JSON.stringify(PER[k]);
+  if (store(KEY2, { v: 2, def: DEFV, sym: S.sym, magnet: S.magnet, color: S.color, w: S.w, per: PER })) for (const k in SYMS) SEEN[k] = JSON.stringify(PER[k]);
 }
 
 const SY = () => SYMS[S.sym];
@@ -126,6 +127,7 @@ function loadDrawings() {
   const out = o.items.filter(d => d && ['line', 'arrow', 'hline', 'order'].includes(d.type) && d.a && d.b && isFinite(d.a.t) && isFinite(d.a.p) && isFinite(d.b.t) && isFinite(d.b.p)).map(d => {
     const x = { id: String(d.id), type: d.type, pane: d.type === 'order' ? 'price' : PKEYS.includes(d.pane) ? d.pane : 'price', a: { t: +d.a.t, p: +d.a.p }, b: { t: +d.b.t, p: +d.b.p }, color: COLORS.includes(d.color) ? d.color : 'blue' };
     if (d.type === 'order') x.tp = typeof d.tp === 'number' && isFinite(d.tp) ? d.tp : null;
+    else x.w = NETS.includes(d.w) ? d.w : DEF.w;
     return x;
   }).filter(d => d.type !== 'order' || d.a.p !== d.b.p);
   const ords = out.filter(d => d.type === 'order');   // mỗi lúc một lệnh
@@ -562,6 +564,7 @@ class DrawLayer {
     return h ? { externalId: h.id, zOrder: 'top', cursorStyle: h.part === 'body' ? 'move' : ORD_PARTS.includes(h.part) ? 'ns-resize' : 'grab' } : null;
   }
   priceAxisViews() { return this.key === 'price' ? orderAxis() : NOAX; }
+  timeAxisViews() { return this.key === 'price' ? guideAxis() : NOAX; }
 }
 const ORD_PARTS = ['e', 'sl', 'tp'], NOAX = [];
 class PickLayer {
@@ -639,8 +642,9 @@ function pill(ctx, text, x, y, bg, fg, align) {
   ctx.fillText(text, x0 + 6, y + 0.5);
 }
 function knob(ctx, x, y, col) { ctx.beginPath(); ctx.arc(x, y, 5, 0, Math.PI * 2); ctx.fillStyle = C.bg; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = col; ctx.stroke(); }
+const headLen = (w, len) => Math.min(9 + 3 * w, len * 0.6);   // đầu mũi tên to theo nét (nét 2 thì dài 15)
 const barsLabel = d => Math.abs(Math.round(tToL(d.b.t) - tToL(d.a.t))).toLocaleString('vi-VN') + ' nến';
-function midLabel(ctx, text, A, B, col, size) {   // nhãn ở giữa thân hình, đẩy lệch sang một bên để không đè lên nét vẽ
+function midLabel(ctx, text, A, B, col, size, lw) {   // nhãn ở giữa thân hình, đẩy lệch sang một bên để không đè lên nét vẽ
   ctx.font = PILL_FONT;
   const w = ctx.measureText(text).width + 12, h = PILL_H, len = Math.hypot(B.x - A.x, B.y - A.y);
   let nx = 0, ny = -1;
@@ -648,7 +652,7 @@ function midLabel(ctx, text, A, B, col, size) {   // nhãn ở giữa thân hìn
     nx = -(B.y - A.y) / len; ny = (B.x - A.x) / len;
     if (ny > 0 || (ny === 0 && nx > 0)) { nx = -nx; ny = -ny; }   // luôn đẩy lên trên (hoặc sang trái nếu thẳng đứng)
   }
-  const off = Math.abs(nx) * w / 2 + Math.abs(ny) * h / 2 + 4;
+  const off = Math.abs(nx) * w / 2 + Math.abs(ny) * h / 2 + 3 + lw / 2;
   const cx = (A.x + B.x) / 2 + nx * off, cy = (A.y + B.y) / 2 + ny * off;
   if (cx < -w || cx > size.width + w || cy < -h || cy > size.height + h) return;
   pill(ctx, text, clamp(cx, w / 2 + 2, size.width - w / 2 - 2), clamp(cy, h / 2 + 1, size.height - h / 2 - 1), col, C.bg, 'center');
@@ -666,7 +670,7 @@ function segInBox(A, B, x0, y0, x1, y1) {   // phần của đoạn AB nằm tro
 // Nhãn số nến của mũi tên nằm ở ĐUÔI (điểm đầu A), chốt ngày 18/12/2026: nhãn ở giữa thân che mất nến và cột MACD.
 // Ưu tiên nối dài phía sau đuôi; sát mép ô không đủ chỗ thì đặt ngay dưới hoặc ngay trên đuôi, cuối cùng là cạnh đoạn đầu của mũi tên.
 // Đuôi đã trượt ra ngoài khung nhìn thì nhãn theo chỗ mũi tên bắt đầu hiện ra. Nhãn không đè lên thân, đầu mũi tên và nút chọn ở đuôi.
-function tailLabel(ctx, text, A, B, col, size) {
+function tailLabel(ctx, text, A, B, col, size, lw) {
   const vis = segInBox(A, B, 0, 0, size.width, size.height);
   if (!vis) return;
   ctx.font = PILL_FONT;
@@ -675,8 +679,8 @@ function tailLabel(ctx, text, A, B, col, size) {
   let nx = -uy, ny = ux;
   if (ny > 0 || (ny === 0 && nx > 0)) { nx = -nx; ny = -ny; }   // phía trên đường (hoặc bên trái nếu thẳng đứng)
   const S = { x: A.x + (B.x - A.x) * vis[0], y: A.y + (B.y - A.y) * vis[0] };   // chỗ mũi tên bắt đầu hiện trong ô
-  const along = (Math.abs(ux) * w + Math.abs(uy) * h) / 2, side = Math.abs(nx) * w / 2 + Math.abs(ny) * h / 2 + 5;
-  const hl = Math.min(15, len * 0.6), wv = hl * 0.45;   // đầu mũi tên, cùng cỡ như lúc vẽ
+  const along = (Math.abs(ux) * w + Math.abs(uy) * h) / 2, side = Math.abs(nx) * w / 2 + Math.abs(ny) * h / 2 + 4 + lw / 2, g = 2 + lw / 2;
+  const hl = headLen(lw, len), wv = hl * 0.45;
   const H1 = { x: B.x - ux * hl - uy * wv, y: B.y - uy * hl + ux * wv }, H2 = { x: B.x - ux * hl + uy * wv, y: B.y - uy * hl - ux * wv };
   const vy = uy < 0 ? 1 : -1;   // mũi tên đi lên thì nhãn thử nằm dưới đuôi trước, đi xuống thì nằm trên
   const cand = [
@@ -686,9 +690,9 @@ function tailLabel(ctx, text, A, B, col, size) {
     [S.x + ux * (along + 6) - nx * side, S.y + uy * (along + 6) - ny * side]
   ].map(([x, y]) => [clamp(x, w / 2 + 2, size.width - w / 2 - 2), clamp(y, h / 2 + 1, size.height - h / 2 - 1)]);
   const clear = ([x, y]) => {
-    const x0 = x - w / 2 - 3, y0 = y - h / 2 - 3, x1 = x + w / 2 + 3, y1 = y + h / 2 + 3;
+    const x0 = x - w / 2 - g, y0 = y - h / 2 - g, x1 = x + w / 2 + g, y1 = y + h / 2 + g;
     if (segInBox(S, B, x0, y0, x1, y1) || segInBox(B, H1, x0, y0, x1, y1) || segInBox(B, H2, x0, y0, x1, y1)) return false;
-    return Math.hypot(Math.max(x0 + 3 - A.x, 0, A.x - x1 + 3), Math.max(y0 + 3 - A.y, 0, A.y - y1 + 3)) >= 6.5;   // chừa nút chọn tròn ở đuôi (bán kính 6)
+    return Math.hypot(Math.max(x0 + g - A.x, 0, A.x - x1 + g), Math.max(y0 + g - A.y, 0, A.y - y1 + g)) >= 6.5;   // chừa nút chọn tròn ở đuôi (bán kính 6)
   };
   const c = cand.find(clear) || cand[0];
   pill(ctx, text, c[0], c[1], col, C.bg, 'center');
@@ -800,16 +804,40 @@ function orderAxis() {   // nhãn giá TP, Entry, SL trên trục giá, như Tra
   const v = (p, col) => ({ coordinate: () => { const y = P.s.priceToCoordinate(p); return y == null ? -1e4 : y; }, text: () => fmtP(p), textColor: () => '#ffffff', backColor: () => col });
   return [v(I.tp, C.up), v(I.e, C.xlab), v(I.sl, C.down)];
 }
+const colOf = d => C.dw[d.color] || C.dblue;
+/* Đường dóng: đang vẽ hoặc đang kéo đường thẳng, mũi tên thì mỗi đầu có một đường nét đứt dọc chạy qua mọi ô, đúng giữa nến ở đầu đó,
+   để so với nến, MACD, RSI cùng ngày. Đầu đang theo tay (on) thì rõ và có nhãn ngày ở trục thời gian, đầu đứng yên thì mờ. */
+function guides() {
+  const d = draft || (drag && (drag.moved || drag.touch) ? byId(drag.id) : null);
+  if (!d || !V || !chart || (d.type !== 'line' && d.type !== 'arrow')) return [];
+  const part = draft ? 'b' : drag.part, one = d.a.t === d.b.t;
+  return (one ? ['b'] : ['a', 'b']).map(k => { const l = tToL(d[k].t); return { l, x: xOfL(l), on: one || part === 'body' || part === k, col: colOf(d) }; }).filter(g => g.x != null);
+}
+function paintGuides(ctx, size) {
+  ctx.save();
+  ctx.lineWidth = 1.25; ctx.setLineDash([5, 4]);
+  for (const g of guides()) { ctx.strokeStyle = g.on ? g.col : rgba(g.col, .45); ctx.beginPath(); ctx.moveTo(g.x, 0); ctx.lineTo(g.x, size.height); ctx.stroke(); }
+  ctx.restore();
+}
+function guideAxis() {
+  const G = guides().filter(g => g.on);
+  if (G.length > 1) {   // dời cả hình: hai nhãn sẽ đè nhau (thư viện đẩy nhãn vào trong mép trục) thì chỉ ghi ngày ở điểm cuối
+    const hw = S.tf === '1w' ? 68 : 54, W = chart.timeScale().width(), [a, b] = G.map(g => clamp(g.x, hw, W - hw));
+    if (Math.abs(a - b) < 2 * hw) G.shift();
+  }
+  return G.map(g => ({ coordinate: () => g.x, text: () => barLabel(lToT(Math.floor(g.l + 1e-6))), textColor: () => '#ffffff', backColor: () => C.xlab }));
+}
 function paintDrawings(ctx, size, key) {
   if (!V || !chart) return;
   const P = paneBy(key);
   if (!P) return;
+  paintGuides(ctx, size);
   const all = (draft ? drawings.concat([draft]) : drawings).filter(d => d.pane === key);
   for (const d of all) {
-    const col = C.dw[d.color] || C.dblue, on = d.id === sel || d === draft;
+    const col = colOf(d), on = d.id === sel || d === draft;
     ctx.save();
     if (d.type === 'order') { paintOrder(ctx, size, d, on); ctx.restore(); continue; }
-    ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = on ? 2.5 : 2; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = d.w + (on ? .5 : 0); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
     if (d.type === 'hline') {
       const y = P.s.priceToCoordinate(d.a.p);
       if (y != null) {
@@ -822,13 +850,14 @@ function paintDrawings(ctx, size, key) {
       if (A && B) {
         const len = Math.hypot(B.x - A.x, B.y - A.y);
         if (d.type === 'arrow' && len > 1) {
-          const ux = (B.x - A.x) / len, uy = (B.y - A.y) / len, hl = Math.min(15, len * 0.6), wv = hl * 0.45;
+          const ux = (B.x - A.x) / len, uy = (B.y - A.y) / len, hl = headLen(d.w, len), wv = hl * 0.45;
+          ctx.lineWidth = Math.min(ctx.lineWidth, hl / 2);   // mũi tên quá ngắn: thân vẫn nhỏ hơn đầu
           ctx.beginPath(); ctx.moveTo(A.x, A.y); ctx.lineTo(B.x - ux * hl * 0.8, B.y - uy * hl * 0.8); ctx.stroke();
           ctx.beginPath(); ctx.moveTo(B.x, B.y); ctx.lineTo(B.x - ux * hl - uy * wv, B.y - uy * hl + ux * wv); ctx.lineTo(B.x - ux * hl + uy * wv, B.y - uy * hl - ux * wv); ctx.closePath(); ctx.fill();
-          tailLabel(ctx, barsLabel(d), A, B, col, size);
+          tailLabel(ctx, barsLabel(d), A, B, col, size, d.w);
         } else {
           ctx.beginPath(); ctx.moveTo(A.x, A.y); ctx.lineTo(B.x, B.y); ctx.stroke();
-          if (on && len > 30) midLabel(ctx, barsLabel(d), A, B, col, size);
+          if (on && len > 30) midLabel(ctx, barsLabel(d), A, B, col, size, d.w);
         }
         if (on) { knob(ctx, A.x, A.y, col); knob(ctx, B.x, B.y, col); }
       }
@@ -868,12 +897,12 @@ function hitTest(key, x, y) {
       if (d.id === sel && y > Math.min(yS, yT) && y < Math.max(yS, yT)) return { id: d.id, part: 'body' };
       continue;
     }
-    if (d.type === 'hline') { const yy = S0.s.priceToCoordinate(d.a.p); if (yy != null && Math.abs(yy - y) <= 6 * TOUCH) return { id: d.id, part: 'body' }; continue; }
+    if (d.type === 'hline') { const yy = S0.s.priceToCoordinate(d.a.p); if (yy != null && Math.abs(yy - y) <= 6 * TOUCH + d.w / 2 - 1) return { id: d.id, part: 'body' }; continue; }
     const A = xy(d.a, key), B = xy(d.b, key);
     if (!A || !B) continue;
     if (Math.hypot(A.x - x, A.y - y) <= 9 * TOUCH) return { id: d.id, part: 'a' };
     if (Math.hypot(B.x - x, B.y - y) <= 9 * TOUCH) return { id: d.id, part: 'b' };
-    if (segDist(P, A, B) <= 6 * TOUCH) return { id: d.id, part: 'body' };
+    if (segDist(P, A, B) <= 6 * TOUCH + d.w / 2 - 1) return { id: d.id, part: 'body' };
   }
   return null;
 }
@@ -1479,11 +1508,17 @@ function syncRail() {
   $('#bUndo').disabled = !hist.length;
   $('#bClear').disabled = !drawings.length;
   const d = sel && byId(sel);
-  $('#selbar').hidden = !d;
+  const bar = !!d && !(drag && drag.moved);   // đang kéo thì cất thanh màu cho khỏi che nến
+  $('#selbar').hidden = !bar;
   $$('#selbar [data-color]').forEach(b => b.setAttribute('aria-pressed', String(!!d && b.dataset.color === d.color)));
   const ord = !!d && d.type === 'order';
   $$('#selbar .sw, #selbar .vsep').forEach(b => { b.hidden = ord; });
-  $('#hint').classList.toggle('low', !!d);
+  $('#hint').classList.toggle('low', bar);
+  // nhóm nút độ to nhỏ của nét ở cuối cột công cụ: hiện khi đang cầm bút vẽ đường, mũi tên hoặc khi chọn một hình như vậy
+  const nets = $('#nets'), hid = nets.hidden;
+  nets.hidden = d ? ord : !['line', 'arrow', 'hline'].includes(tool);
+  $$('#nets [data-w]').forEach(b => b.setAttribute('aria-pressed', String(Number(b.dataset.w) === (d ? d.w : S.w))));
+  if (hid && !nets.hidden) nets.parentNode.scrollTop = 1e4;   // điện thoại nằm ngang: cột thấp, cuộn tới nhóm vừa hiện
 }
 function setTool(t) {
   tool = t;
@@ -1500,8 +1535,9 @@ function flash(msg, end) {   // end: hiện ở cuối biểu đồ, cho khỏi 
 function hint() {
   const el = $('#hint');
   let t = flashMsg;
+  if (!t && draft && downAt && draft.type !== 'order') { el.hidden = true; return; }   // tay đang giữ trên biểu đồ: không che nến
   if (!t && tool === 'line') t = draft ? 'Bấm để đặt điểm cuối. Bấm lại nút vẽ để hủy.' : 'Đường thẳng: bấm điểm đầu rồi điểm cuối, hoặc kéo.';
-  if (!t && tool === 'arrow') t = draft ? 'Bấm để đặt đầu mũi tên. Bấm lại nút vẽ để hủy.' : 'Mũi tên: bấm điểm đầu rồi điểm cuối, hoặc kéo. Vẽ được trên giá, MACD, RSI.';
+  if (!t && tool === 'arrow') t = draft ? 'Bấm để đặt đầu mũi tên. Bấm lại nút vẽ để hủy.' : 'Mũi tên: bấm điểm đầu rồi điểm cuối, hoặc kéo. Nét to, nhỏ chọn ở cột trái.';
   if (!t && tool === 'hline') t = 'Đường ngang: bấm vào mức cần kẻ trên giá, MACD hoặc RSI.';
   if (!t && tool === 'order') t = draft ? 'Bấm giá cắt lỗ (SL): dưới Entry là lệnh mua, trên Entry là lệnh bán. Bấm lại nút vẽ để hủy.' : `Lệnh: bấm giá vào lệnh (Entry) trên ô giá, rồi bấm giá cắt lỗ (SL). TP đặt ở ${fmtK(S.p.rr)}R, rủi ro ${fmtU(S.p.risk)} USDT.`;
   if (!t && R.picking) t = 'Bấm vào nến muốn bắt đầu phát lại.';
@@ -1603,8 +1639,21 @@ function applyParams() {
 function flushParams() { if (paramT) { clearTimeout(paramT); applyParams(); } }
 
 /* ---------- con trỏ, chuột và cảm ứng ---------- */
+// kéo tới nến nào thì chú thích các ô ghi số của nến đó; nhấc tay (t = null) thì về nến cuối
+function legendAt(t) {
+  const i = t == null ? null : Math.round(tToL(t));
+  if (i !== crossI) { crossI = i; updLegends(i); }
+}
+// bắt đầu vẽ, kéo thì cất dấu thập (đang theo chuột, hoặc còn lại từ lần giữ tay trước), chỉ để đường dóng. Với cảm ứng phải báo là
+// con trỏ đã rời ô thì thư viện mới thôi dò nến, kẻo lần vuốt sau nó dời dấu thập thay vì kéo biểu đồ
+function dropCross(e) {
+  if (e.pointerType !== 'mouse') $$('#chart canvas').forEach(c => c.dispatchEvent(new MouseEvent('mouseleave')));
+  chart.clearCrosshairPosition();
+}
+// ngón tay khác chạm vào lúc đang vẽ, đang kéo thì bỏ qua, để mũi tên không nhảy
+const otherPtr = e => { const q = draft ? downAt : drag; return !!q && e.pointerId !== q.ptr; };
 function onDown(e) {
-  if (!chart || !V || $('#load').hidden === false) return;
+  if (!chart || !V || $('#load').hidden === false || otherPtr(e)) return;
   if (e.target.closest && e.target.closest('.selbar, .lg button, .rst')) return;
   if (e.pointerType === 'mouse' && e.button !== 0) return;
   if (R.picking) { if (inPlot(e)) pickDown = { x: e.clientX, y: e.clientY }; return; }
@@ -1617,7 +1666,7 @@ function onDown(e) {
     e.preventDefault();
     if (!draft) {
       draft = { id: uid(), type: 'order', pane: 'price', a: pt, b: { t: pt.t, p: pt.p }, tp: null, color: 'blue' };
-      downAt = { x: e.clientX, y: e.clientY };
+      downAt = { x: e.clientX, y: e.clientY, ptr: e.pointerId };
       hint();
     } else { draft.b = { t: draft.a.t, p: pt.p }; commit(); }
     redraw();
@@ -1631,12 +1680,11 @@ function onDown(e) {
     if (!pt) return;
     e.preventDefault();
     if (!draft) {
-      draft = { id: uid(), type: tool, pane: L.key, a: pt, b: { t: pt.t, p: pt.p }, color: S.color };
+      draft = { id: uid(), type: tool, pane: L.key, a: pt, b: { t: pt.t, p: pt.p }, color: S.color, w: S.w };
       if (tool === 'hline') { commit(); return; }
-      downAt = { x: e.clientX, y: e.clientY };
-      hint();
-    } else { draft.b = pt; commit(); }
-    redraw();
+      downAt = { x: e.clientX, y: e.clientY, ptr: e.pointerId };
+    } else { draft.b = pt; downAt = { ptr: e.pointerId, end: true }; }   // bấm điểm cuối: còn giữ tay thì còn xê được theo đường dóng, nhấc tay mới chốt
+    dropCross(e); legendAt(pt.t); hint(); redraw();
     return;
   }
   const L = paneAt(e);
@@ -1647,12 +1695,14 @@ function onDown(e) {
     e.preventDefault();
     sel = h.id;
     const d = byId(h.id);
-    drag = { id: h.id, key: L.key, part: h.part, x0: L.x, y0: L.y, orig: clone(d), moved: false, snap: JSON.stringify(drawings) };
+    drag = { id: h.id, key: L.key, part: h.part, x0: L.x, y0: L.y, orig: clone(d), moved: false, snap: JSON.stringify(drawings), ptr: e.pointerId, touch: e.pointerType === 'touch' };
+    dropCross(e);
+    if (d.type !== 'order' && h.part !== 'body') legendAt(d[h.part].t);
     lockChart(true); syncRail(); redraw();
   } else if (sel) { sel = null; syncRail(); redraw(); }
 }
 function onMove(e) {
-  if (!chart || !V) return;
+  if (!chart || !V || otherPtr(e)) return;
   if (R.picking) {
     const L = paneLocal(e, 'price'), nx = L && inPlot(e) ? L.x : null;
     if (nx !== pickX) { pickX = nx; redraw(); }
@@ -1662,7 +1712,7 @@ function onMove(e) {
     const L = paneLocal(e, draft.pane);
     if (!L) return;
     const ord = draft.type === 'order', pt = toPoint(L.key, clamp(L.x, 0, L.w), clamp(L.y, 0, L.h), ord);
-    if (pt) { draft.b = ord ? { t: draft.a.t, p: pt.p } : pt; redraw(); }
+    if (pt) { draft.b = ord ? { t: draft.a.t, p: pt.p } : pt; if (!ord) legendAt(pt.t); redraw(); }
     return;
   }
   if (drag) {
@@ -1670,7 +1720,7 @@ function onMove(e) {
     if (!L || !d || !P) return;
     const dx = L.x - drag.x0, dy = L.y - drag.y0;
     if (!drag.moved && Math.hypot(dx, dy) < 3) return;
-    drag.moved = true;
+    if (!drag.moved) { drag.moved = true; syncRail(); }
     if (d.type === 'order') {
       const o = drag.orig;
       if (drag.part === 'body') {   // dời cả lệnh: cùng một khoảng trên trục giá, cùng số nến trên trục thời gian
@@ -1689,7 +1739,7 @@ function onMove(e) {
       redraw();
       return;
     }
-    if (drag.part !== 'body') { const pt = toPoint(L.key, clamp(L.x, 0, L.w), clamp(L.y, 0, L.h)); if (pt) d[drag.part] = pt; }
+    if (drag.part !== 'body') { const pt = toPoint(L.key, clamp(L.x, 0, L.w), clamp(L.y, 0, L.h)); if (pt) { d[drag.part] = pt; legendAt(pt.t); } }
     else {
       const l0 = lOfX(drag.x0), l1 = lOfX(L.x), dl = l0 == null || l1 == null ? 0 : Math.round(l1 - l0);
       for (const k of ['a', 'b']) {
@@ -1701,7 +1751,21 @@ function onMove(e) {
   }
 }
 let tapSel = null;   // cảm ứng: chạm lần đầu chỉ chọn hình; hình đã chọn mới kéo được, để kéo biểu đồ không làm xê hình vẽ
+function endDrag() {
+  const d = byId(drag.id);
+  if (d && d.type === 'order' && d.tp != null && !(d.b.p < d.a.p ? d.tp > d.a.p : d.tp < d.a.p)) d.tp = null;
+  if (drag.moved) { pushHist(drag.snap); saveDrawings(); }
+  drag = null;
+  legendAt(null); lockChart(tool !== 'cursor'); syncRail(); redraw();
+}
+function onCancel(e) {   // hệ thống cắt ngang (vuốt mép màn hình, kéo thanh thông báo): giữ hình ở chỗ đang thấy
+  if (otherPtr(e)) return;
+  tapSel = null; pickDown = null;
+  if (draft && downAt) { downAt = null; legendAt(null); hint(); }
+  else if (drag) endDrag();
+}
 function onUp(e) {
+  if (otherPtr(e)) return;
   if (tapSel) {
     const T = tapSel; tapSel = null;
     if (Math.hypot(e.clientX - T.x, e.clientY - T.y) < 8 && byId(T.id)) { sel = T.id; syncRail(); redraw(); }
@@ -1713,18 +1777,12 @@ function onUp(e) {
     return;
   }
   if (draft && downAt) {
-    const moved = Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y);
-    downAt = null;
-    if (moved > 6) commit();
+    const done = downAt.end || Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y) > 6;
+    downAt = null; legendAt(null);
+    if (done) commit(); else hint();
     return;
   }
-  if (drag) {
-    const d = byId(drag.id);
-    if (d && d.type === 'order' && d.tp != null && !(d.b.p < d.a.p ? d.tp > d.a.p : d.tp < d.a.p)) d.tp = null;
-    if (drag.moved) { pushHist(drag.snap); saveDrawings(); }
-    drag = null;
-    lockChart(tool !== 'cursor'); syncRail(); redraw();
-  }
+  if (drag) endDrag();
   requestAnimationFrame(placeLegends);
 }
 function onKey(e) {
@@ -1804,12 +1862,10 @@ function bind() {
   $('#rRepick').addEventListener('click', startPick);
   $('#rExit').addEventListener('click', exitReplay);
   $$('[data-tool]').forEach(b => b.addEventListener('click', () => setTool(b.dataset.tool === tool && tool !== 'cursor' ? 'cursor' : b.dataset.tool)));
-  $$('#selbar [data-color]').forEach(b => b.addEventListener('click', () => {
-    const c = b.dataset.color, d = sel && byId(sel);
-    S.color = c; save();
-    if (d && d.color !== c) { pushHist(); d.color = c; saveDrawings(); redraw(); }
-    syncRail();
-  }));
+  // đổi màu (color) hay nét (w) của hình đang chọn, và nhớ cho hình vẽ sau
+  const style = (k, v) => { const d = sel && byId(sel); S[k] = v; save(); if (d && d[k] !== v) { pushHist(); d[k] = v; saveDrawings(); redraw(); } syncRail(); };
+  $$('#selbar [data-color]').forEach(b => b.addEventListener('click', () => style('color', b.dataset.color)));
+  $$('#nets [data-w]').forEach(b => b.addEventListener('click', () => style('w', Number(b.dataset.w))));
   $('#bDel').addEventListener('click', delSel);
   $('#bMag').addEventListener('click', () => { S.magnet = !S.magnet; save(); syncRail(); });
   $('#bUndo').addEventListener('click', undo);
@@ -1818,7 +1874,9 @@ function bind() {
   wrap.addEventListener('pointerdown', onDown, true);
   window.addEventListener('pointermove', onMove, true);
   window.addEventListener('pointerup', onUp, true);
-  window.addEventListener('pointercancel', () => { tapSel = null; if (drag) { drag = null; lockChart(tool !== 'cursor'); } pickDown = null; }, true);
+  window.addEventListener('pointercancel', onCancel, true);
+  // đang vẽ, đang kéo thì thư viện biểu đồ không nhận cú chạm này, kẻo giữ tay lâu nó hiện thêm dấu thập và để lại sau khi nhấc tay
+  wrap.addEventListener('touchstart', e => { if (draft || drag) e.stopPropagation(); }, { capture: true, passive: true });
   document.addEventListener('keydown', onKey);
   new ResizeObserver(() => requestAnimationFrame(placeLegends)).observe(wrap);
   window.addEventListener('resize', () => { if (popA) closePops(); });
