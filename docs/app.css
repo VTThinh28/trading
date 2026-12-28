@@ -197,12 +197,14 @@ svg.mt{width:16px;height:16px;margin-left:auto;color:var(--mute);transition:tran
 .pfoot{display:flex;gap:8px;justify-content:space-between;align-items:center;margin-top:4px;padding-top:10px;border-top:1px solid var(--line);flex-wrap:wrap}
 .pfoot .tb{height:32px;border:1px solid var(--line)}
 .perr{color:var(--down);font-size:13px;margin:0}
-.help{width:min(600px,calc(100vw - 16px));padding:16px 18px;font-size:14px;line-height:1.55}
+.help{width:min(600px,calc(100vw - 16px));padding:16px 18px;font-size:14px;line-height:1.55;counter-reset:muc}
 .hhead{position:sticky;top:-16px;z-index:1;display:flex;align-items:center;justify-content:space-between;margin:-16px -18px 4px;padding:8px 8px 6px 18px;background:var(--pop);border-bottom:1px solid var(--line)}
 .help .hhead h3{margin:0}
 .hhead .gaph{margin:0 6px 0 auto}
+.gm{counter-increment:muc}   /* số thứ tự đứng trước đề mục; thêm, bớt mục thì số tự chạy lại */
 .gm:first-of-type{border-top:0}
-.gm h4{flex:1 1 auto;font-size:14px;font-weight:500;margin:0}
+.gm h4{flex:1 1 auto;display:flex;font-size:14px;font-weight:500;margin:0}
+.gm h4::before{content:counter(muc) ".";flex:none;min-width:26px;font-variant-numeric:tabular-nums}
 .gm[open] h4{font-weight:600}
 .gm .gb{padding:0 0 8px}
 .help p{margin:0 0 6px}
@@ -249,7 +251,7 @@ kbd{font:600 12px var(--font);border:1px solid var(--line);border-bottom-width:2
 }
 @media (pointer:coarse){.bot{height:28px}.bot .tb{height:24px;min-width:28px}.goc .tb{min-width:34px}}
 
-/* Ẩn toàn bộ: cất mọi thanh nút, chú thích, chỉ còn biểu đồ. Hai nút ở góc phải thanh dưới vẫn ở đúng chỗ đó trên màn hình, mờ đi, nằm trong
+/* Ẩn toàn bộ: cất mọi thanh nút, chú thích, chỉ còn biểu đồ. Nút ở góc phải thanh dưới vẫn ở đúng chỗ đó trên màn hình, mờ đi, nằm trong
    góc trống giữa trục giá và trục thời gian nên không che nến */
 .app.an{gap:0;background:var(--bg)}
 .app.an>:not(.mid,.bot),.app.an .rail,.app.an .bot>:not(.goc),.app.an .goc .t,.app.an #selbar{display:none!important}

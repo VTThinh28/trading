@@ -120,7 +120,6 @@
   <button class="tb" id="bLog" aria-pressed="false" title="Thang logarit: khoảng cách bằng nhau ứng với % thay đổi bằng nhau">log</button>
   <button class="tb" id="bAuto" aria-pressed="true" title="Tự động (Alt+R): đưa biểu đồ về dạng mặc định, trục giá tự co giãn vừa khung. Chữ sáng màu là đang ở dạng mặc định; phóng to, thu nhỏ, kéo biểu đồ hoặc kéo trục thì chữ tắt.">auto</button>
   <span class="goc">
-    <button class="tb" id="bXoay" aria-pressed="false" title="Xoay ngang màn hình" aria-label="Xoay ngang màn hình" hidden><svg class="i" viewBox="0 0 20 20"><rect x="6.2" y="3.8" width="7.6" height="12.4" rx="1.5" transform="rotate(-45 10 10)"/><path d="M12.6 2.2a8.2 8.2 0 0 1 5.4 5.4M7.4 17.8A8.2 8.2 0 0 1 2 12.4"/><path d="M15 1.6l-2.6.6.9 2.5M5 18.4l2.6-.6-.9-2.5"/></svg><span class="t">Xoay ngang</span></button>
     <button class="tb" id="bAn" aria-pressed="false" title="Ẩn toàn bộ, chỉ còn biểu đồ" aria-label="Ẩn toàn bộ, chỉ còn biểu đồ"><svg class="i" viewBox="0 0 20 20"><path class="mo" d="M3.5 7.5v-4h4M12.5 3.5h4v4M16.5 12.5v4h-4M7.5 16.5h-4v-4"/><path class="dong" d="M7.5 3.5v4h-4M16.5 7.5h-4v-4M12.5 16.5v-4h4M3.5 12.5h4v4"/></svg><span class="t">Ẩn toàn bộ</span></button>
   </span>
 </footer>
@@ -259,11 +258,10 @@
 <div class="pop help" id="pHelp" hidden role="dialog" aria-label="Hướng dẫn">
   <div class="hhead"><h3>Hướng dẫn</h3><button class="tb gaph" type="button">Mở hết</button><button class="tb" id="hClose" title="Đóng (Esc)" aria-label="Đóng hướng dẫn"><svg class="i" viewBox="0 0 20 20"><path d="M5.5 5.5l9 9M14.5 5.5l-9 9"/></svg></button></div>
   <details class="gm">
-    <summary><h4>Nút Hiện tại, Ẩn toàn bộ, Xoay ngang</h4><svg class="i mt" viewBox="0 0 20 20" aria-hidden="true"><path d="M5.5 8L10 12.5 14.5 8"/></svg></summary>
+    <summary><h4>Nút Hiện tại, Ẩn toàn bộ</h4><svg class="i mt" viewBox="0 0 20 20" aria-hidden="true"><path d="M5.5 8L10 12.5 14.5 8"/></svg></summary>
     <div class="gb">
       <p>Kéo biểu đồ về đoạn cũ, phóng to hay thu nhỏ thì góc dưới bên phải ô giá hiện nút <b>Hiện tại</b> màu xanh. Bấm vào là về ngay nến mới nhất, y như lúc mở app.</p>
       <p><b>Ẩn toàn bộ</b> là nút bốn góc vuông ở góc dưới bên phải: cất hết các thanh nút và chú thích, chỉ còn biểu đồ (giá, MACD, RSI). Lúc đó vẫn kéo, phóng to, chạm giữ một nến để xem số được, nút Hiện tại vẫn có; chạm vào hình vẽ thì không chọn. Bấm nút mờ ở đúng góc đó, hoặc nút Quay lại của điện thoại (phím Esc trên máy tính), thì hiện lại đủ các nút.</p>
-      <p><b>Xoay ngang</b> là nút hình điện thoại bên cạnh, chỉ có trên điện thoại: màn hình nằm ngang ngay, kể cả khi Tự động xoay của máy đang tắt; bấm lần nữa thì xoay lại. Xoay ngang rồi bấm Ẩn toàn bộ thì biểu đồ chiếm trọn màn hình.</p>
     </div>
   </details>
   <details class="gm">
@@ -377,7 +375,7 @@
     <p>Chọn Đường thẳng, Mũi tên hoặc Đường ngang ở cột trái, rồi bấm điểm đầu và điểm cuối (hoặc kéo) trên ô giá, ô MACD hay ô RSI. Mũi tên ghi số nến giữa hai đầu, nhãn đặt ở đuôi mũi tên. Cầm nút vẽ lên thì lúc nào cũng là nét mảnh nhất, màu cam. Muốn nét to hơn thì bấm một trong bốn nút ở cuối cột trái, trước hoặc sau khi vẽ; chỉ hình đó đổi, lần vẽ sau lại về nét mảnh. Lúc đang vẽ hoặc kéo, mỗi đầu mũi tên có một đường nét đứt dọc chạy qua mọi ô để so với nến, MACD, RSI cùng ngày: ngày của nến ghi ở trục thời gian, các số của nến đó ghi ở chú thích. Chạm vào hình để chọn: thanh nhỏ phía trên cho đổi màu hoặc xóa, bốn nút ở cột trái đổi nét; hình đang chọn thì kéo được. Lỡ tay thì bấm <b>Hoàn tác</b> ở cột trái. Nút nam châm làm điểm vẽ bám vào giá mở, cao, thấp, đóng; trên MACD và RSI thì bám vào giá trị chỉ báo. Hình vẽ, lệnh và thông số lưu ngay trong điện thoại này, không chung với bản trên máy tính.</p>
     </div>
   </details>
-  <p class="src">Dữ liệu: Binance Futures, hợp đồng vĩnh cửu BTCUSDT và XAUUSDT (trên TradingView là BTCUSDT.P, XAUUSDT.P); riêng vàng trước 1/1/2026 là PAXGUSDT giao ngay của Binance. Khi máy không vào được Binance Futures, app tạm lấy nến đã đóng từ kho dữ liệu công khai của Binance (data.binance.vision) và giá giao ngay BTCUSDT, XAUTUSDT cho các nến kho chưa có. Giá của mã đang xem lấy lúc: <span id="helpAsOf">…</span> (giờ Việt Nam). Nến tính theo giờ UTC, nên nến ngày mở lúc 7:00 sáng giờ Việt Nam; nến tuần mở thứ Hai, nến tháng mở ngày 1, như trên Binance; nến 5 phút, 25 phút, 1 giờ thì ghi giờ Việt Nam. Biểu đồ vẽ bằng thư viện Lightweight Charts™ của <a href="https://www.tradingview.com/" target="_blank" rel="noopener">TradingView</a>. Phiên bản 1.6.1.</p>
+  <p class="src">Dữ liệu: Binance Futures, hợp đồng vĩnh cửu BTCUSDT và XAUUSDT (trên TradingView là BTCUSDT.P, XAUUSDT.P); riêng vàng trước 1/1/2026 là PAXGUSDT giao ngay của Binance. Khi máy không vào được Binance Futures, app tạm lấy nến đã đóng từ kho dữ liệu công khai của Binance (data.binance.vision) và giá giao ngay BTCUSDT, XAUTUSDT cho các nến kho chưa có. Giá của mã đang xem lấy lúc: <span id="helpAsOf">…</span> (giờ Việt Nam). Nến tính theo giờ UTC, nên nến ngày mở lúc 7:00 sáng giờ Việt Nam; nến tuần mở thứ Hai, nến tháng mở ngày 1, như trên Binance; nến 5 phút, 25 phút, 1 giờ thì ghi giờ Việt Nam. Biểu đồ vẽ bằng thư viện Lightweight Charts™ của <a href="https://www.tradingview.com/" target="_blank" rel="noopener">TradingView</a>. Phiên bản 1.7.</p>
 </div>
 
 <script src="lib/lightweight-charts-5.2.1.js"></script>

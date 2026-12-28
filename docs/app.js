@@ -1833,23 +1833,10 @@ function applyParams() {
 // số vừa gõ còn chờ áp dụng (chờ 350 ms cho gõ xong) thì áp dụng ngay cho mã đang xem, trước khi đổi sang mã kia
 function flushParams() { if (paramT) { clearTimeout(paramT); applyParams(); } }
 
-/* ---------- ẩn toàn bộ, xoay màn hình ---------- */
-// AN: đang cất hết các thanh, chỉ còn biểu đồ. KHOA: hướng màn hình đang giữ bằng nút xoay ('' là để máy tự quyết).
-// Điện thoại: Chrome chỉ cho giữ hướng khi app đang toàn màn hình, và tự thả khi thoát toàn màn hình (nút Quay lại, vuốt từ trên xuống);
-// giữ được cả khi Tự động xoay của máy đang tắt. Máy tính: chỉ cất các thanh, cửa sổ giữ nguyên.
-let AN = false, KHOA = '', dangXoay = false;
-const SO = screen.orientation, GOC = document.documentElement;
-const coXoay = CHAM && !!(SO && SO.lock && GOC.requestFullscreen);
-const toanMan = async () => { if (!document.fullscreenElement) await GOC.requestFullscreen({ navigationUI: 'hide' }); };
-const thoatToan = () => { if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); };
-const thaHuong = () => { KHOA = ''; try { SO.unlock(); } catch (e) {} };
-function syncMan() {
-  const x = $('#bXoay'), a = $('#bAn'), ngang = matchMedia('(orientation:landscape)').matches;
-  const tx = ngang ? 'Xoay dọc' : 'Xoay ngang', ta = AN ? 'Hiện lại các nút' : 'Ẩn toàn bộ, chỉ còn biểu đồ';
-  x.hidden = !coXoay;
-  x.setAttribute('aria-pressed', String(!!KHOA)); x.title = tx + ' màn hình'; x.setAttribute('aria-label', x.title); x.querySelector('.t').textContent = tx;
-  a.setAttribute('aria-pressed', String(AN)); a.title = ta; a.setAttribute('aria-label', ta);
-}
+/* ---------- ẩn toàn bộ ---------- */
+// AN: đang cất hết các thanh, chỉ còn biểu đồ. Điện thoại thì vào luôn toàn màn hình của máy, thoát toàn màn hình (nút Quay lại) là hiện lại
+// các thanh. Máy tính chỉ cất các thanh, cửa sổ giữ nguyên.
+let AN = false;
 function datAn(on) {
   if (AN === on) return;
   AN = on;
@@ -1862,27 +1849,20 @@ function datAn(on) {
     if (n < 2) { store(k, n + 1); flash('Bấm nút mờ ở góc dưới bên phải để hiện lại.', true); }
   }
   $('.app').classList.toggle('an', on);
-  syncMan();
-  if (CHAM) { if (on) toanMan().catch(() => {}); else if (!KHOA) thoatToan(); }
+  const b = $('#bAn'), t = on ? 'Hiện lại các nút' : 'Ẩn toàn bộ, chỉ còn biểu đồ';
+  b.setAttribute('aria-pressed', String(on)); b.title = t; b.setAttribute('aria-label', t);
+  if (CHAM) toanMan(on);
 }
-async function xoayMan() {
-  if (dangXoay) return;
-  if (KHOA) { thaHuong(); if (!AN) thoatToan(); syncMan(); return; }
-  dangXoay = true;
-  const san = !!document.fullscreenElement, huong = matchMedia('(orientation:landscape)').matches ? 'portrait' : 'landscape';
+async function toanMan(on) {   // máy không cho vào toàn màn hình thì thôi, các thanh vẫn cất
   try {
-    await toanMan();
-    await Promise.race([SO.lock(huong), new Promise((_, r) => setTimeout(r, 3000, new Error('không xoay')))]);   // đang chia đôi màn hình thì máy không xoay, cũng không báo lỗi
-    KHOA = huong;
-  } catch (e) {
-    thaHuong(); if (!san) thoatToan();
-    flash('Máy không cho app tự xoay. Bật Tự động xoay của máy rồi xoay ngang điện thoại.', true);
-  }
-  dangXoay = false; syncMan();
+    if (on) await document.documentElement.requestFullscreen({ navigationUI: 'hide' });
+    else if (document.fullscreenElement) await document.exitFullscreen();
+  } catch (e) {}
 }
-function onToanMan() {   // vừa vào hay vừa thoát toàn màn hình (kể cả bằng nút Quay lại)
-  if (!document.fullscreenElement) { if (KHOA) thaHuong(); if (CHAM && AN) datAn(false); }
-  syncMan();
+function onToanMan() {   // vừa vào hay vừa thoát toàn màn hình
+  if (!CHAM) return;
+  if (!document.fullscreenElement) datAn(false);
+  else if (!AN) toanMan(false);   // bấm ẩn rồi hiện lại nhanh hơn lúc máy kịp vào toàn màn hình
 }
 
 /* ---------- con trỏ, chuột và cảm ứng ---------- */
@@ -2063,10 +2043,7 @@ function bind() {
   $('#bLog').addEventListener('click', () => { S.log = !S.log; save(); syncTop(); if (cs) cs.priceScale().applyOptions({ mode: S.log ? LWC.PriceScaleMode.Logarithmic : LWC.PriceScaleMode.Normal }); });
   $('#bAuto').addEventListener('click', applyAuto);
   $('#bAn').addEventListener('click', () => datAn(!AN));
-  $('#bXoay').addEventListener('click', xoayMan);
   document.addEventListener('fullscreenchange', onToanMan);
-  matchMedia('(orientation:landscape)').addEventListener('change', syncMan);
-  syncMan();
   $('#upd').addEventListener('click', () => live(true));
   document.addEventListener('visibilitychange', () => { live(); if (document.hidden) Nen.keep(); });   // app bị che: vòng lấy giá dừng, giữ số mới nhất vào máy
   window.addEventListener('online', () => live());
