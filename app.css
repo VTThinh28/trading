@@ -86,16 +86,18 @@ svg.i{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-widt
 .cwrap{flex:1 1 auto;position:relative;background:var(--bg);overflow:hidden;touch-action:none}
 #chart{position:absolute;inset:0}
 
-/* nút về mặc định của từng ô: hiện ở góc dưới trục giá khi ô đó bị phóng to hoặc kéo giãn */
+/* nút auto của từng ô: hiện ở góc dưới trục giá khi ô đó bị phóng to hoặc kéo giãn */
 .rst{position:absolute;z-index:4;height:22px;padding:0 6px 0 4px;border:1px solid var(--line);border-radius:11px;background:var(--bg);color:var(--acc);font:600 12px/1 var(--font);display:inline-flex;align-items:center;gap:3px;cursor:pointer;white-space:nowrap;box-shadow:0 1px 3px rgba(0,0,0,.14)}
 .rst::before{content:'';position:absolute;inset:-7px -4px}
 .rst:hover{background:var(--hover)}
 .rst:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
 .rst svg{width:12px;height:12px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-/* đang xem đoạn cũ, hoặc đã phóng to, thu nhỏ: nút Hiện tại đưa về như lúc mở app */
-.rst.now{height:26px;padding:0 7px 0 9px;border-color:var(--accfill);border-radius:13px;background:var(--accfill);color:#fff;gap:2px}
-.rst.now:hover{background:#1e53e5}
-.rst.now svg{width:14px;height:14px}
+/* đang xem đoạn cũ, hoặc đã phóng to, thu nhỏ: nút » nằm trong khung nến (như TradingView), đưa về như lúc mở app */
+.rst.now{width:28px;height:28px;padding:0;justify-content:center;border-radius:6px;background:var(--pop);color:var(--ink);box-shadow:0 1px 4px rgba(0,0,0,.2)}
+.rst.now::before{inset:-8px -3px -8px -8px}
+.rst.now:hover{background:var(--hover)}
+.rst.now svg{width:16px;height:16px}
+.locked .rst.now{display:none}   /* đang cầm bút, đang kéo hình vẽ: cất đi cho khỏi che nến, khỏi bấm nhầm */
 
 /* chú thích trên từng ô */
 .lg{position:absolute;left:6px;z-index:3;pointer-events:none;font-size:11.5px;line-height:16px;max-width:calc(100% - 92px);font-variant-numeric:tabular-nums}

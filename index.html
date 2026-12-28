@@ -9,9 +9,9 @@
 <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#131722">
 <meta name="robots" content="noindex">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" href="icons/icon-32.png" sizes="32x32" type="image/png">
-<link rel="icon" href="icons/icon-192.png" sizes="192x192" type="image/png">
-<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" href="icons/btc-32.png" sizes="32x32" type="image/png">
+<link rel="icon" href="icons/btc-192.png" sizes="192x192" type="image/png">
+<link rel="apple-touch-icon" href="icons/btc-180.png">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Trading">
 <link rel="stylesheet" href="app.css">
@@ -258,10 +258,10 @@
 <div class="pop help" id="pHelp" hidden role="dialog" aria-label="Hướng dẫn">
   <div class="hhead"><h3>Hướng dẫn</h3><button class="tb gaph" type="button">Mở hết</button><button class="tb" id="hClose" title="Đóng (Esc)" aria-label="Đóng hướng dẫn"><svg class="i" viewBox="0 0 20 20"><path d="M5.5 5.5l9 9M14.5 5.5l-9 9"/></svg></button></div>
   <details class="gm">
-    <summary><h4>Nút Hiện tại, Ẩn toàn bộ</h4><svg class="i mt" viewBox="0 0 20 20" aria-hidden="true"><path d="M5.5 8L10 12.5 14.5 8"/></svg></summary>
+    <summary><h4>Nút về hiện tại, Ẩn toàn bộ</h4><svg class="i mt" viewBox="0 0 20 20" aria-hidden="true"><path d="M5.5 8L10 12.5 14.5 8"/></svg></summary>
     <div class="gb">
-      <p>Kéo biểu đồ về đoạn cũ, phóng to hay thu nhỏ thì góc dưới bên phải ô giá hiện nút <b>Hiện tại</b> màu xanh. Bấm vào là về ngay nến mới nhất, y như lúc mở app.</p>
-      <p><b>Ẩn toàn bộ</b> là nút bốn góc vuông ở góc dưới bên phải: cất hết các thanh nút và chú thích, chỉ còn biểu đồ (giá, MACD, RSI). Lúc đó vẫn kéo, phóng to, chạm giữ một nến để xem số được, nút Hiện tại vẫn có; chạm vào hình vẽ thì không chọn. Bấm nút mờ ở đúng góc đó, hoặc nút Quay lại của điện thoại (phím Esc trên máy tính), thì hiện lại đủ các nút.</p>
+      <p>Kéo biểu đồ về đoạn cũ, phóng to hay thu nhỏ thì trong khung nến, góc dưới bên phải, hiện nút vuông có ký hiệu <b>»</b> như trên TradingView. Bấm vào là về ngay nến mới nhất, y như lúc mở app. Lúc đang vẽ hay kéo hình vẽ thì nút này tạm ẩn cho khỏi che nến.</p>
+      <p><b>Ẩn toàn bộ</b> là nút bốn góc vuông ở góc dưới bên phải: cất hết các thanh nút và chú thích, chỉ còn biểu đồ (giá, MACD, RSI). Lúc đó vẫn kéo, phóng to, chạm giữ một nến để xem số được, nút » vẫn có; chạm vào hình vẽ thì không chọn. Bấm nút mờ ở đúng góc đó, hoặc nút Quay lại của điện thoại (phím Esc trên máy tính), thì hiện lại đủ các nút.</p>
     </div>
   </details>
   <details class="gm">
@@ -312,7 +312,7 @@
     <summary><h4>Nút auto</h4><svg class="i mt" viewBox="0 0 20 20" aria-hidden="true"><path d="M5.5 8L10 12.5 14.5 8"/></svg></summary>
     <div class="gb">
       <p>Nút <b>auto</b> ở thanh dưới cũng đưa biểu đồ về nến mới nhất, nhưng giữ khoảng thời gian vừa bấm (3 tháng, 1 năm, Tất cả…); chưa bấm khoảng nào thì như lúc mở app. Trục giá của mọi ô tự co giãn vừa khung. Chữ auto sáng màu khi biểu đồ đang ở dạng mặc định; khi phóng to, thu nhỏ, kéo biểu đồ hay kéo trục giá thì chữ tắt. Chạm hai lần vào trục giá đưa riêng trục đó về tự co giãn; chạm hai lần vào trục thời gian đưa riêng khung thời gian về mặc định.</p>
-      <p>Kéo giãn trục giá của ô nào thì góc dưới trục giá của ô đó hiện một nút <b>auto</b> nhỏ, bấm vào thì riêng ô đó tự co giãn lại.</p>
+      <p>Phóng to, thu nhỏ quá thì góc dưới trục giá hiện một nút <b>auto</b> nhỏ: bấm vào là biểu đồ lấy lại hình dạng như cũ mà vẫn ở đoạn đang xem (ví dụ đang xem năm 2023 thì vẫn ở năm 2023). Kéo giãn trục giá của ô nào thì ô đó cũng hiện nút này, bấm thì riêng ô đó tự co giãn lại.</p>
     </div>
   </details>
   <details class="gm">
@@ -375,7 +375,7 @@
     <p>Chọn Đường thẳng, Mũi tên hoặc Đường ngang ở cột trái, rồi bấm điểm đầu và điểm cuối (hoặc kéo) trên ô giá, ô MACD hay ô RSI. Mũi tên ghi số nến giữa hai đầu, nhãn đặt ở đuôi mũi tên. Cầm nút vẽ lên thì lúc nào cũng là nét mảnh nhất, màu cam. Muốn nét to hơn thì bấm một trong bốn nút ở cuối cột trái, trước hoặc sau khi vẽ; chỉ hình đó đổi, lần vẽ sau lại về nét mảnh. Lúc đang vẽ hoặc kéo, mỗi đầu mũi tên có một đường nét đứt dọc chạy qua mọi ô để so với nến, MACD, RSI cùng ngày: ngày của nến ghi ở trục thời gian, các số của nến đó ghi ở chú thích. Chạm vào hình để chọn: thanh nhỏ phía trên cho đổi màu hoặc xóa, bốn nút ở cột trái đổi nét; hình đang chọn thì kéo được. Lỡ tay thì bấm <b>Hoàn tác</b> ở cột trái. Nút nam châm làm điểm vẽ bám vào giá mở, cao, thấp, đóng; trên MACD và RSI thì bám vào giá trị chỉ báo. Hình vẽ, lệnh và thông số lưu ngay trong điện thoại này, không chung với bản trên máy tính.</p>
     </div>
   </details>
-  <p class="src">Dữ liệu: Binance Futures, hợp đồng vĩnh cửu BTCUSDT và XAUUSDT (trên TradingView là BTCUSDT.P, XAUUSDT.P); riêng vàng trước 1/1/2026 là PAXGUSDT giao ngay của Binance. Khi máy không vào được Binance Futures, app tạm lấy nến đã đóng từ kho dữ liệu công khai của Binance (data.binance.vision) và giá giao ngay BTCUSDT, XAUTUSDT cho các nến kho chưa có. Giá của mã đang xem lấy lúc: <span id="helpAsOf">…</span> (giờ Việt Nam). Nến tính theo giờ UTC, nên nến ngày mở lúc 7:00 sáng giờ Việt Nam; nến tuần mở thứ Hai, nến tháng mở ngày 1, như trên Binance; nến 5 phút, 25 phút, 1 giờ thì ghi giờ Việt Nam. Biểu đồ vẽ bằng thư viện Lightweight Charts™ của <a href="https://www.tradingview.com/" target="_blank" rel="noopener">TradingView</a>. Phiên bản 1.7.</p>
+  <p class="src">Dữ liệu: Binance Futures, hợp đồng vĩnh cửu BTCUSDT và XAUUSDT (trên TradingView là BTCUSDT.P, XAUUSDT.P); riêng vàng trước 1/1/2026 là PAXGUSDT giao ngay của Binance. Khi máy không vào được Binance Futures, app tạm lấy nến đã đóng từ kho dữ liệu công khai của Binance (data.binance.vision) và giá giao ngay BTCUSDT, XAUTUSDT cho các nến kho chưa có. Giá của mã đang xem lấy lúc: <span id="helpAsOf">…</span> (giờ Việt Nam). Nến tính theo giờ UTC, nên nến ngày mở lúc 7:00 sáng giờ Việt Nam; nến tuần mở thứ Hai, nến tháng mở ngày 1, như trên Binance; nến 5 phút, 25 phút, 1 giờ thì ghi giờ Việt Nam. Biểu đồ vẽ bằng thư viện Lightweight Charts™ của <a href="https://www.tradingview.com/" target="_blank" rel="noopener">TradingView</a>. Phiên bản 1.8.</p>
 </div>
 
 <script src="lib/lightweight-charts-5.2.1.js"></script>
