@@ -2,7 +2,7 @@
 
 App biểu đồ BTCUSDT.P và XAUUSDT.P (Binance Futures) cài được trên điện thoại: https://vtthinh28.github.io/trading/
 
-Nến 5 phút, 25 phút, 1 giờ, ngày, tuần, tháng (những khung Dr. Elder hay dùng, từng cặp cách nhau chừng 5 lần); MACD, RSI, EMA 13, Impulse (màu nến, và dải của khung lớn hơn ở đáy ô giá), SMA, khối lượng, kênh ATR, chấm SL, Entry theo Elder; vẽ đường, mũi tên (cầm bút lên luôn là nét mảnh nhất, màu cam, chọn được nét to hơn cho từng hình; lúc kéo có đường dóng nét đứt qua mọi ô để so nến), lệnh Entry/SL/TP; phát lại từng nến. Nút Hiện tại đưa về nến mới nhất, nút Ẩn toàn bộ chỉ chừa biểu đồ; bảng Thông số, menu Chỉ báo, Hướng dẫn thu gọn được từng mục. App chỉ tính toán và hiển thị, không gửi lệnh lên sàn, không phải lời khuyên mua bán.
+Nến 5 phút, 25 phút, 1 giờ, ngày, tuần, tháng (những khung Dr. Elder hay dùng, từng cặp cách nhau chừng 5 lần); MACD, RSI, EMA 13, Impulse (màu nến, và dải của khung lớn hơn ở đáy ô giá), SMA, khối lượng, kênh ATR, chấm SL, Entry theo Elder; vẽ đường, mũi tên (cầm bút lên luôn là nét mảnh nhất, màu cam, chọn được nét to hơn cho từng hình; lúc kéo có đường dóng nét đứt qua mọi ô để so nến), lệnh Entry/SL/TP; phát lại từng nến. Nút » trong khung nến đưa về nến mới nhất, nút auto nhỏ ở góc trục giá lấy lại hình dạng sau khi phóng to, thu nhỏ mà vẫn ở đoạn đang xem, nút Ẩn toàn bộ chỉ chừa biểu đồ; bảng Thông số, menu Chỉ báo, Hướng dẫn thu gọn được từng mục. App chỉ tính toán và hiển thị, không gửi lệnh lên sàn, không phải lời khuyên mua bán.
 
 ## Giá mới lấy ở đâu
 
@@ -22,8 +22,8 @@ Nến 5 phút, 25 phút, 1 giờ, ngày, tuần, tháng (những khung Dr. Elder
 | `docs/cai-dat.js`, `sw.js`, `manifest.webmanifest` | Cài lên màn hình chính, mở khi mất mạng, lên bản mới |
 | `docs/data/` | Nến gốc tới lúc đóng gói. Vàng trước 1/1/2026 là PAXGUSDT giao ngay |
 | `docs/lib/` | Lightweight Charts 5.2.1 của TradingView, giấy phép Apache 2.0 |
-| `tools/thu.cjs` | Bộ thử trên Chrome, cỡ Samsung S24, 12 nhóm chạy song song, chừng một phút |
-| `tools/bieu-tuong.cjs` | Vẽ biểu tượng app |
+| `tools/thu.cjs` | Bộ thử trên Chrome, cỡ Samsung S24, 13 nhóm chạy song song, chừng một phút |
+| `tools/bieu-tuong.cjs` | Vẽ biểu tượng app (biểu tượng Bitcoin); đổi hình thì đặt tên tệp mới, điện thoại mới thay biểu tượng |
 
 ## Sửa và đưa lên
 

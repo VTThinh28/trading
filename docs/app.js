@@ -1038,13 +1038,15 @@ function lockChart(on) {
 /* ---------- nút auto: đưa biểu đồ về dạng mặc định như TradingView ---------- */
 let defRange = null;      // null: khung lúc mở trang; hoặc khoảng vừa bấm ở thanh dưới ('3m', '6m', 'ytd', '1y', '2y', 'all'; khung nhỏ: 'd1', 'd3', 'd7', 'd14', 'd30')
 let timeAuto = true;      // trục thời gian chưa bị phóng to, thu nhỏ hay kéo bằng tay kể từ lần về mặc định gần nhất
+let zoomed = false;       // đã phóng to, thu nhỏ (nến rộng, hẹp khác lúc mặc định); chỉ kéo đi chỗ khác thì vẫn là false
 let ptrDown = false, userAt = -1e9, progN = 0, lastTS = null;
 function afterFrames(n, fn) { const tick = () => (--n > 0 ? requestAnimationFrame(tick) : fn()); requestAnimationFrame(tick); }
 // trang tự đặt khung (không phải người dùng kéo). Thư viện áp khung ở lần vẽ kế tiếp, nên đánh dấu trong vài khung hình
 function setLR(r) { progN++; afterFrames(4, () => { progN--; }); chart.timeScale().setVisibleLogicalRange(r); }
 // đặt khung mặc định; đặt lại lần nữa khi trục giá đã đo lại bề rộng (trục giá rộng, hẹp đi làm lệch khung chừng nửa nến)
 function goDefault() {
-  const go = () => { if (defRange) rangeView(defRange); else initialRange(); };
+  const go = () => setLR(defLR());
+  zoomed = false;
   go(); afterFrames(3, () => { if (chart && V && timeAuto) go(); });
 }
 function priceAuto() {
@@ -1066,47 +1068,73 @@ function remeasureAxes(reframe) {
 }
 function syncAuto() { $('#bAuto').setAttribute('aria-pressed', String(!!chart && timeAuto && priceAuto())); syncPaneBtns(); }
 
-/* nút nhỏ ở góc dưới trục giá của từng ô.
-   "auto": hiện khi trục giá của ô bị kéo giãn, bấm thì riêng trục ô đó tự co giãn lại.
-   "Hiện tại" (chỉ ở ô giá, từ bản 1.6): hiện khi khung thời gian đã bị kéo về đoạn cũ, phóng to hay thu nhỏ (khung thời gian dùng chung cho
-   mọi ô), bấm thì cả biểu đồ về y như lúc mở app, ở nến mới nhất, kể cả khi trước đó đã bấm Tất cả hay 2 năm (nút auto thì giữ khoảng đã bấm). */
-const NOW_ICON = '<svg viewBox="0 0 14 14" aria-hidden="true"><path d="M3 3.2L6.8 7 3 10.8M10.8 3v8"/></svg>';
+/* nút của từng ô.
+   "auto" (góc dưới trục giá của ô): hiện khi trục giá của ô bị kéo giãn, riêng ô giá thì cả khi biểu đồ bị phóng to, thu nhỏ. Bấm thì lấy lại
+   hình dạng như cũ mà vẫn ở đoạn đang xem.
+   "»" về hiện tại (trong khung nến, góc dưới bên phải, như TradingView): hiện khi khung thời gian bị kéo về đoạn cũ, phóng to hay thu nhỏ. Bấm
+   thì cả biểu đồ về y như lúc mở app, ở nến mới nhất, kể cả khi trước đó đã bấm Tất cả hay 2 năm (nút auto ở thanh dưới thì giữ khoảng đã bấm).
+   Hai nút ở hai chỗ khác nhau, đừng để nút này chiếm chỗ nút kia (bản 1.6, 1.7 bị vậy, thầy phải nhắc). */
+const NOW_ICON = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.4 5L6.4 8l-3 3M7.6 2.9L12.7 8l-5.1 5.1"/></svg>';
 const RST_ICON = '<svg viewBox="0 0 14 14" aria-hidden="true"><path d="M2.7 7.2A4.4 4.4 0 1 0 4.1 3.9"/><path d="M2.3 1.9v2.8h2.8"/></svg>';
 function paneAuto(i) { try { return chart.priceScale('right', i).options().autoScale !== false; } catch (e) { return true; } }
 const paneName = P => P.key === 'price' ? 'ô giá' : P.key === 'rsi' ? 'ô RSI' : 'ô ' + MNAME[P.key];
 function resetPane(i) {
   if (!chart || !V) return;
+  boDau();
   try { chart.priceScale('right', i).applyOptions({ autoScale: true }); } catch (e) {}
-  remeasureAxes(false);
+  const re = i === 0 && zoomed;
+  if (re) unzoom();
+  remeasureAxes(re && timeAuto);
   syncAuto();
+}
+// lấy lại độ rộng nến mặc định, giữ nguyên đoạn đang xem (điểm giữa màn hình đứng yên); đoạn đó đã tới nến mới nhất thì về luôn dạng mặc định
+function unzoom() {
+  const r = chart.timeScale().getVisibleLogicalRange(), d = defLR(), dai = d.to - d.from, last = shown() - 1;
+  zoomed = false;
+  const from = r ? Math.max(-2, (r.from + r.to - dai) / 2) : d.from;
+  if (!r || r.to >= last || from + dai >= last) { timeAuto = true; goDefault(); return; }
+  const c = chart, go = () => setLR({ from, to: from + dai });
+  go(); afterFrames(3, () => { if (chart === c && V && !timeAuto && !zoomed && !ptrDown) go(); });   // đặt lại khi trục giá đã đo xong bề rộng, như goDefault
 }
 function syncPaneBtns() {
   const box = $('#rsts'), keep = [];
   if (chart && V) {
-    const ps = chart.panes(), wr = $('#wrap').getBoundingClientRect(), cr = $('#chart').getBoundingClientRect();
-    for (let i = 0; i < ps.length && i < PANES.length; i++) {
-      const now = i === 0 && !timeAuto;
-      if (!now && paneAuto(i)) continue;
-      const el = ps[i].getHTMLElement();
-      if (!el) continue;
-      const r = el.getBoundingClientRect(), P = PANES[i], id = now ? 'now' : String(i);
+    const ps = chart.panes(), wr = $('#wrap').getBoundingClientRect(), phai = Math.max(0, $('#chart').getBoundingClientRect().right - wr.right);
+    const nut = (id, lop, trong, bam) => {
       let b = box.querySelector(`[data-pane="${id}"]`);
       if (!b) {
         b = document.createElement('button');
-        b.type = 'button'; b.className = now ? 'rst now' : 'rst'; b.dataset.pane = id;
-        b.innerHTML = now ? '<span>Hiện tại</span>' + NOW_ICON : RST_ICON + '<span>auto</span>';
-        b.addEventListener('click', now ? () => { defRange = null; applyAuto(); } : () => resetPane(i));
+        b.type = 'button'; b.className = lop; b.dataset.pane = id; b.innerHTML = trong;
+        b.addEventListener('click', bam);
         box.append(b);
       }
-      b.title = now ? (R.on ? 'Về nến đang phát' : 'Về nến mới nhất, như lúc mở app') : `Đưa trục của ${paneName(P)} về tự co giãn vừa ô`;
-      b.setAttribute('aria-label', now ? 'Hiện tại: ' + b.title.toLowerCase() : 'Tự co giãn: ' + paneName(P));
-      b.style.right = Math.max(2, cr.right - wr.right + 4) + 'px';
-      b.style.top = Math.max(r.top - wr.top + 2, r.bottom - wr.top - (now ? 30 : 26)) + 'px';
       keep.push(b);
+      return b;
+    };
+    for (let i = 0; i < ps.length && i < PANES.length; i++) {
+      const el = ps[i].getHTMLElement();
+      if (!el) continue;
+      const r = el.getBoundingClientRect(), P = PANES[i], cho = (b, cao, x) => { b.style.right = x + 'px'; b.style.top = Math.max(r.top - wr.top + 2, r.bottom - wr.top - cao) + 'px'; };
+      if (i === 0 && !timeAuto) {
+        const b = nut('now', 'rst now', NOW_ICON, () => { defRange = null; applyAuto(); });
+        b.title = R.on ? 'Về nến đang phát' : 'Về nến mới nhất, như lúc mở app';
+        b.setAttribute('aria-label', 'Về hiện tại: ' + b.title.toLowerCase());
+        // 46px: chừa dải Impulse ở đáy ô giá. Đầu của mũi tên, đường đang chọn nằm ngay dưới nút thì nút nhích lên, để còn nắm kéo được đầu đó
+        const d = sel && byId(sel), S = chart.paneSize(0), dau = d && d.pane === 'price' && (d.type === 'arrow' || d.type === 'line') ? [xy(d.a, 'price'), xy(d.b, 'price')].filter(Boolean) : [];
+        let cao = 46;
+        while (cao < 180 && dau.some(q => q.x > S.width - 56 && q.y > S.height - cao - 18 && q.y < S.height - cao + 46)) cao += 44;
+        cho(b, cao, phai + trucGia() + 10);
+      }
+      if (paneAuto(i) && !(i === 0 && zoomed)) continue;
+      const b = nut(String(i), 'rst', RST_ICON + '<span>auto</span>', () => resetPane(i));
+      b.title = i === 0 ? 'Lấy lại hình dạng như cũ, vẫn ở đoạn đang xem' : `Đưa trục của ${paneName(P)} về tự co giãn vừa ô`;
+      b.setAttribute('aria-label', 'Tự co giãn: ' + paneName(P));
+      cho(b, 26, Math.max(2, phai + 4));
     }
   }
   for (const b of [...box.children]) if (!keep.includes(b)) b.remove();
 }
+function trucGia() { try { return chart.priceScale('right', 0).width(); } catch (e) { return 60; } }
 function applyAuto() {
   if (!chart || !V) return;
   boDau();
@@ -1118,8 +1146,9 @@ function onLR() {
   if (!chart) return;
   const ts = chart.timeScale(), cur = { bs: ts.options().barSpacing, ro: ts.scrollPosition() }, prev = lastTS;
   lastTS = cur;
-  if (progN > 0 || !timeAuto || !prev || !(ptrDown || performance.now() - userAt < 400)) return;
-  if (Math.abs(cur.bs - prev.bs) > 1e-6 * Math.max(1, prev.bs) || Math.abs(cur.ro - prev.ro) > 0.01) { timeAuto = false; syncAuto(); }
+  if (progN > 0 || !timeAuto && zoomed || !prev || !(ptrDown || performance.now() - userAt < 400)) return;
+  const z = Math.abs(cur.bs - prev.bs) > 1e-6 * Math.max(1, prev.bs);
+  if (z || timeAuto && Math.abs(cur.ro - prev.ro) > 0.01) { timeAuto = false; if (z) zoomed = true; syncAuto(); }
 }
 function build(keep, anchor) {
   const ts0 = chart && chart.timeScale();
@@ -1221,6 +1250,8 @@ function build(keep, anchor) {
     const last = shown() - 1;
     let r = Math.min(tToL(anchor.tR), last), l = tToL(anchor.tL), span = r - l;
     if (!(span >= 12 && span <= 2500)) { span = Math.min(defaultBars(), last + 1); l = r - span; }
+    const d = defLR();
+    if (!timeAuto) zoomed = Math.abs(r + 6 - l - (d.to - d.from)) > 2;   // giữ đúng những ngày đang xem thì ở khung mới nến có thể dày, thưa khác thường
     if (r < 12) { timeAuto = true; goDefault(); } else setLR({ from: l, to: r + 6 });   // đang xem đoạn cũ mà khung mới không có nến tới đó (khung nhỏ): về mặc định
   } else goDefault();
   chart.subscribeCrosshairMove(onCross);
@@ -1236,18 +1267,16 @@ function build(keep, anchor) {
   requestAnimationFrame(() => requestAnimationFrame(placeLegends));
 }
 function defaultBars() { const w = ($('#chart').clientWidth || 900) - 70; return Math.max(60, Math.floor(w / 7)); }
-function initialRange() {
-  const n = shown(), k = Math.min(defaultBars(), n + 2);
-  setLR({ from: n - k, to: n - 1 + 6 });
-}
 const NGAY = { d1: 1, d3: 3, d7: 7, d14: 14, d30: 30 };   // các khoảng của khung nhỏ, tính bằng ngày
-function rangeView(kind) {
-  const n = shown(), last = V.times[n - 1];
-  if (kind === 'all') { setLR({ from: -n * 0.012 - 2, to: n - 1 + n * 0.012 + 4 }); return; }
-  const d = dt(last), back = { '3m': 3, '6m': 6, '1y': 12, '2y': 24 }[kind], ng = NGAY[kind];
+// khung mặc định: như lúc mở app, hoặc khoảng vừa bấm ở thanh dưới
+function defLR() {
+  const n = shown(), kind = defRange;
+  if (!kind) return { from: n - Math.min(defaultBars(), n + 2), to: n - 1 + 6 };
+  if (kind === 'all') return { from: -n * 0.012 - 2, to: n - 1 + n * 0.012 + 4 };
+  const last = V.times[n - 1], d = dt(last), back = { '3m': 3, '6m': 6, '1y': 12, '2y': 24 }[kind], ng = NGAY[kind];
   const t0 = ng ? last - ng * DAY : kind === 'ytd' ? Date.UTC(d.y, 0, 1) / 1000 : Date.UTC(d.y, d.m - 1 - back, d.d) / 1000;
   const from = Math.max(-1, tToL(t0) - 0.5);
-  setLR({ from, to: n - 1 + Math.max(3, (n - 1 - from) * 0.03) });
+  return { from, to: n - 1 + Math.max(3, (n - 1 - from) * 0.03) };
 }
 // nút khoảng thời gian ở thanh dưới: đổi khung và lấy khung đó làm mặc định cho nút auto
 function setRange(kind) {
@@ -1562,7 +1591,7 @@ async function setTF(tf) {
 const VIEW = {};   // đoạn đang xem của từng mã trong lần mở trang này (không lưu qua lần tải lại); chưa có thì là khung mặc định
 function snapView() {
   const r = chart && !timeAuto ? chart.timeScale().getVisibleLogicalRange() : null;
-  return { defRange, lr: r ? { from: r.from, to: r.to } : null };
+  return { defRange, zoomed, lr: r ? { from: r.from, to: r.to } : null };
 }
 async function setSym(sym) {
   if (!V || !has(SYMS, sym)) return;
@@ -1581,7 +1610,7 @@ async function setSym(sym) {
   save();
   drawings = loadDrawings();
   const v = VIEW[sym] || { defRange: null, lr: null };
-  defRange = v.defRange; timeAuto = !v.lr;
+  defRange = v.defRange; timeAuto = !v.lr; zoomed = !!v.zoomed;
   setTool('cursor');
   syncTop(); setUpd();
   if (!$('#pSet').hidden) fillParams();
@@ -1651,6 +1680,7 @@ function syncRail() {
   nets.hidden = d ? ord : !['line', 'arrow', 'hline'].includes(tool);
   $$('#nets [data-w]').forEach(b => b.setAttribute('aria-pressed', String(Number(b.dataset.w) === (d ? d.w : but.w))));
   if (hid && !nets.hidden) nets.parentNode.scrollTop = 1e4;   // điện thoại nằm ngang: cột thấp, cuộn tới nhóm vừa hiện
+  syncPaneBtns();   // chọn, bỏ chọn hình: nút » né đầu của hình đang chọn
 }
 let but = { ...BUT };
 function setTool(t) {
