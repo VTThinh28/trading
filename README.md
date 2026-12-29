@@ -6,7 +6,9 @@ Nến 5 phút, 25 phút, 1 giờ, ngày, tuần, tháng (những khung Dr. Elder
 
 Khung ngày, tuần, tháng hiện từ 1/1/2024 (`START` trong `app.js`); nến cũ hơn vẫn nằm trong dữ liệu để chỉ báo khởi động, hình vẽ nằm trọn trước mốc đó vẫn được giữ, chỉ không vẽ ra.
 
-**Lệnh phân kỳ MACD** (chỉ BTC khung ngày): hàm `phanKy` tìm chỗ đủ luật, app gắn nhãn MUA, BÁN ở nến vào lệnh, chấm số 1, 2, 3 ở nến chạm TP1, TP2, TP3, chấm SL hoặc hòa vốn nếu lệnh kết thúc ở đó, nét đứt nối hai đỉnh (hai đáy) ở ô giá và ô MACD; dòng Lệnh ở chú thích ghi đang chờ, đang giữ, SL, các mốc TP còn chờ, và nhắc dời SL về giá vào khi chạm TP2. Phần trăm chốt ở mỗi mốc nằm ở `PK.tp`. Bấm vào nhãn thì kể lại lệnh đó. Nhãn nhạt có dấu hỏi là nến hôm nay chưa đóng. Sáu bước của luật ghi ở mục 1 bảng Hướng dẫn và ở chú thích đầu hàm `phanKy`; thông số nằm ở hằng `PK`, không theo bảng Thông số.
+**Lệnh phân kỳ MACD** (chỉ BTC khung ngày): hàm `phanKy` tìm chỗ đủ luật, app gắn nhãn MUA, BÁN ở nến vào lệnh, chấm SL ở nến chạm SL, nét đứt màu cam nối hai đỉnh (hai đáy) ở ô giá và ô MACD; dòng Lệnh ở chú thích ghi đang chờ, đang giữ, SL, và nhắc dời SL về giá vào khi chạm TP2. Phần trăm chốt ở mỗi mốc nằm ở `PK.tp`. Bấm vào nhãn thì kể lại lệnh đó. Nhãn nhạt có dấu hỏi là nến hôm nay chưa đóng. Sáu bước của luật ghi ở mục 1 bảng Hướng dẫn và ở chú thích đầu hàm `phanKy`; thông số nằm ở hằng `PK`, không theo bảng Thông số.
+
+**Bảng ATR** (`bangNoi`, cờ `show.tp`): bảng nhỏ ở góc trên bên phải ô giá, mã nào, khung nào cũng có, ghi giá ở ±1, ±2, ±3 ATR của nến đang chỉ (không chỉ thì nến mới nhất) để đặt TP. Đang giữ lệnh phân kỳ thì ghi ba giá TP đã lấy ở nến vào lệnh, kèm phần trăm chốt, mốc chạm rồi có dấu ✓. Bảng nằm nổi bên phải, các dòng chú thích chảy quanh nó; trục giá tự chừa chỗ để nến mới không nằm khuất dưới bảng (`autoscaleInfo`).
 
 ## Giá mới lấy ở đâu
 
@@ -26,7 +28,7 @@ Khung ngày, tuần, tháng hiện từ 1/1/2024 (`START` trong `app.js`); nến
 | `docs/cai-dat.js`, `sw.js`, `manifest.webmanifest` | Cài lên màn hình chính, mở khi mất mạng, lên bản mới |
 | `docs/data/` | Nến gốc tới lúc đóng gói. Vàng trước 1/1/2026 là PAXGUSDT giao ngay |
 | `docs/lib/` | Lightweight Charts 5.2.1 của TradingView, giấy phép Apache 2.0 |
-| `tools/thu.cjs` | Bộ thử trên Chrome, cỡ Samsung S24, 15 nhóm chạy song song; máy yếu thì chia vài lượt, mỗi lượt vài nhóm. Chạy riêng từng phần được: nhóm 14 (chọn ngày, đường MACD) `PHAN=bang,chay,khung,dem,laptop,duong`, nhóm 15 (lệnh phân kỳ) `PHAN=laptop,dienThoai,phatLai,chay` |
+| `tools/thu.cjs` | Bộ thử trên Chrome, cỡ Samsung S24, 16 nhóm chạy song song; máy yếu thì chia vài lượt, mỗi lượt vài nhóm. Chạy riêng từng phần được: nhóm 14 (chọn ngày, đường MACD) `PHAN=bang,chay,khung,dem,laptop,duong`, nhóm 15 (lệnh phân kỳ) `PHAN=laptop,dienThoai,phatLai,chay`, nhóm 16 (bảng ATR) `PHAN=dung,nam,lap,batTat` |
 | `tools/bieu-tuong.cjs` | Vẽ biểu tượng app (biểu tượng Bitcoin); đổi hình thì đặt tên tệp mới, điện thoại mới thay biểu tượng |
 
 ## Sửa và đưa lên

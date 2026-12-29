@@ -150,6 +150,7 @@
   <button class="mi" role="menuitemcheckbox" aria-checked="true" data-show="sma"><span class="ck"><svg viewBox="0 0 12 12"><path d="M2.5 6.2l2.3 2.3 4.7-5"/></svg></span>Đường trung bình SMA<span class="pv" data-pv="sma"></span></button>
   <button class="mi" role="menuitemcheckbox" aria-checked="true" data-show="vol"><span class="ck"><svg viewBox="0 0 12 12"><path d="M2.5 6.2l2.3 2.3 4.7-5"/></svg></span>Khối lượng</button>
   <button class="mi" role="menuitemcheckbox" aria-checked="true" data-show="atr"><span class="ck"><svg viewBox="0 0 12 12"><path d="M2.5 6.2l2.3 2.3 4.7-5"/></svg></span>Kênh ATR (Elder)<span class="pv" data-pv="atr"></span></button>
+  <button class="mi" role="menuitemcheckbox" aria-checked="true" data-show="tp"><span class="ck"><svg viewBox="0 0 12 12"><path d="M2.5 6.2l2.3 2.3 4.7-5"/></svg></span>Bảng ATR để đặt TP<span class="pv">±1 ±2 ±3</span></button>
   <button class="mi" role="menuitemcheckbox" aria-checked="true" data-show="e13"><span class="ck"><svg viewBox="0 0 12 12"><path d="M2.5 6.2l2.3 2.3 4.7-5"/></svg></span>EMA 13 (Elder)</button>
   <button class="mi" role="menuitemcheckbox" aria-checked="true" data-show="imp"><span class="ck"><svg viewBox="0 0 12 12"><path d="M2.5 6.2l2.3 2.3 4.7-5"/></svg></span>Impulse (Elder)</button>
   <button class="mi" role="menuitemcheckbox" aria-checked="true" data-show="dots"><span class="ck"><svg viewBox="0 0 12 12"><path d="M2.5 6.2l2.3 2.3 4.7-5"/></svg></span>Chấm SL (stop loss)<span class="pv" data-pv="dots"></span></button>
@@ -237,6 +238,9 @@
         <label class="pck"><input type="checkbox" data-c="atr">Kênh</label><input id="p_c0" data-r="atr" type="number" min="2" max="400" inputmode="numeric" aria-label="Kênh ATR, độ dài EMA"><input id="p_c1" data-r="atr" type="number" min="1" max="400" inputmode="numeric" aria-label="Kênh ATR, độ dài ATR"><span class="pfix" data-r="atr">±1 ±2 ±3</span>
         <label class="pck"><input type="checkbox" data-c="dots">Chấm SL</label><span class="pfix" data-r="dots">đóng cửa</span><input id="p_d1" data-r="dots" type="number" min="1" max="400" inputmode="numeric" aria-label="Chấm SL, độ dài ATR"><input id="p_d0" data-r="dots" type="number" min="0.1" max="10" step="0.1" inputmode="decimal" aria-label="Chấm SL, hệ số nhân ATR">
       </div>
+      <div class="pchk">
+        <label><input type="checkbox" data-c="tp">Bảng giá ±1, ±2, ±3 ATR để đặt TP</label>
+      </div>
       <div class="prow" data-r="dots">
         <label for="p_side">Chấm SL cho</label>
         <select id="p_side"><option value="short">Lệnh bán (SL đỏ trên giá)</option><option value="long">Lệnh mua (SL xanh dưới giá)</option><option value="both">Cả hai</option></select>
@@ -278,16 +282,16 @@
   <details class="gm">
     <summary><h4>Lệnh phân kỳ MACD</h4><svg class="i mt" viewBox="0 0 20 20" aria-hidden="true"><path d="M5.5 8L10 12.5 14.5 8"/></svg></summary>
     <div class="gb">
-    <p>BTC khung <b>1D</b>: chỗ nào đủ luật thì app tự gắn nhãn <b>MUA</b>, <b>BÁN</b> ở nến vào lệnh, chấm <b>1</b>, <b>2</b>, <b>3</b> ở nến chạm TP1, TP2, TP3, chấm <b>SL</b> hoặc <b>hòa vốn</b> nếu lệnh kết thúc ở đó, nét đứt nối hai đỉnh (hai đáy) ở ô giá và ô MACD. Bấm vào nhãn thì hiện giá vào, SL, ngày chạm từng TP, cả lệnh lời hay lỗ bao nhiêu phần trăm (chưa trừ phí).</p>
+    <p>BTC khung <b>1D</b>: chỗ nào đủ luật thì app tự gắn nhãn <b>MUA</b>, <b>BÁN</b> ở nến vào lệnh, chấm <b>SL</b> ở nến chạm SL, nét đứt màu cam nối hai đỉnh (hai đáy) ở ô giá và ô MACD. Bấm vào nhãn thì hiện giá vào, SL, ngày chạm từng TP, cả lệnh lời hay lỗ bao nhiêu phần trăm (chưa trừ phí).</p>
     <ol>
       <li>Cột MACD 12·26·9 phân kỳ với giá đóng cửa: hai đỉnh (hai đáy) cột cách nhau 20 tới 40 nến, ở giữa cột có qua mức 0.</li>
       <li>Cột sau không quá nửa cột trước.</li>
       <li>Đường MACD cũng phân kỳ.</li>
       <li>Nến ngày đóng cửa mà cột vừa ngắn lại thì vào. Nến tuần này đang đỏ thì chưa mua, đang xanh lá thì chưa bán: chờ hết màu đó, tối đa 10 nến.</li>
       <li>SL ở chấm SL, cách giá vào 2 lần ATR 26, đặt ngay lúc vào, không nới. Giá chạm TP2 thì dời SL về giá vào.</li>
-      <li>Chốt lời làm ba phần, ở kênh ATR phía bên kia: TP1 là đường 1 ATR, chốt 20%; TP2 là đường 2 ATR, chốt 50%; TP3 là đường 3 ATR, chốt 30%. Ba giá này lấy một lần ở nến vào lệnh rồi để yên.</li>
+      <li>Chốt lời làm ba phần, ở kênh ATR phía bên kia: TP1 là đường 1 ATR, chốt 20%; TP2 là đường 2 ATR, chốt 50%; TP3 là đường 3 ATR, chốt 30%. Ba giá này lấy một lần ở nến vào lệnh rồi để yên, bảng ATR ở góc trên bên phải ghi sẵn.</li>
     </ol>
-    <p>Dòng <b>Lệnh</b> ở chú thích ghi đang chờ, đang giữ lệnh nào, SL và các mốc TP còn chờ. Nhãn nhạt có dấu hỏi là nến hôm nay chưa đóng, còn đổi theo giá; 7 giờ sáng đóng nến mới chắc. Nến tuần ở đây là nến đang chạy, còn dải màu ở đáy ô giá là nến tuần đã đóng, nên hai màu có khi khác nhau. Ẩn, hiện ở menu <b>Chỉ báo</b>.</p>
+    <p>Dòng <b>Lệnh</b> ở chú thích ghi đang chờ hay đang giữ lệnh nào, SL ở đâu. Nhãn nhạt có dấu hỏi là nến hôm nay chưa đóng, còn đổi theo giá; 7 giờ sáng đóng nến mới chắc. Nến tuần ở đây là nến đang chạy, còn dải màu ở đáy ô giá là nến tuần đã đóng, nên hai màu có khi khác nhau. Ẩn, hiện ở menu <b>Chỉ báo</b>.</p>
     <p id="helpPk" hidden></p>
     </div>
   </details>
@@ -372,9 +376,10 @@
   <details class="gm">
     <summary><h4>Kênh ATR và chấm SL (theo Elder)</h4><svg class="i mt" viewBox="0 0 20 20" aria-hidden="true"><path d="M5.5 8L10 12.5 14.5 8"/></svg></summary>
     <div class="gb">
-    <p>Kênh vẽ lại chỉ báo Entry_SL_TP trên TradingView: đường tím là EMA 26 của giá đóng cửa; ba đường xanh phía trên và ba đường đỏ phía dưới cách EMA 1, 2 và 3 lần ATR 13 (biên độ dao động thật trung bình, làm trơn kiểu Wilder như TradingView). Theo Elder, giữa EMA 13 và EMA 26 là vùng giá trị, nơi nên tìm điểm vào lệnh theo xu hướng; giá chạm ±2 ATR là đã đi xa, ±3 ATR là vùng cực đoan, giá ít khi vượt qua và ở lâu. Dòng chú thích <b>Kênh ATR</b> ghi giá của từng mức ở nến đang chạm giữ.</p>
+    <p>Kênh vẽ lại chỉ báo Entry_SL_TP trên TradingView: đường tím là EMA 26 của giá đóng cửa; ba đường xanh phía trên và ba đường đỏ phía dưới cách EMA 1, 2 và 3 lần ATR 13 (biên độ dao động thật trung bình, làm trơn kiểu Wilder như TradingView). Theo Elder, giữa EMA 13 và EMA 26 là vùng giá trị, nơi nên tìm điểm vào lệnh theo xu hướng; giá chạm ±2 ATR là đã đi xa, ±3 ATR là vùng cực đoan, giá ít khi vượt qua và ở lâu.</p>
+    <p><b>Bảng ATR</b> ở góc trên bên phải ghi giá ở ±1, ±2, ±3 ATR để đặt TP: cột <b>TP mua</b> là ba mức phía trên, cột <b>TP bán</b> là ba mức phía dưới. Số tính theo nến mới nhất, đang chỉ vào nến nào thì theo nến đó. Lúc đang giữ lệnh phân kỳ, bảng ghi ba giá TP của lệnh đó, lấy ở nến vào lệnh nên không đổi nữa, kèm phần trăm chốt ở mỗi TP; TP nào chạm rồi thì mờ đi, có dấu ✓. Ẩn, hiện bảng trong menu <b>Chỉ báo</b>.</p>
     <p>Chấm đỏ trên giá là mức cắt lỗ (SL) gợi ý cho lệnh bán: giá đóng cửa nến trước cộng 2 lần ATR 26. Trong <b>Thông số</b> có thể đổi sang chấm xanh dưới giá cho lệnh mua (đóng cửa nến trước trừ 2 ATR) hoặc hiện cả hai. SL đặt ngoài biên dao động thường ngày như vậy thì ít bị nhiễu quét.</p>
-    <p>Mỗi dòng chú thích trên ô giá (Entry, Impulse, kênh ATR, EMA 13, chấm SL, SMA, khối lượng) có nút con mắt để ẩn lớp đó. Impulse, kênh ATR, EMA 13 và chấm SL ẩn rồi thì dòng vẫn còn, chữ mờ, bấm con mắt lần nữa để hiện lại; Entry, SMA, khối lượng ẩn rồi thì bật lại trong menu <b>Chỉ báo</b> hoặc bảng <b>Thông số</b>. Nút mũi tên nhỏ cạnh tên mã ở dòng đầu thu gọn chú thích cho thoáng biểu đồ, chỉ giữ dòng giá và dòng Impulse; bấm lần nữa để mở đủ các dòng. App nhớ lựa chọn này.</p>
+    <p>Mỗi dòng chú thích trên ô giá (Entry, Impulse, kênh ATR, EMA 13, chấm SL, SMA, khối lượng) có nút con mắt để ẩn lớp đó. Impulse, kênh ATR, EMA 13 và chấm SL ẩn rồi thì dòng vẫn còn, chữ mờ, bấm con mắt lần nữa để hiện lại; Entry, SMA, khối lượng ẩn rồi thì bật lại trong menu <b>Chỉ báo</b> hoặc bảng <b>Thông số</b>. Trên điện thoại chỗ hẹp nên không có con mắt, ẩn hiện đều trong menu <b>Chỉ báo</b>. Nút mũi tên nhỏ cạnh tên mã ở dòng đầu thu gọn chú thích cho thoáng biểu đồ, chỉ giữ dòng giá và dòng Impulse; bấm lần nữa để mở đủ các dòng. App nhớ lựa chọn này.</p>
     </div>
   </details>
   <details class="gm">
@@ -417,7 +422,7 @@
     <p>Chọn Đường thẳng, Mũi tên hoặc Đường ngang ở cột trái, rồi bấm điểm đầu và điểm cuối (hoặc kéo) trên ô giá, ô MACD hay ô RSI. Mũi tên ghi số nến giữa hai đầu, nhãn đặt ở đuôi mũi tên. Cầm nút vẽ lên thì lúc nào cũng là nét mảnh nhất, màu cam. Muốn nét to hơn thì bấm một trong bốn nút ở cuối cột trái, trước hoặc sau khi vẽ; chỉ hình đó đổi, lần vẽ sau lại về nét mảnh. Lúc đang vẽ hoặc kéo, mỗi đầu mũi tên có một đường nét đứt dọc chạy qua mọi ô để so với nến, MACD, RSI cùng ngày: ngày của nến ghi ở trục thời gian, các số của nến đó ghi ở chú thích. Chạm vào hình để chọn: thanh nhỏ phía trên cho đổi màu hoặc xóa, bốn nút ở cột trái đổi nét; hình đang chọn thì kéo được. Lỡ tay thì bấm <b>Hoàn tác</b> ở cột trái. Nút nam châm làm điểm vẽ bám vào giá mở, cao, thấp, đóng; trên MACD và RSI thì bám vào giá trị chỉ báo. Hình vẽ, lệnh và thông số lưu ngay trong điện thoại này, không chung với bản trên máy tính.</p>
     </div>
   </details>
-  <p class="src">Dữ liệu: Binance Futures, hợp đồng vĩnh cửu BTCUSDT và XAUUSDT (trên TradingView là BTCUSDT.P, XAUUSDT.P); riêng vàng trước 1/1/2026 là PAXGUSDT giao ngay của Binance. Khi máy không vào được Binance Futures, app tạm lấy nến đã đóng từ kho dữ liệu công khai của Binance (data.binance.vision) và giá giao ngay BTCUSDT, XAUTUSDT cho các nến kho chưa có. Giá của mã đang xem lấy lúc: <span id="helpAsOf">…</span> (giờ Việt Nam). Nến tính theo giờ UTC, nên nến ngày mở lúc 7:00 sáng giờ Việt Nam; nến tuần mở thứ Hai, nến tháng mở ngày 1, như trên Binance; nến 5 phút, 25 phút, 1 giờ thì ghi giờ Việt Nam. Biểu đồ vẽ bằng thư viện Lightweight Charts™ của <a href="https://www.tradingview.com/" target="_blank" rel="noopener">TradingView</a>. Phiên bản 2.1.</p>
+  <p class="src">Dữ liệu: Binance Futures, hợp đồng vĩnh cửu BTCUSDT và XAUUSDT (trên TradingView là BTCUSDT.P, XAUUSDT.P); riêng vàng trước 1/1/2026 là PAXGUSDT giao ngay của Binance. Khi máy không vào được Binance Futures, app tạm lấy nến đã đóng từ kho dữ liệu công khai của Binance (data.binance.vision) và giá giao ngay BTCUSDT, XAUTUSDT cho các nến kho chưa có. Giá của mã đang xem lấy lúc: <span id="helpAsOf">…</span> (giờ Việt Nam). Nến tính theo giờ UTC, nên nến ngày mở lúc 7:00 sáng giờ Việt Nam; nến tuần mở thứ Hai, nến tháng mở ngày 1, như trên Binance; nến 5 phút, 25 phút, 1 giờ thì ghi giờ Việt Nam. Biểu đồ vẽ bằng thư viện Lightweight Charts™ của <a href="https://www.tradingview.com/" target="_blank" rel="noopener">TradingView</a>. Phiên bản 2.2.</p>
 </div>
 
 <script src="lib/lightweight-charts-5.2.1.js"></script>
