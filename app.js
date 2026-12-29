@@ -867,8 +867,9 @@ function paintPkNhan(ctx, size) {   // nhãn MUA, BÁN có mũi nhọn chỉ và
     const x = xOf(e.x), tren = pkTren(e), d = tren ? -1 : 1, col = e.out === 'SL' ? C.down : C.up;
     let y = e.x >= 0 && e.x <= j && thay(x) ? yOf(e.x, tren) : null;
     if (y == null) continue;
-    for (const q of pkO) if (q.d === d && Math.abs(x - q.x) < q.w / 2 + (w >= 3 ? 14 : 4) && Math.abs(y + d * 15 - q.y) < 15 + PILL_H / 2) y = q.y + d * PILL_H / 2;   // chạm SL ngay sau khi vào: chấm nằm ngoài nhãn, khỏi đè nhau
-    if (w >= 3) pill(ctx, e.out, x, y + d * 21, rgba(C.bg, .8), col, 'center');   // nến mảnh quá thì chỉ còn chấm
+    const chu = w >= 3, q = pkO.find(q => q.e === e);   // nến mảnh quá thì chỉ còn chấm, không chữ
+    if (q && q.d === d && Math.abs(x - q.x) < q.w / 2 + (chu ? 14 : 4) && Math.abs(y + d * (chu ? 17 : 7) - q.y) < (chu ? 14 : 4) + PILL_H / 2) y = q.y + d * PILL_H / 2;   // chạm SL ngay sau khi vào: chấm nằm ngoài nhãn của chính lệnh đó, khỏi đè nhau
+    if (chu) pill(ctx, e.out, x, y + d * 21, rgba(C.bg, .8), col, 'center');
     ctx.fillStyle = col; ctx.beginPath(); ctx.arc(x, y + d * 7, 3.5, 0, Math.PI * 2); ctx.fill();
   }
 }
