@@ -47,8 +47,9 @@ const BUT = { color: 'amber', w: 1 };
 const SIDES = ['short', 'long', 'both'];
 const EL = { f: 13, s: 26, mp: [12, 26, 9] };   // Elder: Impulse = EMA 13 và cột MACD 12·26·9 cùng chiều; xu hướng khung lớn = độ dốc EMA 26
 // Lệnh phân kỳ MACD: luật thầy chốt ngày 29/12/2026, chỉ BTC khung ngày, thông số cố định (không theo bảng Thông số). xa: hai đỉnh (đáy) cột cách
-// nhau mấy nến; nua: cột sau không quá mấy phần cột trước; cho: chờ nến tuần tối đa mấy nến; sl: mấy lần ATR 26; chot: đường kênh thứ mấy (ATR 13)
-const PK = { xa: [20, 40], nua: .5, cho: 10, sl: 2, chot: 2, atr: 13, atrSl: 26 };
+// nhau mấy nến; nua: cột sau không quá mấy phần cột trước; cho: chờ nến tuần tối đa mấy nến; sl: mấy lần ATR 26; tp: các mốc chốt lời, mỗi mốc là
+// [đường kênh thứ mấy (ATR 13), mấy phần trăm của lệnh]; ve: chạm mốc ở đường kênh này rồi thì dời SL về giá vào
+const PK = { xa: [20, 40], nua: .5, cho: 10, sl: 2, tp: [[1, 20], [2, 50], [3, 30]], ve: 2, atr: 13, atrSl: 26 };
 const KEY = 'btcusdt-binance-chart:v1';    // bản lưu tới bản 18 (một bộ dùng chung cho hai mã); hình vẽ vẫn lưu dưới khóa này
 const KEY2 = 'btcusdt-binance-chart:v2';   // từ bản 19: { v: 2, def, sym, magnet, per: { btc: {phần riêng}, xau: {phần riêng} } }
 const DEFV = 2;   // đời của bộ mặc định DEF.show. Bản lưu có def nhỏ hơn thì các chỉ báo đang bật được đưa về mặc định mới một lần, thông số giữ nguyên
@@ -335,10 +336,11 @@ function enStats(en, D) {   // kết quả các lệnh khớp từ START (nến 
    2. Cột hC không quá nửa cột hA. 3. Đường MACD ở đợt sau cũng nông hơn đợt trước.
    4. Nến t đóng cửa mà cột vừa ngắn lại (đáy cột, đáy giá không quá 4 nến trước) thì đủ phân kỳ. Impulse của nến TUẦN ĐANG CHẠY, tính với giá đóng cửa của
       nến đó, đỏ thì chưa mua, xanh lá thì chưa bán: chờ, tối đa 10 nến; trong lúc chờ mà cột dài hơn cả cột trước thì bỏ. Vào ở giá đóng cửa nến i.
-   5. SL cách giá vào 2 ATR 26 (đúng chỗ chấm SL của nến kế tiếp), đứng yên. 6. Chốt hết ở EMA 26 ± 2 ATR 13 của nến liền trước.
-      Nến chạm cả SL lẫn mức chốt thì tính là SL.
-   ds: từng chỗ đủ phân kỳ từ START { ch, A, C (nến của giá), hA, hC (nến của cột), t, i vào, E, S, x kết thúc, X giá ra, out, bo nến thôi chờ }, −1 là chưa có;
-   lv[j]: ở nến j đang nói tới chỗ thứ mấy (−1: không có); tu[j]: Impulse của nến tuần đang chạy; ke(j): mức chốt mua, bán dùng cho nến kế tiếp nến j. */
+   5. SL cách giá vào 2 ATR 26 (đúng chỗ chấm SL của nến kế tiếp). 6. Chốt 20%, 50%, 30% ở EMA 26 ± 1, 2, 3 ATR 13, ba giá lấy một lần ở nến vào lệnh
+      rồi để yên. Chạm TP2 thì từ nến sau SL về giá vào. Nến chạm cả SL lẫn mốc chốt thì tính là SL. Mốc nằm sai phía giá vào thì bỏ, phần của nó dồn cho mốc sau.
+   ds: từng chỗ đủ phân kỳ từ START { ch, A, C (nến của giá), hA, hC (nến của cột), t, i vào, E, S, tp: [{ k đường kênh, p phần trăm, g giá, j nến chạm }],
+   x kết thúc, X giá ra của phần cuối, out (TP, SL, hòa vốn), bo nến thôi chờ }, −1 là chưa có;
+   lv[j]: ở nến j đang nói tới chỗ thứ mấy (−1: không có); tu[j]: Impulse của nến tuần đang chạy. */
 function phanKy(D) {   // D: nến ngày của BTC
   const N = D.N, c = D.c, M = macd(c, EL.mp), e26 = ema(c, EL.s), aK = atrW(D, PK.atr), aS = atrW(D, PK.atrSl), ds = [];
   const thap = (f, a, b) => { let k = Math.max(0, a); for (let q = k + 1; q <= b; q++) if (f(q) < f(k)) k = q; return k; };   // nến có số thấp nhất, bằng nhau thì lấy nến trước
@@ -370,11 +372,11 @@ function phanKy(D) {   // D: nến ngày của BTC
       if (hA < 0) continue;
       cu = C;
       if (D.t[t] < START || h(hC) / h(hA) > PK.nua || !(m(thap(m, s, t)) > m(thap(m, d.a, d.b + 1)))) continue;
-      ds.push({ ch, A: thap(g, hA - 3, hA + 3), C, hA, hC, t, i: -1, E: NaN, S: NaN, x: -1, X: NaN, out: '', bo: -1 });
+      ds.push({ ch, A: thap(g, hA - 3, hA + 3), C, hA, hC, t, i: -1, E: NaN, S: NaN, tp: [], x: -1, X: NaN, out: '', bo: -1 });
     }
   }
   ds.sort((a, b) => a.t - b.t);
-  const lv = new Int32Array(N).fill(-1), ke = (j, ch) => e26[j] + ch * PK.chot * aK[j];
+  const lv = new Int32Array(N).fill(-1);
   ds.forEach((e, k) => {
     const { ch, t } = e;
     for (let j = t; j < N && e.i < 0 && e.bo < 0; j++) {
@@ -382,16 +384,18 @@ function phanKy(D) {   // D: nến ngày của BTC
       else if (tu[j] !== -ch && tu[j] !== 2) e.i = j;
     }
     if (e.i >= 0) {
-      e.E = c[e.i]; e.S = e.E - ch * PK.sl * aS[e.i];
-      for (let j = e.i + 1; j < N; j++) {
-        if (ch > 0 ? D.l[j] <= e.S : D.h[j] >= e.S) { e.x = j; e.out = 'SL'; e.X = ch > 0 ? Math.min(D.o[j], e.S) : Math.max(D.o[j], e.S); break; }
-        const q = ke(j - 1, ch);
-        if (ch * (q - e.E) > 0 && (ch > 0 ? D.h[j] >= q : D.l[j] <= q)) { e.x = j; e.out = 'chốt'; e.X = q; break; }
+      const { i } = e, E = e.E = c[i];
+      let p = 0, z = 0, s = e.S = E - ch * PK.sl * aS[i];   // s: SL đang dùng; z: mốc kế tiếp
+      for (const [k, q] of PK.tp) { const g = e26[i] + ch * k * aK[i]; p += q; if (ch * (g - E) > 0) { e.tp.push({ k, p, g, j: -1 }); p = 0; } }
+      for (let j = i + 1; j < N && e.x < 0; j++) {
+        if (ch > 0 ? D.l[j] <= s : D.h[j] >= s) { e.x = j; e.out = s === e.S ? 'SL' : 'hòa vốn'; e.X = ch > 0 ? Math.min(D.o[j], s) : Math.max(D.o[j], s); break; }
+        for (; z < e.tp.length && (ch > 0 ? D.h[j] >= e.tp[z].g : D.l[j] <= e.tp[z].g); z++) { e.tp[z].j = j; if (e.tp[z].k >= PK.ve) s = E; }
+        if (z && z === e.tp.length) { e.x = j; e.out = 'TP'; e.X = e.tp[z - 1].g; }
       }
     }
     for (let j = t, z = e.x >= 0 ? e.x : e.bo >= 0 ? e.bo - 1 : N - 1; j <= z; j++) lv[j] = k;
   });
-  return { ds, lv, tu, ke };
+  return { ds, lv, tu };
 }
 function macd(c, p) {
   const a = ema(c, p[0]), b = ema(c, p[1]), N = c.length, m = new Float64Array(N), h = new Float64Array(N);
@@ -789,7 +793,8 @@ function paintImp(ctx, size) {
 const coPk = () => !!V && S.show.pk && !!V.raw.pk;
 const pkBo = (e, j) => e.bo >= 0 && e.bo <= j;   // tới nến j thì đã thôi chờ, không vào lệnh
 const pkTam = e => V.D.forming && e.i === V.D.N - 1;   // vào ở nến đang chạy: chưa đóng nến nên chưa chắc
-const pkTren = e => (e.out !== 'SL') === (e.ch > 0);   // chấm ở nến kết thúc nằm trên hay dưới nến
+const pkCham = (e, j) => e.tp.filter(m => m.j >= 0 && m.j <= j);   // các mốc chốt đã chạm tính tới nến j
+const pkSL = (e, j) => pkCham(e, j).some(m => m.k >= PK.ve) ? e.E : e.S;   // SL phải để từ sau nến j
 let pkO = [];   // các nhãn đang thấy { e, x, y, w }, để biết bấm trúng nhãn nào
 let lgO = [0, 0];   // chú thích ô giá che tới đâu (phải, dưới); chỉ đo lúc không trỏ nến nào, để trục giá khỏi nhảy theo chữ của chú thích
 const lgDo = () => { const e = LG[0].el; return e.offsetHeight ? [e.offsetLeft + e.offsetWidth, e.offsetTop + e.offsetHeight] : [0, 0]; };
@@ -813,13 +818,18 @@ class PkLayer {
     if (lg && crossI == null) lgO = lgDo();
     const i0 = Math.max(0, a), i1 = Math.min(b, shown() - 1), f = S.log ? Math.log : x => x;
     const them = (j, tren, cao) => { const i = j - V.st; if (i >= i0 && i <= i1) nhan.push({ p: f(pkGia(j, tren)), tren, cao, t0: x0 + i * w - 22 < lgO[0] ? lgO[1] + 2 : 1 }); };
-    for (const e of V.raw.pk.ds) { if (e.i >= 0) them(e.i, e.ch < 0, 9 + PILL_H); if (e.x >= 0) them(e.x, pkTren(e), (w >= 3 ? 22 + PILL_H / 2 : 11) + (e.out === 'SL' && (e.x - e.i) * w < 34 ? 9 + PILL_H : 0)); }
+    for (const e of V.raw.pk.ds) {
+      if (e.i >= 0) them(e.i, e.ch < 0, 9 + PILL_H);
+      let n = 0, t = -99;   // hai mốc chạm sát ngày nhau thì chấm xếp chồng ra xa nến
+      for (const m of e.tp) if (m.j >= 0) { n = (m.j - t) * w < 2 * pkR(w) ? n + 1 : 0; t = m.j; them(t, e.ch > 0, 5 + 2 * pkR(w) * (n + 1)); }
+      if (e.x >= 0 && e.out !== 'TP') them(e.x, e.ch < 0, (w >= 3 ? 22 + PILL_H / 2 : 11) + ((e.x - e.i) * w < 20 + pkNua(e) ? 9 + PILL_H : 0));
+    }
     if (!nhan.length || h1 < 40) return null;
     let lo = Infinity, hi = -Infinity;   // khoảng giá của mọi thứ đang vẽ ở ô giá
     for (const k of GIA) for (let i = i0, A = V.arr[k]; i <= i1; i++) { const q = A[i], u = q.high || q.value, v = q.low || q.value; if (u > hi) hi = u; if (v < lo) lo = v; }
     lo = f(lo); hi = f(hi);
     for (let l = 0; l < 2; l++) for (const { p, tren, cao, t0 } of nhan) {   // đầu trên của nhãn không cao hơn t0, đầu dưới không thấp hơn dải Impulse; ô thấp quá thì thôi, đừng ép nến dẹp lép
-      const r = Math.min(.42, (t0 + (tren ? cao : -4) - T) / h1), z = tren ? 0 : Math.min(.35, (impDai().length * 12 + 1 + cao - B) / h1);
+      const r = Math.min(.46, (t0 + (tren ? cao : -4) - T) / h1), z = tren ? 0 : Math.min(.35, (impDai().length * 12 + 1 + cao - B) / h1);
       if (r > 0) hi = Math.max(hi, (p - r * lo) / (1 - r));
       if (z > 0) lo = Math.min(lo, (p - z * hi) / (1 - z));
     }
@@ -827,6 +837,8 @@ class PkLayer {
   }
   hitTest(x, y) { return this.key === 'price' && tool === 'cursor' && !R.picking && pkTrung(x, y) ? { externalId: 'pk', zOrder: 'top', cursorStyle: 'pointer' } : null; }
 }
+const pkNua = e => e.out === 'SL' ? 14 : 30;   // nửa bề ngang của chữ ở nến kết thúc (SL, hòa vốn)
+const pkR = w => w >= 3 ? 7 : 3.5;   // bán kính chấm TP: nến mảnh quá thì chỉ còn chấm nhỏ, không số
 const pkTrung = (x, y, d = 5 * TOUCH) => pkO.find(q => Math.abs(x - q.x) <= q.w / 2 + d && Math.abs(y - q.y) <= PILL_H / 2 + d);
 function paintPk(ctx, size, key) {
   const Q = chart && coPk() ? paneBy(key) : null, x0 = Q ? xOfL(0) : null;
@@ -844,7 +856,7 @@ function paintPk(ctx, size, key) {
   }
   ctx.setLineDash([]);
 }
-function paintPkNhan(ctx, size) {   // nhãn MUA, BÁN có mũi nhọn chỉ vào nến vào lệnh (nến đang chạy thì nhạt, có dấu hỏi); chấm chốt hoặc SL ở nến kết thúc
+function paintPkNhan(ctx, size) {   // nhãn MUA, BÁN có mũi nhọn chỉ vào nến vào lệnh (nến đang chạy thì nhạt, có dấu hỏi); chấm số 1, 2, 3 ở nến chạm TP; chấm SL hoặc hòa vốn ở nến kết thúc
   pkO = [];
   const x0 = chart && coPk() ? xOfL(0) : null;
   if (x0 == null) return;
@@ -864,23 +876,46 @@ function paintPkNhan(ctx, size) {   // nhãn MUA, BÁN có mũi nhọn chỉ và
     pkO.push({ e, x: xn, y: yn, w: r, d });
   }
   for (const e of vao) {
-    const x = xOf(e.x), tren = pkTren(e), d = tren ? -1 : 1, col = e.out === 'SL' ? C.down : C.up;
+    const r = pkR(w), dau = [];   // TP: mua thì nằm trên nến, bán thì dưới nến
+    for (const m of pkCham(e, j)) {
+      const x = xOf(m.j), d = -e.ch;
+      let y = thay(x) ? yOf(m.j, d < 0) : null;
+      if (y == null) continue;
+      y += d * (4 + r);
+      for (const q of dau) if (Math.abs(x - q.x) < 2 * r && d * (y - q.y) < 2 * r) y = q.y + d * 2 * r;   // đè lên chấm trước thì xếp ra ngoài nó
+      dau.push({ x, y });
+      ctx.fillStyle = C.up; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+      if (w >= 3) { ctx.font = '700 10px ' + FONT; ctx.fillStyle = '#ffffff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(m.k, x, y + .5); }
+    }
+    if (e.out === 'TP') continue;
+    const x = xOf(e.x), tren = e.ch < 0, d = tren ? -1 : 1, col = e.out === 'SL' ? C.down : C.mute;
     let y = e.x >= 0 && e.x <= j && thay(x) ? yOf(e.x, tren) : null;
     if (y == null) continue;
     const chu = w >= 3, q = pkO.find(q => q.e === e);   // nến mảnh quá thì chỉ còn chấm, không chữ
-    if (q && q.d === d && Math.abs(x - q.x) < q.w / 2 + (chu ? 14 : 4) && Math.abs(y + d * (chu ? 17 : 7) - q.y) < (chu ? 14 : 4) + PILL_H / 2) y = q.y + d * PILL_H / 2;   // chạm SL ngay sau khi vào: chấm nằm ngoài nhãn của chính lệnh đó, khỏi đè nhau
+    if (q && q.d === d && Math.abs(x - q.x) < q.w / 2 + (chu ? pkNua(e) : 4) && Math.abs(y + d * (chu ? 17 : 7) - q.y) < (chu ? 14 : 4) + PILL_H / 2) y = q.y + d * PILL_H / 2;   // chạm SL ngay sau khi vào: chấm nằm ngoài nhãn của chính lệnh đó, khỏi đè nhau
     if (chu) pill(ctx, e.out, x, y + d * 21, rgba(C.bg, .8), col, 'center');
     ctx.fillStyle = col; ctx.beginPath(); ctx.arc(x, y + d * 7, 3.5, 0, Math.PI * 2); ctx.fill();
   }
 }
-const pkLoi = e => e.ch * (e.X - e.E) / e.E;   // lời (lỗ) tính theo phần trăm giá vào, chưa trừ phí
+const pkLoi = e => {   // lời (lỗ) của cả lệnh, cộng từng phần đã chốt, tính theo phần trăm giá vào, chưa trừ phí
+  let con = 100, x = 0;
+  for (const m of e.tp) if (m.j >= 0) { con -= m.p; x += m.p * (m.g - e.E); }
+  return e.ch * (x + con * (e.X - e.E)) / 100 / e.E;
+};
 function pkKe(e) {   // bấm vào nhãn MUA, BÁN: kể lại lệnh đó
-  const D = V.D, xong = e.x >= 0 && e.x - V.st < shown(), l = pkLoi(e);
-  return `${e.ch > 0 ? 'Mua' : 'Bán'} ${dmy(D.t[e.i])} ở ${fmtL(e.E)}, SL ${fmtL(e.S)}` + (pkTam(e) ? '. Nến chưa đóng, chưa chắc.' : xong ? `. ${e.out === 'SL' ? 'Chạm SL' : 'Chốt'} ${dmy(D.t[e.x])} ở ${fmtL(e.X)}, ${l > 0 ? 'lời' : 'lỗ'} ${fmt(Math.abs(l * 100), 1)}%.` : '. Đang giữ.');
+  const D = V.D, j = V.st + shown() - 1, l = pkLoi(e), ngay = k => { const p = dt(D.t[k]); return `${p.d}/${p.m}`; };
+  let dau = `${e.ch > 0 ? 'Mua' : 'Bán'} ${dmy(D.t[e.i])} ở ${fmtL(e.E)}, SL ${fmtL(e.S)}.`;
+  if (pkTam(e)) return dau + ' Nến chưa đóng, chưa chắc.';
+  const tp = pkCham(e, j).map(m => `TP${m.k} ${ngay(m.j)} ở ${fmtL(m.g)}`);
+  if (tp.length) dau += ` ${tp.join(', ')}.`;
+  if (e.x < 0 || e.x > j) return dau + (pkSL(e, j) === e.S ? ' Đang giữ.' : ' Đang giữ, SL đã về giá vào.');
+  if (e.out !== 'TP') dau += ` ${e.out === 'SL' ? 'Chạm SL' : 'Phần còn lại về giá vào'} ${ngay(e.x)}.`;
+  return `${dau} Cả lệnh ${l > 0 ? 'lời' : 'lỗ'} ${fmt(Math.abs(l * 100), 1)}%.`;
 }
-function pkNoi(j, b, s) {   // dòng Lệnh ở nến j: vào, đang giữ, vừa xong, đang chờ, hay chưa có gì
-  const { ds, lv, tu, ke } = V.raw.pk, D = V.D, e = lv[j] < 0 ? null : ds[lv[j]], chay = D.forming && j === D.N - 1;
-  const so = (nhan, x, cls) => [mk('span', 'k', nhan), mk('em', cls, fmtL(x))];
+function pkNoi(j, b, s, t) {   // dòng Lệnh ở nến j: vào, đang giữ, vừa xong, đang chờ, hay chưa có gì
+  const { ds, lv, tu } = V.raw.pk, D = V.D, e = lv[j] < 0 ? null : ds[lv[j]], chay = D.forming && j === D.N - 1;
+  const so = (nhan, x, cls) => [mk('span', 'k', nhan + '\u00a0'), mk('em', cls, fmtL(x))];   // dấu cách không ngắt: xuống dòng thì nhãn đi cùng số
+  t.replaceChildren();
   b.className = e ? e.ch > 0 ? 'pos' : 'neg' : '';
   b.parentNode.classList.toggle('trong', !e);   // chưa có gì thì màn hẹp cất dòng này cho đỡ che nến
   if (!e) {
@@ -897,16 +932,23 @@ function pkNoi(j, b, s) {   // dòng Lệnh ở nến j: vào, đang giữ, vừ
     const k = mk('span', 'k'), tuan = `tuần còn ${IM_TEN[tu[j]]}`;   // chữ mang lớp x thì màn hẹp cất đi cho vừa một dòng
     if (chay && j === e.t) k.append('nếu đóng nến như lúc này', mk('span', 'x', '; nến ' + tuan)); else k.append(mk('span', 'x', 'nến '), tuan + (con ? `, chờ thêm ${con} nến` : `, đã đủ ${PK.cho} nến`));
     s.replaceChildren(k);
-  } else if (j === e.i) {
+    return;
+  }
+  const cham = pkCham(e, j), moi = cham.filter(m => m.j === j), sl = pkSL(e, j);   // moi: mốc vừa chạm ở nến này
+  if (j !== e.x && !(chay && j === e.i)) t.append(...e.tp.slice(cham.length).flatMap(m => [' ', ...so('TP' + m.k, m.g, 'c-chu')]));   // các mốc còn chờ; màn hẹp thì xuống dòng thành một cụm
+  if (j === e.i) {
     b.textContent = mui + (chay ? `${Ten} nếu đóng nến như lúc này` : `${Ten} ${fmtL(e.E)}`);
-    s.replaceChildren(...so('SL ', e.S, 'c-chd'), ...(chay ? [] : so(' chốt ', ke(j, e.ch), 'c-chu')));
+    s.replaceChildren(...so('SL', e.S, 'c-chd'));
   } else if (j === e.x) {
     const l = pkLoi(e);
-    b.textContent = mui + (e.out === 'SL' ? `${Ten} chạm SL ` : `Chốt ${ten} `) + fmtL(e.X);
+    b.textContent = mui + (e.out === 'TP' ? `Chạm TP${moi.at(-1).k}, xong lệnh ${ten}` : `${Ten} ${e.out === 'SL' ? 'chạm SL' : 'về giá vào'} ${fmtL(e.X)}`);
     s.replaceChildren(mk('em', l > 0 ? 'pos' : 'neg', `${l > 0 ? 'lời' : 'lỗ'} ${fmt(Math.abs(l * 100), 1)}%`));
+  } else if (moi.length) {
+    b.textContent = `${mui}Chạm TP${moi.at(-1).k}, chốt ${moi.reduce((x, m) => x + m.p, 0)}%`;
+    s.replaceChildren(...so(moi.some(m => m.k >= PK.ve) ? 'dời SL về' : 'SL', sl, 'c-chd'));
   } else {
     b.textContent = `${mui}Giữ ${ten} ${fmtL(e.E)}`;
-    s.replaceChildren(...so('SL ', e.S, 'c-chd'), ...so(' chốt ', ke(j - 1, e.ch), 'c-chu'));
+    s.replaceChildren(...so('SL', sl, 'c-chd'));
   }
 }
 function syncPk() {   // Hướng dẫn: kết quả của luật trên BTC khung ngày, đang xem mã nào, khung nào cũng vậy
@@ -1567,9 +1609,9 @@ function makeLegends(panes) {
       };
       let r;
       // Lệnh phân kỳ (chỉ BTC khung ngày) đứng ngay dưới dòng giá
-      let pB = null, pS = null;
+      let pB = null, pS = null, pT = null;
       if (V.raw.pk) {
-        if ((r = ov('pk', 'lệnh phân kỳ', 'Lệnh', '', false, 'keep pk'))) { pB = mk('b'); pS = mk('span'); r.append(pB, pS); }
+        if ((r = ov('pk', 'lệnh phân kỳ', 'Lệnh', '', false, 'keep pk'))) { pB = mk('b'); pS = mk('span'); pT = mk('span'); r.append(pB, pS, pT); }
         else el.lastChild.classList.add('trong');   // đang ẩn: màn hẹp khỏi giữ dòng mờ, bật lại trong menu Chỉ báo
       }
       // Entry theo Elder đứng ngay dưới dòng giá: kế hoạch của nến đang trỏ (chờ mua, chờ bán ở đâu, SL, TP) hoặc lý do đứng ngoài
@@ -1633,7 +1675,7 @@ function makeLegends(panes) {
         if (v) { v.textContent = D.v[j] ? fmt(D.v[j], 0) + unit : '–'; v.className = cls; }
         if (s1) { const a = V.raw.sma1[j], b = V.raw.sma2[j]; s1.textContent = a === a ? fmtP(a) : '–'; s2.textContent = b === b ? fmtP(b) : '–'; }
         if (ch) { const e = V.raw.ce[j], a = V.raw.ca[j]; for (const k of CH) ch[k].textContent = e === e && a === a ? fmtLv(e + k * a) : '–'; ch.a.textContent = fmtL(a); }
-        if (pB) pkNoi(j, pB, pS);
+        if (pB) pkNoi(j, pB, pS, pT);
         if (iC) {
           for (const x of iC) { const m = V.raw[x.k][j]; x.sq.style.background = m === 2 ? 'transparent' : C.im[m]; x.ten.textContent = IM_TEN[m]; }
           iV.textContent = impCam(iC.map(x => V.raw[x.k][j]));
