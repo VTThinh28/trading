@@ -642,14 +642,14 @@ async function traLoi(C, cua, route) {
 
       const muc = () => p.evaluate(() => [...document.querySelectorAll('#pInd [data-show]')].filter(b => b.offsetHeight).map(b => b.dataset.show).join(' '));
       await p.tap('#bInd'); await cho(150); dung('Chỉ báo: chỉ thấy thứ đang bật, thứ tắt nằm trong nhóm thu gọn', (await muc()) === 'm rsi atr e13 imp dots' && await thay(p, '#indGap'), await muc());
-      await p.tap('#indGap'); await cho(150); dung('mở nhóm đang tắt', (await muc()) === 'm rsi atr e13 imp dots f s sma vol en' && await vua(), await muc()); await p.tap('#pInd [data-show=sma]'); await cho(250); dung('bật một thứ: dòng đứng yên, không nhảy chỗ', (await muc()) === 'm rsi atr e13 imp dots f s sma vol en');
-      await p.keyboard.press('Escape'); await p.tap('#bInd'); await cho(150); dung('mở lại: thứ vừa bật lên nhóm trên, nhóm đang tắt vẫn mở như lần trước', (await muc()) === 'm rsi sma atr e13 imp dots f s vol en', await muc()); await p.tap('#pInd [data-show=sma]'); await cho(150); await p.tap('#indGap'); await p.keyboard.press('Escape');
+      await p.tap('#indGap'); await cho(150); dung('mở nhóm đang tắt', (await muc()) === 'm rsi atr e13 imp dots f s ml sma vol en' && await vua(), await muc()); await p.tap('#pInd [data-show=sma]'); await cho(250); dung('bật một thứ: dòng đứng yên, không nhảy chỗ', (await muc()) === 'm rsi atr e13 imp dots f s ml sma vol en');
+      await p.keyboard.press('Escape'); await p.tap('#bInd'); await cho(150); dung('mở lại: thứ vừa bật lên nhóm trên, nhóm đang tắt vẫn mở như lần trước', (await muc()) === 'm rsi sma atr e13 imp dots f s ml vol en', await muc()); await p.tap('#pInd [data-show=sma]'); await cho(150); await p.tap('#indGap'); await p.keyboard.press('Escape');
 
       await p.tap('#bHelp'); await cho(200); const hd = () => p.evaluate(() => [document.querySelectorAll('#pHelp details').length, document.querySelectorAll('#pHelp details[open]').length, document.querySelector('#pHelp .gaph').textContent].join(' ')); await chup(p, '37-huong-dan-moi');
-      dung('Hướng dẫn: lúc đầu chỉ có các đề mục', (await hd()) === '17 0 Mở hết', await hd()); const ve = p.locator('#pHelp details:has(h4:text-is("Vẽ"))'); await ve.locator('summary').scrollIntoViewIfNeeded(); await ve.locator('summary').tap(); await cho(900); await chup(p, '38-huong-dan-ve');
-      dung('bấm một đề mục ở cuối: chỉ mục đó mở, tự cuộn cho thấy', (await hd()).startsWith('17 1') && await ve.evaluate(d => { const r = d.querySelector('p').getBoundingClientRect(), s = d.querySelector('summary').getBoundingClientRect(), q = d.closest('.pop').getBoundingClientRect(), h = d.closest('.pop').querySelector('.hhead').getBoundingClientRect(); return r.top >= q.top && s.top >= h.bottom - 1 && Math.min(r.bottom, q.bottom) - r.top > Math.min(200, r.height - 2); }));
-      dung('Hướng dẫn: mục nào cũng có số thứ tự, đếm từ 1, không còn mục Xoay ngang', await p.evaluate(() => { const h = document.querySelector('#pHelp'), g = [...h.querySelectorAll('details.gm')]; return getComputedStyle(h).counterReset === 'muc 0' && g.length === 17 && g.every(d => d.parentNode === h && getComputedStyle(d).counterIncrement === 'muc 1' && getComputedStyle(d.querySelector('h4'), '::before').content === 'counter(muc) "."') && !/xoay ngang/i.test(h.textContent); }));
-      await p.tap('#pHelp .gaph'); await cho(150); const g0 = await hd(); await p.tap('#pHelp .gaph'); await cho(150); const g1 = await hd(); await p.tap('#pHelp .gaph'); await cho(100); dung('Hướng dẫn: Thu gọn hết, Mở hết', g0 === '17 0 Mở hết' && g1 === '17 17 Thu gọn hết' && (await hd()) === '17 0 Mở hết', g0 + ' | ' + g1); await p.tap('#hClose');
+      dung('Hướng dẫn: lúc đầu chỉ có các đề mục', (await hd()) === '18 0 Mở hết', await hd()); const ve = p.locator('#pHelp details:has(h4:text-is("Vẽ"))'); await ve.locator('summary').scrollIntoViewIfNeeded(); await ve.locator('summary').tap(); await cho(900); await chup(p, '38-huong-dan-ve');
+      dung('bấm một đề mục ở cuối: chỉ mục đó mở, tự cuộn cho thấy', (await hd()).startsWith('18 1') && await ve.evaluate(d => { const r = d.querySelector('p').getBoundingClientRect(), s = d.querySelector('summary').getBoundingClientRect(), q = d.closest('.pop').getBoundingClientRect(), h = d.closest('.pop').querySelector('.hhead').getBoundingClientRect(); return r.top >= q.top && s.top >= h.bottom - 1 && Math.min(r.bottom, q.bottom) - r.top > Math.min(200, r.height - 2); }));
+      dung('Hướng dẫn: mục nào cũng có số thứ tự, đếm từ 1, không còn mục Xoay ngang', await p.evaluate(() => { const h = document.querySelector('#pHelp'), g = [...h.querySelectorAll('details.gm')]; return getComputedStyle(h).counterReset === 'muc 0' && g.length === 18 && g.every(d => d.parentNode === h && getComputedStyle(d).counterIncrement === 'muc 1' && getComputedStyle(d.querySelector('h4'), '::before').content === 'counter(muc) "."') && !/xoay ngang/i.test(h.textContent); }));
+      await p.tap('#pHelp .gaph'); await cho(150); const g0 = await hd(); await p.tap('#pHelp .gaph'); await cho(150); const g1 = await hd(); await p.tap('#pHelp .gaph'); await cho(100); dung('Hướng dẫn: Thu gọn hết, Mở hết', g0 === '18 0 Mở hết' && g1 === '18 18 Thu gọn hết' && (await hd()) === '18 0 Mở hết', g0 + ' | ' + g1); await p.tap('#hClose');
       dung('Hướng dẫn ghi đúng số phiên bản với bản trong máy', await p.evaluate(async () => { const sw = await (await fetch('sw.js')).text(); return document.querySelector('#pHelp .src').textContent.includes('Phiên bản ' + sw.match(/BAN = 'trading-([\d.]+)'/)[1] + '.'); }));
       // dòng mời cài đang hiện thì thanh công cụ nằm ở số lẻ
       await p.addStyleTag({ content: '.hdr{margin-top:42.4px}' }); await cho(200); const cho2 = []; for (const [n, b] of [['#bSet', '#pSet'], ['#bHelp', '#pHelp'], ['#bInd', '#pInd']]) { await p.tap(n); await cho(200); cho2.push(await p.evaluate(([n, b]) => { const r = document.querySelector(n).getBoundingClientRect(), q = document.querySelector(b).getBoundingClientRect(); return q.top >= r.bottom && q.bottom <= innerHeight; }, [n, b])); await p.keyboard.press('Escape'); await cho(100); }
@@ -849,7 +849,190 @@ async function traLoi(C, cua, route) {
     await Promise.all([chinh(), khung(), toi(), laptop(), hinh()]);
   };
 
-  await Promise.all([nhom1, nhom2, nhom3, nhom4, nhom5, nhom6, nhom7, nhom8, nhom9, nhom10, nhom11, nhom12, nhom13].filter(f => !CHI.length || CHI.includes(f.name.slice(4))).map(f => f().catch(e => dung(f.name + ' chạy hết', false, e.message.split('\n')[0]))));
+  /* 14. từ bản 1.9: chọn ngày trên lịch thì biểu đồ chạy tới nến của ngày đó; đường MACD vẽ thêm trên các cột */
+  const nhom14 = async () => {
+    const LAP = { viewport: { width: 1440, height: 860 }, deviceScaleFactor: 1, isMobile: false, hasTouch: false, userAgent: undefined }, T0 = Date.UTC(2023, 0, 1) / 1000;
+    const ng = (y, m, d) => Date.UTC(y, m - 1, d) / 1000, chi = d => (d - T0) / DAY, gan = (a, b, d) => Math.abs(a - b) <= d, tuan = d => d - ((Math.floor(d / DAY) + 3) % 7) * DAY;
+    const mo = async (o = {}, kho = {}, now) => {
+      const C = choGia(); if (now) C.now = now;
+      const [c, p] = await moi(C, { viewport: { width: 384, height: 832 }, ...o }), bam = s => o.hasTouch === false ? p.click(s) : p.tap(s);
+      await c.addInitScript(k => {
+        localStorage.setItem('trading-app:an-dong-cai', '1'); for (const x in k) if (localStorage.getItem(x) === null) localStorage.setItem(x, k[x]);
+        let L; Object.defineProperty(window, 'LightweightCharts', { configurable: true, get: () => L, set: v => { L = { ...v, createChart: (...a) => (window.__bd = v.createChart(...a)) }; } });
+      }, kho);
+      if (now) await p.clock.install({ time: now * 1000 });
+      await p.goto(URL0); await xong(p); await cho(700);
+      const lich = async () => { await bam('#bNgay'); await cho(120); };
+      const moThang = async (y, m) => { await p.selectOption('#nNam', String(y)); await p.selectOption('#nThang', String(m)); };
+      const o1 = d => `#nO button[data-d="${d}"]`, chon = async (y, m, d) => { await lich(); await moThang(y, m); await bam(o1(ng(y, m, d))); await cho(650); };
+      const xem = () => p.evaluate(() => { const t = __bd.timeScale(), r = t.getVisibleLogicalRange(); return { rong: t.options().barSpacing, tu: r.from, den: r.to, giua: (r.from + r.to) / 2 }; });
+      const doi = async tf => { await bam(`[data-tf="${tf}"]`); await cho1(p, t => document.querySelector(`[data-tf="${t}"]`).getAttribute('aria-pressed') === 'true' && document.querySelector('#load').hidden, tf, 12000); await cho(650); };
+      // vạch đứt dọc màu xanh của ngày đã chọn, đo trên ảnh chụp (trình duyệt giả lập vẽ biểu đồ ở độ nét 1x nên màu hơi nhòe): số ô có vạch ở cột của nến thứ i (null: tìm ở mọi cột), và nền đen của nhãn ngày ở trục thời gian
+      const vach = async i => {
+        const x = i == null ? null : await p.evaluate(i => __bd.timeScale().logicalToCoordinate(i), i), anh = (await p.locator('#chart').screenshot()).toString('base64');
+        return p.evaluate(async ([anh, x]) => {
+          const im = await createImageBitmap(await (await fetch('data:image/png;base64,' + anh)).blob()), cv = new OffscreenCanvas(im.width, im.height), g = cv.getContext('2d'); g.drawImage(im, 0, 0);
+          const R = document.querySelector('#chart').getBoundingClientRect(), k = im.width / R.width, o = [...document.querySelectorAll('#chart tr')].map(r => r.getBoundingClientRect()).filter(r => r.height > 20), toi = matchMedia('(prefers-color-scheme: dark)').matches;
+          let so = 0, nhan = 0; const W = __bd.timeScale().width();
+          o.forEach((r, h) => {
+            let nhat = 0;
+            for (let q = Math.round((x == null ? 2 : x - 2) * k); q <= (x == null ? W - 2 : x + 2) * k; q++) {
+              const d = g.getImageData(q, Math.round((r.top - R.top) * k), 1, Math.round(r.height * k)).data; let n = 0, dai = 0, den = 0;
+              for (let j = 0; j <= d.length; j += 4) {
+                if (j < d.length && d[j + 2] > 150 && d[j + 2] - d[j] > 60) dai++; else { if (dai >= 3 * k && dai <= 7 * k) n++; dai = 0; }
+                if (j < d.length && (toi ? d[j] < 62 && d[j + 2] > 60 && d[j + 2] < 85 : d[j] < 40 && d[j + 1] < 45 && d[j + 2] < 60)) den++;
+              }
+              nhat = Math.max(nhat, h === o.length - 1 ? den / (d.length / 4) : n / (r.height / 9));
+            }
+            if (h === o.length - 1) nhan = nhat; else if (nhat > .35) so++;
+          });
+          return so + (nhan > .5 ? ' nhãn' : '');
+        }, [anh, x]);
+      };
+      const dong = async (d, s = 'BTCUSDT') => (await giaDong(p)) === so(nen(C, s, d)[4]), auto = async () => (await p.getAttribute('#bAuto', 'aria-pressed')) === 'true', ve = p.locator('.rst.now');
+      return { C, c, p, bam, lich, moThang, chon, o1, xem, doi, vach, dong, auto, ve, keo: o.hasTouch === false ? null : await keoVoi(c, p) };
+    };
+    const kin = p => p.evaluate(() => { const r = document.querySelector('#pNgay').getBoundingClientRect(); return r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight; });
+    const homVN = C => ngay(C.now + 7 * 3600);
+
+    // nút, bảng lịch
+    const bang = async () => {
+      const { C, c, p, lich, moThang, o1, doi } = await mo(), kq = [];
+      for (const tf of ['1d', '1h', '25m', '5m']) {
+        if (tf !== '1d') await doi(tf);
+        for (const w of [340, 360, 384, 412]) { await p.setViewportSize({ width: w, height: 832 }); await cho(200); const x = await p.evaluate(() => { const b = [...document.querySelectorAll('.bot .tb')].filter(e => e.offsetParent && !e.closest('.kh')), kh = document.querySelector('.kh'), o = [kh, ...b].map(e => e.getBoundingClientRect()), n = document.querySelector('#bNgay').getBoundingClientRect(); return o.every((r, i) => !i || r.left >= o[i - 1].right - .5) && o[o.length - 1].right <= innerWidth && n.width >= 28 && n.height >= 24 && (innerWidth < 360 || kh.scrollWidth <= kh.clientWidth); }); if (!x) kq.push(tf + ' ' + w); }
+      }
+      dung('nút lịch: khung nào, máy nào cũng đủ chỗ ở thanh dưới, không đè nút khác, không phải cuộn', !kq.length, kq.join(', ') || undefined); await p.setViewportSize({ width: 384, height: 832 }); await cho(300); await doi('1d');
+      await lich(); const nay = homVN(C), d = new Date(nay * 1000); await chup(p, '59-lich');
+      const dau = await p.evaluate(() => ({ nam: nNam.value, thang: nThang.value, namCo: [...nNam.options].map(o => o.value).join(' '), nay: [...document.querySelectorAll('#nO [aria-current]')].map(b => b.dataset.d).join(), nut: [...document.querySelectorAll('#nO button')].filter(b => getComputedStyle(b).visibility !== 'hidden').map(b => { const r = b.getBoundingClientRect(); return Math.min(r.width, r.height); }).sort((a, b) => a - b)[0] }));
+      dung('mở lịch: nằm gọn trong màn hình, đúng tháng này, có đánh dấu hôm nay, ô ngày đủ to để chạm', await kin(p) && dau.nam === String(d.getUTCFullYear()) && dau.thang === String(d.getUTCMonth() + 1) && dau.nay === String(nay) && dau.nut >= 36, JSON.stringify(dau));
+      // đi lùi từng tháng tới 1/2023: mỗi tháng đủ ngày, đúng thứ, ngày sau hôm nay không bấm được
+      const sai = await p.evaluate(({ nay, T0 }) => {
+        const hong = []; let n = 0;
+        for (;;) {
+          const y = +nNam.value, m = +nThang.value, b = [...document.querySelectorAll('#nO button')], hien = b.filter(e => e.style.visibility !== 'hidden'); n++;
+          if (b.length !== 42 || hien.length !== new Date(Date.UTC(y, m, 0)).getUTCDate()) hong.push(`${m}/${y}: ${hien.length} ngày`);
+          b.forEach((e, i) => { const t = +e.dataset.d, q = new Date(t * 1000); if (e.style.visibility === 'hidden') return; if ((q.getUTCDay() + 6) % 7 !== i % 7 || q.getUTCMonth() + 1 !== m || +e.textContent !== q.getUTCDate() || e.disabled !== (t > nay || t < T0)) hong.push(q.toISOString().slice(0, 10)); });
+          if (nTruoc.disabled) return { hong, n, cuoi: m + '/' + y }; if (n > 200) return { hong: ['không dừng'] }; nTruoc.click();
+        }
+      }, { nay, T0 });
+      dung('lùi từng tháng tới 1/2023 thì dừng: tháng nào cũng đủ ngày, đúng cột thứ, ngày chưa tới thì mờ', !sai.hong.length && sai.cuoi === '1/2023' && sai.n === (d.getUTCFullYear() - 2023) * 12 + d.getUTCMonth() + 1, JSON.stringify(sai));
+      const cao1 = await p.evaluate(() => pNgay.getBoundingClientRect().height); await p.tap('#nSau'); await moThang(2025, 12); await p.tap('#nSau'); const s = await p.evaluate(() => nThang.value + '/' + nNam.value + ' ' + pNgay.getBoundingClientRect().height); dung('nút tháng sau qua được năm mới, bảng không đổi chiều cao', s === '1/2026 ' + cao1, s);
+      await p.selectOption('#nNam', String(d.getUTCFullYear())); await p.selectOption('#nThang', String(d.getUTCMonth() + 1)); dung('tháng này: nút tháng sau tắt', await p.locator('#nSau').isDisabled());
+      await p.keyboard.press('Escape'); await cho(120); const dong1 = !(await p.locator('#pNgay').isVisible()); await lich(); await p.touchscreen.tap(200, 200); await cho(150); const dong2 = !(await p.locator('#pNgay').isVisible()); await lich(); await p.tap('#bNgay'); await cho(150); dung('đóng lịch: nút Quay lại, chạm ra ngoài, bấm lại nút', dong1 && dong2 && !(await p.locator('#pNgay').isVisible()));
+      // nằm ngang
+      await p.setViewportSize({ width: 832, height: 384 }); await cho(600); await lich(); await chup(p, '60-lich-nam-ngang'); dung('điện thoại nằm ngang: lịch vẫn trọn trong màn hình', await kin(p) && await p.locator('#nNay').isVisible()); await p.keyboard.press('Escape');
+      sach('nhóm 14, bảng lịch', p); await c.close();
+    };
+
+    // chạy tới ngày, vạch đánh dấu
+    const chay = async () => {
+      const { C, c, p, bam, lich, moThang, chon, o1, xem, vach, dong, auto, ve, keo } = await mo(), v0 = await xem(), hom = ngay(C.now), A = ng(2025, 8, 14), a = chi(A);
+      dung('mới mở app: không có vạch', (await vach()) === '0');
+      await chon(2025, 8, 14); let v = await xem(); await chup(p, '61-toi-14-8-2025');
+      dung('chọn 14/8/2025: lịch đóng, nến ngày đó vào giữa màn hình, nến dày như cũ', !(await p.locator('#pNgay').isVisible()) && gan(v.giua, a, .6) && gan(v.rong, v0.rong, v0.rong * .02), [v.giua, a, v.rong, v0.rong].join(' '));
+      dung('vạch đứt dọc đúng nến đó, qua cả ba ô, có nhãn ngày; chú thích là số của ngày đó; có nút » để về', (await vach(a)) === '3 nhãn' && await dong(A) && !(await auto()) && (await ve.count()) === 1 && (await p.locator('.rst:not(.now)').count()) === 0, await vach(a));
+      C.buoc += 7; await cho(3800); dung('giá vẫn chạy: khung đứng yên, vạch và số của ngày đó giữ nguyên', gan((await xem()).tu, v.tu, 1e-6) && await dong(A) && (await vach(a)) === '3 nhãn');
+      await keo(200, 330, 120, 331); await cho(1200); dung('kéo qua một chút: vạch đi theo nến', !gan((await xem()).giua, a, 3) && (await vach(a)) === '3 nhãn' && await dong(A));
+      for (let i = 0; i < 4; i++) await keo(285, 330, 50, 331); await cho(1300); const xa = await xem(); dung('kéo đi xa: chú thích về nến mới nhất', xa.tu > a && await dong(hom), xa.tu.toFixed(0)); for (let i = 0; i < 9 && (v = await xem()).tu > a - 8; i++) { await keo(70, 330, 200, 331); await cho(700); } await cho(500); v = await xem(); dung('kéo về lại: còn thấy vạch và số của ngày đó', v.tu < a && v.den > a && (await vach(a)) === '3 nhãn' && await dong(A), [v.tu, v.den].map(Math.round).join(' '));
+      await lich(); const st = await p.evaluate(() => nThang.value + '/' + nNam.value + ' ' + [...document.querySelectorAll('#nO [aria-pressed=true]')].map(b => b.textContent).join()); await p.keyboard.press('Escape'); dung('mở lại lịch: đúng tháng đó, ngày đang đánh dấu được tô', st === '8/2025 14', st);
+      await p.touchscreen.tap(200, 300); await cho(300); dung('chạm vào biểu đồ: vạch mất, chú thích về nến mới nhất, khung đứng yên', (await vach()) === '0' && await dong(hom) && gan((await xem()).tu, v.tu, 1e-6), await vach());
+      await lich(); const st2 = await p.evaluate(() => nThang.value + '/' + nNam.value); await p.keyboard.press('Escape'); const gi = new Date((T0 + Math.round((v.tu + v.den) / 2) * DAY) * 1000); dung('không có vạch: lịch mở ở tháng đang xem', st2 === (gi.getUTCMonth() + 1) + '/' + gi.getUTCFullYear(), st2);
+      await ve.tap(); await cho(500); v = await xem(); dung('bấm »: về nến mới nhất', await auto() && gan(v.den, v0.den, .05));
+      // ngày gần đây, hôm nay, ngày đầu tiên
+      const g = hom - 8 * DAY, gd = new Date(g * 1000); await chon(gd.getUTCFullYear(), gd.getUTCMonth() + 1, gd.getUTCDate()); v = await xem(); dung('chọn ngày cách đây 8 hôm: vẫn ở khung mặc định, không lòi khoảng trống, có vạch', await auto() && gan(v.den, v0.den, .05) && gan(v.tu, v0.tu, .05) && (await vach(chi(g))) === '3 nhãn' && await dong(g), await vach(chi(g)));
+      await bam('#bAuto'); await cho(400); dung('bấm auto: vạch mất', (await vach()) === '0' && await dong(hom));
+      await chon(2023, 1, 1); v = await xem(); await chup(p, '62-ngay-dau-tien'); dung('chọn 1/1/2023: tới nến đầu tiên, không để trống quá mép trái', gan(v.tu, -2, .05) && gan(v.rong, v0.rong, v0.rong * .02) && (await vach(0)) === '3 nhãn' && await dong(T0), v.tu);
+      await lich(); await bam('#nNay'); await cho(600); v = await xem(); dung('bấm Hôm nay: về nến mới nhất, không vạch', await auto() && gan(v.den, v0.den, .05) && (await vach()) === '0' && await dong(hom));
+      // đang xem rộng quá: nến mảnh như sợi chỉ thì lấy lại độ dày lúc mở app; đang phóng to thì giữ
+      for (const r of ['2y', 'all']) { await bam(`[data-range="${r}"]`); await cho(400); await chon(2024, 3, 14); v = await xem(); dung(`đang xem ${r === 'all' ? 'Tất cả' : '2 năm'}: chọn ngày thì nến dày lại như lúc mở app, đúng ngày ở giữa`, gan(v.giua, chi(ng(2024, 3, 14)), .6) && gan(v.rong, v0.rong, v0.rong * .02) && (await p.locator('.rst:not(.now)').count()) === 0, v.rong.toFixed(2)); }
+      await p.tap('[data-range="3m"]'); await cho(400); const b3 = await xem(); await chon(2024, 3, 14); v = await xem(); dung('đang xem 3 tháng: giữ độ rộng 3 tháng', gan(v.rong, b3.rong, b3.rong * .02) && gan(v.giua, chi(ng(2024, 3, 14)), .6)); await ve.tap(); await cho(500);
+      // vẽ ở chỗ vừa tìm tới
+      await chon(2025, 4, 9); await bam('[data-tool=arrow]'); await cho(120); const co = await vach(chi(ng(2025, 4, 9))), x = await p.evaluate(i => document.querySelector('#chart').getBoundingClientRect().left + __bd.timeScale().logicalToCoordinate(i), chi(ng(2025, 4, 9))); await keo(x, 380, x + 60, 360); const h = await p.evaluate(() => JSON.parse(localStorage.getItem('btcusdt-binance-chart:v1:draw')).items[0]); dung('cầm bút: vạch còn đó để canh; đặt tay vẽ thì vạch mất, mũi tên bắt đầu đúng ngày', co === '3 nhãn' && (await vach()) === '0' && h.a.t === ng(2025, 4, 9), co); await bam('#bUndo');
+      await chon(2025, 4, 9); await p.reload(); await xong(p); await cho(600); dung('mở lại app: ở nến mới nhất, không vạch', await auto() && (await vach()) === '0');
+      sach('nhóm 14, chạy tới ngày', p); await c.close();
+    };
+
+    // các khung khác, hai mã, phát lại, ẩn toàn bộ, xoay ngang
+    const khung = async () => {
+      const { C, c, p, bam, lich, chon, xem, doi, vach, dong, auto, ve, keo } = await mo(), hom = ngay(C.now), nay = homVN(C);
+      const nhan = i => p.evaluate(i => { const s = __bd.panes()[0].getSeries().find(s => s.seriesType() === 'Candlestick'); return s.data()[i].time; }, i), so1 = () => p.evaluate(() => __bd.panes()[0].getSeries().find(s => s.seriesType() === 'Candlestick').data().length);
+      await doi('1w'); const w0 = await xem(); await chon(2024, 3, 15); let v = await xem(), i = (tuan(ng(2024, 3, 15)) - tuan(T0)) / 7 / DAY; dung('khung tuần: tới nến tuần chứa ngày đó', gan(v.giua, i, .6) && gan(v.rong, w0.rong, w0.rong * .02) && (await nhan(i)) === ng(2024, 3, 11) && (await vach(i)) === '3 nhãn', await vach(i)); await chup(p, '63-khung-tuan');
+      await doi('1M'); v = await xem(); i = (2024 - 2019) * 12 + 2 - 8; dung('đổi qua khung tháng: vẫn đứng ở ngày đó', (await nhan(i)) === ng(2024, 3, 1) && v.tu < i && v.den > i && (await vach(i)) === '3 nhãn', [await vach(i), v.tu, v.den].join(' '));
+      await lich(); const nam = await p.evaluate(() => [...nNam.options].map(o => o.value)[0]); await p.keyboard.press('Escape'); await chon(2021, 11, 10); i = (2021 - 2019) * 12 + 10 - 8; dung('khung tháng: chọn được từ 2019, tới đúng nến tháng', nam === '2019' && (await nhan(i)) === ng(2021, 11, 1) && (await vach(i)) === '3 nhãn', nam);
+      await doi('1d'); dung('từ khung tháng (2021) qua khung ngày: về nến mới nhất, báo chỉ có từ 1/1/2023', await auto() && (await vach()) === '0' && /Khung ngày chỉ có nến từ 1\/1\/2023/.test(await p.locator('#hint').innerText()), await p.locator('#hint').innerText());
+      const d0 = await xem(); await chon(2025, 8, 14); await doi('1w'); i = (tuan(ng(2025, 8, 14)) - tuan(T0)) / 7 / DAY; v = await xem(); const t1 = gan(v.giua, i, .6) && (await vach(i)) === '3 nhãn'; await doi('1d'); v = await xem(); dung('ngày qua tuần rồi về lại ngày: lúc nào cũng đứng ở ngày đó', t1 && gan(v.giua, chi(ng(2025, 8, 14)), .6) && gan(v.rong, d0.rong, d0.rong * .02) && (await vach(chi(ng(2025, 8, 14)))) === '3 nhãn');
+      await doi('1h'); dung('khung 1 giờ không có ngày đó: về nến mới nhất, có báo', await auto() && (await vach()) === '0' && /120 ngày gần đây, không có ngày đã chọn/.test(await p.locator('#hint').innerText()), await p.locator('#hint').innerText());
+      // khung nhỏ: nến đầu tiên của ngày, giờ Việt Nam, nằm bên trái
+      for (const [tf, lui, gio] of [['1h', 30, 0], ['25m', 6, 300], ['5m', 4, 0]]) {
+        await doi(tf); const g = nay - lui * DAY, q = new Date(g * 1000); await chon(q.getUTCFullYear(), q.getUTCMonth() + 1, q.getUTCDate()); v = await xem(); const j = await p.evaluate(g => __bd.panes()[0].getSeries().find(s => s.seriesType() === 'Candlestick').data().findIndex(b => b.time >= g), g);
+        dung(`khung ${tf}: tới nến đầu tiên của ngày đó, giờ Việt Nam, còn chỗ cho các nến trong ngày`, (await nhan(j)) === g + gio && gan((j - v.tu) / (v.den - v.tu), .2, .02) && (await vach(j)) === '3 nhãn', new Date((await nhan(j)) * 1000).toISOString().slice(0, 16)); if (tf === '5m') await chup(p, '64-khung-5p');
+        await lich(); await bam('#nNay'); await cho(500); if (!(await auto()) || (await vach()) !== '0') dung(`khung ${tf}: Hôm nay về nến mới nhất`, false);
+      }
+      const dauK = await p.evaluate(() => __bd.panes()[0].getSeries().find(s => s.seriesType() === 'Candlestick').data()[0].time), qd = new Date(ngay(dauK) * 1000); await chon(qd.getUTCFullYear(), qd.getUTCMonth() + 1, qd.getUTCDate()); dung('khung 5p: chọn đúng ngày của nến đầu tiên', (await vach(0)) === '3 nhãn' && (await p.getAttribute('[data-tf="5m"]', 'aria-pressed')) === 'true');
+      await chon(2026, 3, 5); v = await xem(); dung('khung 5p mà chọn ngày xa: tự qua khung ngày, có báo, đúng ngày ở giữa', (await p.getAttribute('[data-tf="1d"]', 'aria-pressed')) === 'true' && gan(v.giua, chi(ng(2026, 3, 5)), .6) && gan(v.den - v.tu, d0.den - d0.tu, .5) && (await vach(chi(ng(2026, 3, 5)))) === '3 nhãn' && /10 ngày gần đây, nên đã qua khung ngày/.test(await p.locator('#hint').innerText()), await p.locator('#hint').innerText());
+      // hai mã riêng nhau
+      await p.tap('[data-sym=xau]'); await cho(1200); const x1 = await vach(), x2 = await auto(); await chon(2024, 10, 30); const x3 = await dong(ng(2024, 10, 30), 'XAUUSDT') && (await vach(chi(ng(2024, 10, 30)))) === '3 nhãn'; await p.tap('[data-sym=btc]'); await cho(900); v = await xem(); dung('vàng có ngày riêng, về lại BTC thì vẫn ở ngày của BTC', x1 === '0' && x2 && x3 && gan(v.giua, chi(ng(2026, 3, 5)), 1) && (await vach(chi(ng(2026, 3, 5)))) === '3 nhãn', [x1, x2, x3].join(' '));
+      // ẩn toàn bộ, xoay ngang, xoay dọc lại
+      await bam('#bAn'); await cho(3600); const n1 = await vach(chi(ng(2026, 3, 5))); await p.setViewportSize({ width: 832, height: 384 }); await cho(900); const n2 = await vach(chi(ng(2026, 3, 5))); await chup(p, '65-an-nam-ngang'); await p.setViewportSize({ width: 384, height: 832 }); await cho(900); v = await xem(); dung('ẩn toàn bộ, xoay ngang rồi xoay dọc: vẫn thấy ngày đó', n1 === '3 nhãn' && n2 === '3 nhãn' && v.tu < chi(ng(2026, 3, 5)) && v.den > chi(ng(2026, 3, 5)), [n1, n2, v.tu.toFixed(0), v.den.toFixed(0)].join(' ')); await p.touchscreen.tap(200, 300); await cho(250); dung('ẩn toàn bộ: chạm vào biểu đồ thì vạch cũng mất', (await vach()) === '0'); await bam('#bAn'); await cho(500);
+      // phát lại
+      await p.tap('#bReplay'); await cho(200); await chon(2025, 5, 20); dung('đang chọn điểm phát lại: lịch đưa biểu đồ tới ngày đó, vẫn đang chọn điểm', await p.locator('#rbPick').isVisible() && gan((await xem()).giua, chi(ng(2025, 5, 20)), .6)); await p.evaluate(() => { document.querySelector('#rDate').value = '2025-06-10'; }); await p.tap('#rGo'); await cho(500); const info = () => p.locator('#rInfo').innerText();
+      await chon(2025, 3, 1); v = await xem(); const i1 = await info(); dung('đang phát lại, chọn ngày đã phát qua: biểu đồ tới ngày đó, chỗ đang phát giữ nguyên', /10\/06\/2025/.test(i1) && gan(v.giua, chi(ng(2025, 3, 1)), .6) && (await so1()) === chi(ng(2025, 6, 10)) + 1 && await dong(ng(2025, 3, 1)), i1); await p.tap('#rFwd'); await cho(250); dung('phát tới một nến: vạch mất, chú thích là nến đang phát', (await vach()) === '0' && await dong(ng(2025, 6, 11)));
+      await chon(2025, 9, 1); const i2 = await info(); dung('đang phát lại, chọn ngày chưa phát tới: phát tới đúng ngày đó, không lộ nến sau', /01\/09\/2025/.test(i2) && (await so1()) === chi(ng(2025, 9, 1)) + 1, i2); await p.tap('#rExit'); await cho(500); dung('thoát phát lại: đủ nến', (await so1()) === chi(hom) + 1);
+      sach('nhóm 14, khung', p); await c.close();
+    };
+
+    // từ nửa đêm tới 7 giờ sáng: hôm nay (giờ Việt Nam) chưa có nến ngày
+    const dem = async () => {
+      const t = ng(2027, 1, 1) - 4 * 3600, { C, c, p, lich, bam, xem, vach, dong, auto, o1 } = await mo({}, {}, t), v0 = await xem();      // 3 giờ sáng 1/1/2027 giờ Việt Nam, nến ngày đang chạy là 31/12/2026
+      await lich(); const s = await p.evaluate(() => [nThang.value + '/' + nNam.value, [...nNam.options].map(o => o.value).pop(), nSau.disabled].join(' ')); await p.tap('#nSau'); const s2 = await p.evaluate(() => [nThang.value + '/' + nNam.value, document.querySelector('#nO [aria-current]').textContent, [...document.querySelectorAll('#nO button')].filter(b => !b.disabled && b.style.visibility !== 'hidden').length].join(' '));
+      await bam(o1(ng(2027, 1, 1))); await cho(600); dung('3 giờ sáng 1/1/2027: lịch mở ở tháng của nến cuối, qua được tháng 1 có đúng một ngày; bấm hôm nay thì về nến mới nhất', s === '12/2026 2027 false' && s2 === '1/2027 1 1' && await auto() && gan((await xem()).den, v0.den, .05) && (await vach()) === '0' && await dong(ng(2026, 12, 31)), s + ' | ' + s2);
+      sach('nhóm 14, nửa đêm', p); await c.close();
+    };
+
+    const laptop = async () => {
+      const { C, c, p, lich, chon, xem, doi, vach, dong, auto, ve, o1, moThang } = await mo({ ...LAP, colorScheme: 'dark' }), v0 = await xem(), hom = ngay(C.now), a = chi(ng(2024, 8, 5));
+      dung('laptop: nút có chữ Chọn ngày', (await p.locator('#bNgay').innerText()).trim() === 'Chọn ngày'); await p.keyboard.press('Alt+KeyG'); await cho(150); const m1 = await p.locator('#pNgay').isVisible(); await p.keyboard.press('Alt+KeyG'); await cho(150); dung('laptop: Alt+G mở, đóng lịch', m1 && !(await p.locator('#pNgay').isVisible()));
+      await chon(2024, 8, 5); await p.mouse.move(700, 15); await cho(200); let v = await xem(); await chup(p, '66-laptop-toi'); dung('laptop, nền tối: ngày đó ở giữa, có vạch, chú thích đúng ngày', gan(v.giua, a, .6) && gan(v.rong, v0.rong, v0.rong * .02) && (await vach(a)) === '3 nhãn' && await dong(ng(2024, 8, 5)), await vach(a));
+      await lich(); await chup(p, '67-laptop-lich'); const ro = await p.evaluate(() => { const L = c => { const [r, g, b] = c.match(/[\d.]+/g).map(x => { x /= 255; return x <= .03928 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4; }); return .2126 * r + .7152 * g + .0722 * b; }, tp = (a, b) => (Math.max(a, b) + .05) / (Math.min(a, b) + .05), nen = L(getComputedStyle(pNgay).backgroundColor), s = document.querySelector('#nO [aria-pressed=true]'), o = [...document.querySelectorAll('#nO button')].find(b => !b.disabled && b !== s && b.style.visibility !== 'hidden'); return [tp(L(getComputedStyle(o).color), nen), tp(L(getComputedStyle(s).color), L(getComputedStyle(s).backgroundColor)), tp(L(getComputedStyle(nNay).color), nen)].map(x => +x.toFixed(1)); }); dung('laptop, nền tối: chữ trong lịch đủ rõ', ro.every(x => x >= 4.5) && await kin(p), ro.join(' ')); await p.keyboard.press('Escape');
+      const x = await p.evaluate(i => document.querySelector('#chart').getBoundingClientRect().left + __bd.timeScale().logicalToCoordinate(i), a - 20); await p.mouse.move(x, 300); await cho(200); const r1 = await dong(ng(2024, 7, 16)); await p.mouse.move(700, 15); await cho(200); dung('laptop: rê chuột thì chú thích theo chuột, đưa chuột ra thì về số của ngày đã chọn', r1 && await dong(ng(2024, 8, 5)));
+      await p.mouse.move(700, 300); await p.mouse.down(); await p.mouse.move(600, 300, { steps: 6 }); await p.mouse.up(); await p.mouse.move(700, 15); await cho(300); const k1 = await vach(a); await p.mouse.click(500, 300); await p.mouse.move(700, 15); await cho(250); dung('laptop: kéo thì vạch còn, bấm một cái thì mất', k1 === '3 nhãn' && (await vach()) === '0' && await dong(hom), k1);
+      await chon(2024, 8, 5); await p.keyboard.press('Escape'); await cho(200); await p.mouse.move(700, 15); await cho(150); dung('laptop: phím Esc cũng bỏ vạch', (await vach()) === '0');
+      await p.click('[data-range="all"]'); await cho(400); await chon(2023, 9, 11); v = await xem(); const al = v.rong; await doi('1w'); await p.click('[data-range="all"]'); await cho(400); const w = await xem(); await chon(2024, 8, 5); const w2 = await xem(); dung('laptop: khung ngày xem Tất cả thì nến dày lại; khung tuần xem Tất cả vốn đã rõ thì đứng yên, chỉ có vạch', gan(al, v0.rong, v0.rong * .02) && gan(w.tu, w2.tu, .05) && gan(w.den, w2.den, .05) && await auto() && (await vach((tuan(ng(2024, 8, 5)) - tuan(T0)) / 7 / DAY)) === '3 nhãn', [al, w.tu, w2.tu].map(x => x.toFixed(1)).join(' '));
+      // trục giá đang bị kéo giãn (chỉ chuột mới kéo được, vuốt dọc bằng ngón thì không)
+      await doi('1d'); await p.mouse.move(1410, 200); await p.mouse.down(); await p.mouse.move(1410, 420, { steps: 6 }); await p.mouse.up(); await cho(200); const gian = await p.evaluate(() => __bd.priceScale('right', 0).options().autoScale); await chon(2023, 6, 15);
+      dung('trục giá đang bị kéo giãn: tự co giãn lại để thấy nến của ngày đó', gian === false && await p.evaluate(() => __bd.panes().every((q, i) => __bd.priceScale('right', i).options().autoScale)) && await p.evaluate(i => { const s = __bd.panes()[0].getSeries().find(s => s.seriesType() === 'Candlestick'), y = s.priceToCoordinate(s.data()[i].close); return y > 0 && y < __bd.paneSize(0).height; }, chi(ng(2023, 6, 15))) && (await p.locator('.rst:not(.now)').count()) === 0, 'trước: ' + gian);
+      sach('nhóm 14, laptop', p); await c.close();
+    };
+
+    // đường MACD
+    const duong = async () => {
+      const so1 = x => new Intl.NumberFormat('vi-VN', { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(Math.abs(x)), ema = (src, n) => { const o = Array(src.length).fill(NaN), k = 2 / (n + 1); let e = NaN, s = 0, d = 0; src.forEach((x, i) => { if (x !== x) return; if (e !== e) { s += x; if (++d === n) o[i] = e = s / n; } else o[i] = e = x * k + e * (1 - k); }); return o; };
+      const { C, c, p, bam, chon, doi, dong } = await mo({}, { 'btcusdt-binance-chart:v2': JSON.stringify({ v: 2, def: 2, sym: 'btc', magnet: false, per: { btc: { tf: '1d', type: 'candle', show: { m: true, f: false, s: false, rsi: true, atr: true, dots: true, e13: true, imp: true, en: false, sma: false, vol: false } } } }) }), hom = ngay(C.now);
+      const o = k => p.evaluate(k => { const q = __bd.panes()[k], L = q.getSeries().find(s => s.seriesType() === 'Line'), H = q.getSeries().find(s => s.seriesType() === 'Histogram'), r = q.priceScale('right').getVisibleRange(); return { co: !!L, d: L && L.data().slice(-400).map(x => x.value), h: H && H.data().slice(-400).map(x => x.value), cao: r && r.to - r.from, y: L && Math.abs(L.priceToCoordinate(0) - H.priceToCoordinate(0)) }; }, k), ct = i => p.evaluate(i => document.querySelectorAll('.lg')[i].innerText.replace(/\s+/g, ' ').trim(), i);
+      const o0 = await o(1); dung('máy đang dùng bản 1.8 lên bản mới: đường MACD tắt sẵn, mọi thứ như cũ', !o0.co && (await dangBat(p)) === MAC && (await p.locator('.lg .c-ml').count()) === 0, await dangBat(p));
+      await chiBao(p, 'ml'); await cho(300); const o1 = await o(1), gia = goc.BTCUSDT.rows.map(r => r[4]); for (let t = goc.BTCUSDT.last_closed + DAY; t <= hom; t += DAY) if (!goc.BTCUSDT.rows.some(r => r[0] === t)) gia.push(nen(C, 'BTCUSDT', t)[4]);
+      const e1 = ema(gia, 12), e2 = ema(gia, 26), m = gia.map((_, i) => e1[i] - e2[i]).slice(-400); dung('bật Đường MACD: có đường, đúng bằng EMA 12 trừ EMA 26, vẽ nhỏ lại 3 lần, chung mức 0 với cột', o1.co && o1.y < .01 && o1.d.length === 400 && o1.d.every((x, i) => gan(x * 3, m[i], 1)), [o1.d[0] * 3, m[0]].map(x => x.toFixed(1)).join(' so với '));
+      dung('các cột không bị ép dẹp', o1.cao < o0.cao * 1.6, (o1.cao / o0.cao).toFixed(2) + ' lần'); const l1 = await ct(1), hg = await p.evaluate(() => document.querySelectorAll('.lg')[1].offsetHeight); await chup(p, '68-duong-macd'); dung('chú thích ghi số thật của đường, vừa một dòng', l1.replace(/[−-]/g, '').endsWith(' ' + so1(m[399])) && hg < 20, l1 + ' cao ' + hg);
+      await chon(2025, 8, 14); const k = 399 - (hom - ng(2025, 8, 14)) / DAY, l2 = k >= 0 ? null : await ct(1); await p.evaluate(() => 0); const l3 = await ct(1); dung('chọn ngày thì số của đường cũng theo ngày đó', l3 !== l1 && await dong(ng(2025, 8, 14)), l3); await p.locator('.rst.now').tap(); await cho(500);
+      C.buoc += 400; await cho(3800); const o2 = await o(1); dung('giá chạy: đầu đường chạy theo', o2.d[399] !== o1.d[399] && gan(o2.d[398], o1.d[398], 1e-6), [o1.d[399], o2.d[399]].map(x => x.toFixed(2)).join(' → '));
+      // nam châm bám vào đường
+      await bam('#bMag'); await bam('[data-tool=arrow]'); const kq = await p.evaluate(() => { const L = __bd.panes()[1].getSeries().find(s => s.seriesType() === 'Line'), r = __bd.panes()[1].getHTMLElement().getBoundingClientRect(), d = L.data(), H = __bd.panes()[1].getSeries().find(s => s.seriesType() === 'Histogram').data(); let i = d.length - 8; while (Math.abs(L.priceToCoordinate(d[i].value) - L.priceToCoordinate(H[i].value)) < 14 || Math.abs(L.priceToCoordinate(d[i].value) - L.priceToCoordinate(0)) < 14) i--; return { x: r.left + __bd.timeScale().logicalToCoordinate(i), y: r.top + L.priceToCoordinate(d[i].value), v: d[i].value }; }), keo = await keoVoi(c, p); await keo(kq.x, kq.y + 3, kq.x - 50, kq.y + 20); const h = await p.evaluate(() => JSON.parse(localStorage.getItem('btcusdt-binance-chart:v1:draw')).items[0]); dung('nam châm bám vào đường MACD', h && h.pane === 'm' && gan(h.a.p, kq.v, 1e-6), h && [h.a.p, kq.v].join(' ')); await bam('#bUndo'); await bam('#bMag');
+      // bảng Thông số, bộ nhanh, vàng riêng, mở lại, khôi phục
+      await bam('#bSet'); await cho(250); const tich = await p.isChecked('#pSet [data-c=ml]'); await p.tap('#pSet [data-c=f]'); await cho(300); const co2 = (await o(1)).co && (await o(2)).co; await p.tap('#pSet [data-g=macd] summary'); await cho(150); const gs = await p.locator('#pSet [data-g=macd] .gs').innerText(); dung('bảng Thông số: có ô tích, mỗi bộ MACD có đường riêng, dòng tóm tắt ghi đủ', tich && co2 && gs === '12 26 9, 8 17 9, đường MACD', gs); await p.tap('#pSet [data-g=macd] summary'); await cho(150); await p.tap('#pSet [data-c=f]'); await cho(200); await p.tap('#pClose');
+      await p.tap('[data-sym=xau]'); await cho(1100); const vg = (await o(1)).co; await p.tap('[data-sym=btc]'); await cho(700); await p.reload(); await xong(p); await cho(500); dung('chỉ bật bên BTC, vàng không đổi; mở lại app vẫn nhớ', !vg && (await o(1)).co && (await dangBat(p)) === 'atr dots e13 imp m ml rsi', await dangBat(p));
+      const hai = []; await p.setViewportSize({ width: 360, height: 780 }); await cho(400);
+      for (const tf of ['1M', '1w', '1d', '1h', '5m']) { await doi(tf); if (!(await o(1)).co) dung('khung ' + tf + ': vẫn có đường', false); const h = await p.evaluate(() => document.querySelectorAll('.lg')[1].offsetHeight); if (h >= 20) hai.push(tf + ': ' + await ct(1) + ' cao ' + h); }
+      dung('máy hẹp 360px: khung nào chú thích MACD cũng vừa một dòng', !hai.length, hai.join('; ') || undefined); await p.setViewportSize({ width: 384, height: 832 }); await cho(400); await doi('1d');
+      await p.tap('#bReplay'); await cho(200); await p.evaluate(() => { document.querySelector('#rDate').value = '2025-06-10'; }); await p.tap('#rGo'); await cho(400); const n = () => p.evaluate(() => __bd.panes()[1].getSeries().map(s => s.data().length).join(' ')), n1 = await n(); await p.tap('#rFwd'); await cho(200); const n2 = await n(); await p.tap('#rBack'); await p.tap('#rBack'); await cho(200); const n3 = await n(); await p.tap('#rExit'); await cho(300); const N = chi(ng(2025, 6, 10)) + 1; dung('phát lại: đường cũng ẩn phần sau, tiến lùi theo nến', n1 === `${N} ${N}` && n2 === `${N + 1} ${N + 1}` && n3 === `${N - 1} ${N - 1}`, [n1, n2, n3].join(' | '));
+      await bam('#bSet'); await cho(200); await p.tap('#pReset'); await cho(300); await p.tap('#pClose'); dung('Khôi phục mặc định: đường MACD tắt', !(await o(1)).co && (await dangBat(p)) === MAC); await chiBao(p, 'm'); await chiBao(p, 'ml'); await cho(200); dung('đang ẩn MACD mà bật Đường MACD: ô MACD trung bình hiện lại luôn', (await dangBat(p)) === 'atr dots e13 imp m ml rsi' && (await o(1)).co, await dangBat(p));
+      sach('nhóm 14, đường MACD', p); await c.close();
+    };
+    const nhom = { bang, chay, khung, dem, laptop, duong };
+    await Promise.all(Object.keys(nhom).filter(k => !process.env.PHAN || process.env.PHAN.split(',').includes(k)).map(k => nhom[k]().catch(e => dung('nhóm 14, ' + k + ' chạy hết', false, e.message.split('\n')[0]))));
+  };
+
+  await Promise.all([nhom1, nhom2, nhom3, nhom4, nhom5, nhom6, nhom7, nhom8, nhom9, nhom10, nhom11, nhom12, nhom13, nhom14].filter(f => !CHI.length || CHI.includes(f.name.slice(4))).map(f => f().catch(e => dung(f.name + ' chạy hết', false, e.message.split('\n')[0]))));
   await b.close(); may.close();
   console.log(hong ? `\n${hong} mục hỏng` : '\nĐạt hết');
   process.exit(hong ? 1 : 0);

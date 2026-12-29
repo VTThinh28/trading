@@ -117,6 +117,8 @@
     <button class="tb" data-range="2y" data-on="1d 1w 1M" title="2 năm gần nhất"><span class="lf">2 năm</span><span class="sf">2N</span></button>
     <button class="tb" data-range="all" title="Toàn bộ các nến đang có">Tất cả</button>
   </div>
+  <span class="sep"></span>
+  <button class="tb" id="bNgay" aria-haspopup="dialog" aria-expanded="false" aria-controls="pNgay" title="Chọn ngày (Alt+G): biểu đồ chạy tới ngày đó" aria-label="Chọn ngày"><svg class="i" viewBox="0 0 20 20"><rect x="3.5" y="4.5" width="13" height="12" rx="1.5"/><path d="M3.5 8.5h13M7 2.8v3.4M13 2.8v3.4"/><path d="M7.4 12.6l1.8 1.8 3.4-3.6"/></svg><span class="t">Chọn ngày</span></button>
   <button class="tb" id="bLog" aria-pressed="false" title="Thang logarit: khoảng cách bằng nhau ứng với % thay đổi bằng nhau">log</button>
   <button class="tb" id="bAuto" aria-pressed="true" title="Tự động (Alt+R): đưa biểu đồ về dạng mặc định, trục giá tự co giãn vừa khung. Chữ sáng màu là đang ở dạng mặc định; phóng to, thu nhỏ, kéo biểu đồ hoặc kéo trục thì chữ tắt.">auto</button>
   <span class="goc">
@@ -125,12 +127,24 @@
 </footer>
 </div>
 
+<div class="pop lich" id="pNgay" hidden role="dialog" aria-label="Chọn ngày để xem">
+  <div class="ldau">
+    <button class="tb" id="nTruoc" type="button" title="Tháng trước" aria-label="Tháng trước"><svg class="i" viewBox="0 0 20 20"><path d="M12 5.5L7.5 10l4.5 4.5"/></svg></button>
+    <select id="nThang" aria-label="Tháng"></select><select id="nNam" aria-label="Năm"></select>
+    <button class="tb" id="nSau" type="button" title="Tháng sau" aria-label="Tháng sau"><svg class="i" viewBox="0 0 20 20"><path d="M8 5.5l4.5 4.5L8 14.5"/></svg></button>
+  </div>
+  <div class="lthu" aria-hidden="true"><span>T2</span><span>T3</span><span>T4</span><span>T5</span><span>T6</span><span>T7</span><span>CN</span></div>
+  <div class="lngay" id="nO"></div>
+  <button class="tb" id="nNay" type="button">Hôm nay</button>
+</div>
+
 <div class="pop menu" id="pInd" hidden role="menu" aria-label="Chỉ báo">
   <div class="mh" id="indHd">Chỉ báo</div>
   <div role="group" id="indOn">
   <button class="mi" role="menuitemcheckbox" aria-checked="true" data-show="m"><span class="ck"><svg viewBox="0 0 12 12"><path d="M2.5 6.2l2.3 2.3 4.7-5"/></svg></span>MACD trung bình<span class="pv" data-pv="m"></span></button>
   <button class="mi" role="menuitemcheckbox" aria-checked="false" data-show="f"><span class="ck"><svg viewBox="0 0 12 12"><path d="M2.5 6.2l2.3 2.3 4.7-5"/></svg></span>MACD nhanh<span class="pv" data-pv="f"></span></button>
   <button class="mi" role="menuitemcheckbox" aria-checked="false" data-show="s"><span class="ck"><svg viewBox="0 0 12 12"><path d="M2.5 6.2l2.3 2.3 4.7-5"/></svg></span>MACD chậm<span class="pv" data-pv="s"></span></button>
+  <button class="mi" role="menuitemcheckbox" aria-checked="false" data-show="ml"><span class="ck"><svg viewBox="0 0 12 12"><path d="M2.5 6.2l2.3 2.3 4.7-5"/></svg></span>Đường MACD<span class="pv">trên các cột</span></button>
   <button class="mi" role="menuitemcheckbox" aria-checked="true" data-show="rsi"><span class="ck"><svg viewBox="0 0 12 12"><path d="M2.5 6.2l2.3 2.3 4.7-5"/></svg></span>RSI<span class="pv" data-pv="rsi"></span></button>
   <button class="mi" role="menuitemcheckbox" aria-checked="true" data-show="sma"><span class="ck"><svg viewBox="0 0 12 12"><path d="M2.5 6.2l2.3 2.3 4.7-5"/></svg></span>Đường trung bình SMA<span class="pv" data-pv="sma"></span></button>
   <button class="mi" role="menuitemcheckbox" aria-checked="true" data-show="vol"><span class="ck"><svg viewBox="0 0 12 12"><path d="M2.5 6.2l2.3 2.3 4.7-5"/></svg></span>Khối lượng</button>
@@ -152,13 +166,16 @@
   <div class="pcols">
   <div>
   <details class="psec" data-g="macd" open>
-    <summary><h4>MACD</h4><span class="gs" data-phu="chỉ vẽ cột histogram">chỉ vẽ cột histogram</span><svg class="i mt" viewBox="0 0 20 20" aria-hidden="true"><path d="M5.5 8L10 12.5 14.5 8"/></svg></summary>
+    <summary><h4>MACD</h4><span class="gs" data-phu="cột histogram">cột histogram</span><svg class="i mt" viewBox="0 0 20 20" aria-hidden="true"><path d="M5.5 8L10 12.5 14.5 8"/></svg></summary>
     <div class="gb">
       <div class="pgrid">
         <span class="hd">Hiện bộ nào</span><span class="hd" data-r="m f s">EMA nhanh</span><span class="hd" data-r="m f s">EMA chậm</span><span class="hd" data-r="m f s">Tín hiệu</span>
         <label class="pck"><input type="checkbox" data-c="m">Trung bình</label><input id="p_m0" data-r="m" type="number" min="1" max="400" inputmode="numeric" aria-label="MACD trung bình, EMA nhanh"><input id="p_m1" data-r="m" type="number" min="2" max="400" inputmode="numeric" aria-label="MACD trung bình, EMA chậm"><input id="p_m2" data-r="m" type="number" min="1" max="400" inputmode="numeric" aria-label="MACD trung bình, tín hiệu">
         <label class="pck"><input type="checkbox" data-c="f">Nhanh</label><input id="p_f0" data-r="f" type="number" min="1" max="400" inputmode="numeric" aria-label="MACD nhanh, EMA nhanh"><input id="p_f1" data-r="f" type="number" min="2" max="400" inputmode="numeric" aria-label="MACD nhanh, EMA chậm"><input id="p_f2" data-r="f" type="number" min="1" max="400" inputmode="numeric" aria-label="MACD nhanh, tín hiệu">
         <label class="pck"><input type="checkbox" data-c="s">Chậm</label><input id="p_s0" data-r="s" type="number" min="1" max="400" inputmode="numeric" aria-label="MACD chậm, EMA nhanh"><input id="p_s1" data-r="s" type="number" min="2" max="400" inputmode="numeric" aria-label="MACD chậm, EMA chậm"><input id="p_s2" data-r="s" type="number" min="1" max="400" inputmode="numeric" aria-label="MACD chậm, tín hiệu">
+      </div>
+      <div class="pchk" data-r="m f s">
+        <label><input type="checkbox" data-c="ml">Vẽ thêm đường MACD trên các cột</label>
       </div>
       <p class="note">Mỗi bộ được chọn là một ô histogram riêng. App nhớ các bộ đã bật cho lần mở sau.</p>
     </div>
@@ -265,6 +282,13 @@
     </div>
   </details>
   <details class="gm">
+    <summary><h4>Chọn ngày</h4><svg class="i mt" viewBox="0 0 20 20" aria-hidden="true"><path d="M5.5 8L10 12.5 14.5 8"/></svg></summary>
+    <div class="gb">
+      <p>Nút hình tờ lịch ở thanh dưới, cạnh <b>Tất cả</b>: bấm vào, chọn năm, tháng rồi bấm ngày, biểu đồ chạy ngay tới nến của ngày đó. Nến đó có một vạch đứt dọc chạy qua mọi ô, ngày ghi ở trục thời gian, các số ở chú thích là của nến đó. Chạm vào biểu đồ một cái thì vạch mất.</p>
+      <p>Chọn được từ 1/1/2023 tới hôm nay (khung 1M thì từ tháng đầu tiên có nến). Đang xem tuần, tháng thì tới nến tuần, nến tháng chứa ngày đó. Khung 5p, 25p, 1H thì tới nến đầu tiên của ngày, giờ Việt Nam; ngày xa quá khung đó không có nến thì app tự chuyển qua 1D. Đang có vạch mà đổi khung thì khung mới cũng đứng ở ngày đó. <b>Hôm nay</b> đưa về nến mới nhất. Trên máy tính bấm Alt+G cũng mở được lịch.</p>
+    </div>
+  </details>
+  <details class="gm">
     <summary><h4>Cập nhật giá</h4><svg class="i mt" viewBox="0 0 20 20" aria-hidden="true"><path d="M5.5 8L10 12.5 14.5 8"/></svg></summary>
     <div class="gb">
     <p>Đang mở app thì giá chạy liên tục: cứ khoảng 3 giây app lấy giá mới thẳng từ Binance một lần, vẽ lại nến đang chạy và các chỉ báo, khung nào cũng vậy. Bảy giờ sáng (giờ Việt Nam) nến hôm qua đóng, app tự thay số lúc đóng cửa và thêm nến mới. Góc trên bên phải ghi biểu đồ đã có tới nến ngày nào, giá lúc mấy giờ.</p>
@@ -282,7 +306,7 @@
   <details class="gm">
     <summary><h4>Chỉ báo hiện sẵn</h4><svg class="i mt" viewBox="0 0 20 20" aria-hidden="true"><path d="M5.5 8L10 12.5 14.5 8"/></svg></summary>
     <div class="gb">
-    <p>Mặc định app chỉ hiện <b>RSI</b>, <b>MACD</b> trung bình, <b>kênh ATR</b>, <b>chấm SL</b> (stop loss), <b>EMA 13</b> và <b>Impulse</b>. Entry theo Elder, SMA, khối lượng, MACD nhanh và chậm ẩn sẵn; cần cái nào thì bật trong menu <b>Chỉ báo</b>, ở nhóm <b>Các chỉ báo đang tắt</b>, app nhớ cho lần mở sau.</p>
+    <p>Mặc định app chỉ hiện <b>RSI</b>, <b>MACD</b> trung bình, <b>kênh ATR</b>, <b>chấm SL</b> (stop loss), <b>EMA 13</b> và <b>Impulse</b>. Entry theo Elder, SMA, khối lượng, MACD nhanh và chậm, đường MACD ẩn sẵn; cần cái nào thì bật trong menu <b>Chỉ báo</b>, ở nhóm <b>Các chỉ báo đang tắt</b>, app nhớ cho lần mở sau.</p>
       <p>Bảng <b>Thông số</b> chia thành từng mục, bấm vào dòng đầu của mục để mở ra hay thu gọn. Mục không có gì đang tích thì chỉ còn một dòng; thứ không tích thì các ô số của nó cũng cất đi. Mục đã thu gọn thì lần sau mở bảng vẫn thu gọn. Nút <b>Thu gọn hết</b>, <b>Mở hết</b> ở đầu bảng làm cho mọi mục một lượt.</p>
     </div>
   </details>
@@ -305,7 +329,7 @@
   <details class="gm">
     <summary><h4>Nến và đường</h4><svg class="i mt" viewBox="0 0 20 20" aria-hidden="true"><path d="M5.5 8L10 12.5 14.5 8"/></svg></summary>
     <div class="gb">
-    <p>Nến tăng (đóng cửa cao hơn mở cửa) lõi rỗng, nến giảm lõi đặc; màu là Impulse, tắt Impulse thì nến về đen trắng. Nút <b>Đường</b> ở thanh trên đổi sang biểu đồ đường nối các giá đóng cửa; trên điện thoại hai nút nến, đường gộp làm một, bấm là đổi qua lại. Nến tuần và tháng gộp từ nến ngày. Khung ngày và tuần hiện từ 1/1/2023, khung tháng hiện toàn bộ lịch sử (BTC từ 9/2019, vàng từ 8/2020). Chụm hai ngón tay để phóng to, thu nhỏ, vuốt ngang để cuộn; chạm giữ vào một nến để xem số của nến đó; các nút ở thanh dưới chọn nhanh 3 tháng, 6 tháng, 1 năm, 2 năm hoặc tất cả (khung nhỏ thì từ 1 ngày tới 3 tháng).</p>
+    <p>Nến tăng (đóng cửa cao hơn mở cửa) lõi rỗng, nến giảm lõi đặc; màu là Impulse, tắt Impulse thì nến về đen trắng. Nút <b>Đường</b> ở thanh trên đổi sang biểu đồ đường nối các giá đóng cửa; trên điện thoại hai nút nến, đường gộp làm một, bấm là đổi qua lại. Nến tuần và tháng gộp từ nến ngày. Khung ngày và tuần hiện từ 1/1/2023, khung tháng hiện toàn bộ lịch sử (BTC từ 9/2019, vàng từ 8/2020). Chụm hai ngón tay để phóng to, thu nhỏ, vuốt ngang để cuộn; chạm giữ vào một nến để xem số của nến đó; các nút ở thanh dưới chọn nhanh 3 tháng, 6 tháng, 1 năm, 2 năm hoặc tất cả (khung nhỏ thì từ 1 ngày tới 3 tháng), nút hình tờ lịch thì tới đúng một ngày.</p>
     </div>
   </details>
   <details class="gm">
@@ -316,9 +340,10 @@
     </div>
   </details>
   <details class="gm">
-    <summary><h4>MACD (chỉ vẽ cột histogram)</h4><svg class="i mt" viewBox="0 0 20 20" aria-hidden="true"><path d="M5.5 8L10 12.5 14.5 8"/></svg></summary>
+    <summary><h4>MACD</h4><svg class="i mt" viewBox="0 0 20 20" aria-hidden="true"><path d="M5.5 8L10 12.5 14.5 8"/></svg></summary>
     <div class="gb">
     <p>MACD = EMA nhanh − EMA chậm của giá đóng cửa; đường tín hiệu là EMA của MACD; cột = MACD − tín hiệu. Cột trên 0 và đậm màu: đà tăng đang mạnh lên; cột nhạt màu: đà đang yếu đi. Mặc định là bộ trung bình 12·26·9 (thông số chuẩn trên hầu hết phần mềm). Bộ nhanh 8·17·9 và chậm 19·39·9 bật thêm trong <b>Chỉ báo</b> hoặc <b>Thông số</b>, mỗi bộ một ô riêng. App nhớ các bộ đã bật cho lần mở sau, riêng cho từng mã; nút <b>Khôi phục mặc định</b> trong Thông số đưa mã đang xem về chỉ bộ trung bình.</p>
+    <p>Bình thường ô MACD chỉ vẽ cột. Bật <b>Đường MACD</b> trong <b>Chỉ báo</b> thì có thêm đường xanh dương là chính số MACD, để xem đường này có phân kỳ với giá cùng lúc với cột hay không. Đường thường cao gấp mấy lần cột nên app vẽ nhỏ lại 3 lần cho khỏi ép cột; mức 0 vẫn chung, chỗ cao thấp so với nhau vẫn đúng, số ghi ở chú thích là số thật.</p>
     </div>
   </details>
   <details class="gm">
@@ -375,7 +400,7 @@
     <p>Chọn Đường thẳng, Mũi tên hoặc Đường ngang ở cột trái, rồi bấm điểm đầu và điểm cuối (hoặc kéo) trên ô giá, ô MACD hay ô RSI. Mũi tên ghi số nến giữa hai đầu, nhãn đặt ở đuôi mũi tên. Cầm nút vẽ lên thì lúc nào cũng là nét mảnh nhất, màu cam. Muốn nét to hơn thì bấm một trong bốn nút ở cuối cột trái, trước hoặc sau khi vẽ; chỉ hình đó đổi, lần vẽ sau lại về nét mảnh. Lúc đang vẽ hoặc kéo, mỗi đầu mũi tên có một đường nét đứt dọc chạy qua mọi ô để so với nến, MACD, RSI cùng ngày: ngày của nến ghi ở trục thời gian, các số của nến đó ghi ở chú thích. Chạm vào hình để chọn: thanh nhỏ phía trên cho đổi màu hoặc xóa, bốn nút ở cột trái đổi nét; hình đang chọn thì kéo được. Lỡ tay thì bấm <b>Hoàn tác</b> ở cột trái. Nút nam châm làm điểm vẽ bám vào giá mở, cao, thấp, đóng; trên MACD và RSI thì bám vào giá trị chỉ báo. Hình vẽ, lệnh và thông số lưu ngay trong điện thoại này, không chung với bản trên máy tính.</p>
     </div>
   </details>
-  <p class="src">Dữ liệu: Binance Futures, hợp đồng vĩnh cửu BTCUSDT và XAUUSDT (trên TradingView là BTCUSDT.P, XAUUSDT.P); riêng vàng trước 1/1/2026 là PAXGUSDT giao ngay của Binance. Khi máy không vào được Binance Futures, app tạm lấy nến đã đóng từ kho dữ liệu công khai của Binance (data.binance.vision) và giá giao ngay BTCUSDT, XAUTUSDT cho các nến kho chưa có. Giá của mã đang xem lấy lúc: <span id="helpAsOf">…</span> (giờ Việt Nam). Nến tính theo giờ UTC, nên nến ngày mở lúc 7:00 sáng giờ Việt Nam; nến tuần mở thứ Hai, nến tháng mở ngày 1, như trên Binance; nến 5 phút, 25 phút, 1 giờ thì ghi giờ Việt Nam. Biểu đồ vẽ bằng thư viện Lightweight Charts™ của <a href="https://www.tradingview.com/" target="_blank" rel="noopener">TradingView</a>. Phiên bản 1.8.</p>
+  <p class="src">Dữ liệu: Binance Futures, hợp đồng vĩnh cửu BTCUSDT và XAUUSDT (trên TradingView là BTCUSDT.P, XAUUSDT.P); riêng vàng trước 1/1/2026 là PAXGUSDT giao ngay của Binance. Khi máy không vào được Binance Futures, app tạm lấy nến đã đóng từ kho dữ liệu công khai của Binance (data.binance.vision) và giá giao ngay BTCUSDT, XAUTUSDT cho các nến kho chưa có. Giá của mã đang xem lấy lúc: <span id="helpAsOf">…</span> (giờ Việt Nam). Nến tính theo giờ UTC, nên nến ngày mở lúc 7:00 sáng giờ Việt Nam; nến tuần mở thứ Hai, nến tháng mở ngày 1, như trên Binance; nến 5 phút, 25 phút, 1 giờ thì ghi giờ Việt Nam. Biểu đồ vẽ bằng thư viện Lightweight Charts™ của <a href="https://www.tradingview.com/" target="_blank" rel="noopener">TradingView</a>. Phiên bản 1.9.</p>
 </div>
 
 <script src="lib/lightweight-charts-5.2.1.js"></script>
