@@ -1,6 +1,6 @@
 // Thử app trên Chrome thật, cỡ màn hình Samsung S24 (360 x 780, cảm ứng).
 // Chạy: NODE_PATH=$(npm root -g) node tools/thu.cjs [thư mục ảnh] [chỉ các nhóm này, ví dụ 1,8]
-// Binance Futures được đóng giả (route) vì máy thử có thể không vào được; kho data.binance.vision và giá giao ngay ở nhóm 5 thì gọi thật.
+// Binance Futures và OKX được đóng giả (route) vì máy thử có thể không vào được; kho data.binance.vision và giá giao ngay ở nhóm 5 thì gọi thật.
 // Mỗi nhóm có trình duyệt riêng, chợ giả riêng, chạy song song.
 const { chromium } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path');
 const DOCS = path.join(__dirname, '..', 'docs'), ANH = process.argv[2] || null, CHI = (process.argv[3] || '').split(',').filter(Boolean), DAY = 86400;
@@ -19,11 +19,11 @@ const vn = t => { const d = new Date(t * 1000); return `${String(d.getUTCDate())
 const ngay = t => Math.floor(t / DAY) * DAY;
 
 /* ---------- chợ giả: nến đã đóng cố định theo ngày, nến đang chạy đổi giá theo C.buoc ---------- */
-const goc = { BTCUSDT: JSON.parse(fs.readFileSync(DOCS + '/data/btcusdt-1d.json')), XAUUSDT: JSON.parse(fs.readFileSync(DOCS + '/data/xauusdt-1d.json')) };
-goc.XAUTUSDT = goc.XAUUSDT;
-// fapi, www: hai cửa Futures; spot: giá giao ngay. ok: trả lời; chan: mã 451; dut: đứt mạng; treo: không trả lời; hong: trả về rác; that: gọi thật
-const choGia = () => ({ now: Math.floor(Date.now() / 1000), buoc: 0, goi: [], fapi: 'ok', www: 'ok', spot: 'ok', tre: 0 });
+const goc = { BTCUSDT: JSON.parse(fs.readFileSync(DOCS + '/data/btcusdt-1d.json')), XAUUSD: JSON.parse(fs.readFileSync(DOCS + '/data/xauusd-1d.json')) };
+// fapi, www: hai cửa Futures; spot: giá giao ngay của Binance; okx: chỉ số XAU-USD. ok: trả lời; chan: mã 451; dut: đứt mạng; treo: không trả lời; hong: trả về rác; that: gọi thật
+const choGia = () => ({ now: Math.floor(Date.now() / 1000), buoc: 0, goi: [], fapi: 'ok', www: 'ok', spot: 'ok', okx: 'ok', tre: 0 });
 function nen(C, sym, t) {
+  if (sym === 'XAUUSD') return nenVang(C, t);
   if (C.thay && C.thay[t] && sym === 'BTCUSDT') return C.thay[t];   // nhóm 15: nến BTC sửa riêng cho phép thử
   const g = goc[sym].rows, i = (t - g[0][0]) / DAY;
   if (i < g.length) return g[i];
@@ -31,16 +31,51 @@ function nen(C, sym, t) {
   const c = chay ? o * (1.003 + 0.001 * C.buoc) : o * 1.012;
   return [t, o, Math.max(o, c) * 1.004, Math.min(o, c) * 0.996, c, chay ? 111 + Math.abs(C.buoc) : 99999].map((x, j) => j ? +x.toFixed(2) : x);
 }
-async function traLoi(C, cua, route) {
-  const u = new URL(route.request().url()), sym = u.searchParams.get('symbol'), from = +u.searchParams.get('startTime') / 1000, lim = +u.searchParams.get('limit'), kieu = C[cua];
-  const loai = u.searchParams.get('interval');
-  C.goi.push({ cua, sym, from, lim, loai, luc: Date.now() });
+/* vàng giả. Lịch nghỉ ghi tay ở đây, giờ New York cũng tính cách khác với nen.js, để hai bên soát lẫn nhau: các ngày nghỉ hẳn; ngày đóng sớm → mấy giờ New York */
+const giay = s => Date.parse(s) / 1000, GIO = 3600, tapNgay = a => new Set(a.split(' ').map(x => giay(x + 'T00:00Z')));
+const VNGHI = tapNgay('2024-01-01 2024-03-29 2024-12-25 2025-01-01 2025-04-18 2025-12-25 2026-01-01 2026-04-03 2026-12-25 2027-01-01 2027-03-26 2027-12-24 2028-04-14 2028-12-25');
+const VSOM = new Map([[13, '2025-07-04 2026-06-19 2026-07-03 2027-06-18'], [14, '2024-12-24 2025-12-24 2026-12-24'], [15, '2024-01-15 2024-02-19 2024-05-27 2024-06-19 2024-07-04 2024-09-02 2024-11-28 2024-11-29 2025-01-20 2025-02-17 2025-05-26 2025-06-19 2025-09-01 2025-11-27 2025-11-28 2026-01-19 2026-02-16 2026-05-25 2026-09-07 2026-11-26 2026-11-27 2027-01-18 2027-02-15 2027-05-31 2027-07-05 2027-09-06 2027-11-25 2027-11-26']].flatMap(([h, a]) => [...tapNgay(a)].map(t => [t, h])));
+const vCo = d => ![0, 6].includes(new Date(d * 1000).getUTCDay()) && !VNGHI.has(d), vSau = d => { do d += DAY; while (!vCo(d)); return d; }, vTruoc = d => { do d -= DAY; while (!vCo(d)); return d; };
+const NYP = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric' });
+const NY = t => { const o = {}; for (const x of NYP.formatToParts(t * 1000)) o[x.type] = +x.value; return Date.UTC(o.year, o.month - 1, o.day, o.hour) / 1000; };   // giờ ở New York (bỏ phút), ghi như giờ UTC
+const vGio = t => { const q = NY(t), d = Math.floor((q + 7 * GIO) / DAY) * DAY, h = (q - d) / GIO + 6; return vCo(d) && h >= 0 && h < 6 + (VSOM.get(d) || 17) ? { d, h } : null; };   // nến giờ mở lúc t: của ngày nào, giờ thứ mấy của ngày đó; null: đang nghỉ
+const vMo = d => { let t = d - 3 * GIO; while (NY(t) !== d - 6 * GIO) t += GIO; return t; };                                                                        // lúc ngày d mở cửa
+const vCuoi = t => { for (t = Math.floor(t / GIO) * GIO; ; t -= GIO) { const x = vGio(t); if (x) return x.d; } };                                                   // ngày có nến gần nhất tính tới lúc t
+function nenVang(C, d) {           // nến ngày của vàng: trong tệp gốc thì đúng như tệp, sau đó thì bịa, cố định khi đã đóng
+  const g = goc.XAUUSD.rows, cuoi = g[g.length - 1];
+  if (d <= cuoi[0]) return (goc.vt = goc.vt || new Map(g.map(r => [r[0], r]))).get(d);
+  let k = 0; for (let x = cuoi[0]; x < d; x = vSau(x)) k++;
+  const o = cuoi[4] * (1 + .004 * k), chay = (vGio(C.now) || {}).d === d, c = chay ? o * (1.003 + .001 * C.buoc) : o * 1.012;
+  return [d, o, Math.max(o, c) * 1.004, Math.min(o, c) * .996, c, 0].map((x, j) => j ? +x.toFixed(2) : x);
+}
+function gioVang(C, t) {           // nến giờ gộp lại đúng thành nến ngày đó; giờ nghỉ thì giá vô lý, lọt vào nến ngày nào là thấy ngay
+  const x = vGio(t); if (!x) return [t, 99999, 99999, 1, 5];
+  const [, o, h, l, c] = nenVang(C, x.d), g = +((h + l) / 2).toFixed(2), het = x.h === 5 + (VSOM.get(x.d) || 17) || t === Math.floor(C.now / GIO) * GIO;
+  return x.h ? het ? [t, g, Math.max(g, c), Math.min(g, c), c] : [t, g, g, g, g] : [t, o, h, l, het ? c : g];
+}
+const moGoc = vMo(vSau(goc.XAUUSD.last_closed));   // từ lúc này là sau tệp gốc
+async function traOkx(C, route) {
+  const u = new URL(route.request().url()), q = u.searchParams, kieu = C.okx, sau = q.has('after') ? +q.get('after') / 1000 : Infinity, lim = Math.min(100, +q.get('limit') || 100), nay = Math.floor(C.now / GIO) * GIO;
+  C.goi.push({ cua: 'okx', sym: q.get('instId'), from: sau, lim, loai: q.get('bar'), cu: /history-/.test(u.pathname), luc: Date.now() });
   if (kieu === 'that') return route.continue();
   if (kieu === 'chan') return route.fulfill({ status: 451, headers: { 'access-control-allow-origin': '*' }, body: '{}' });
   if (kieu === 'dut') return route.abort('connectionfailed');
   if (kieu === 'treo') return;
-  const out = [], he = cua === 'spot' ? 0.99 : 1;      // giá giao ngay giả thấp hơn đúng 1%
-  for (let t = from; t <= C.now && out.length < lim; t += DAY) { const r = nen(C, sym, t); out.push([t * 1000, ...r.slice(1).map(x => String(x * he)), (t + DAY) * 1000 - 1]); }
+  const out = []; for (let t = Math.min(nay, sau - GIO); out.length < lim; t -= GIO) if (t !== C.lo) out.push([...gioVang(C, t).map((x, i) => String(i ? x + (C.lechGoc && t < moGoc ? 7 : 0) : x * 1000)), t === nay ? '0' : '1']);   // C.lo: một giờ bị thiếu; C.lechGoc: OKX cao hơn 7 đô la ở những ngày đã có trong tệp gốc
+  const tre = C.treV; C.treV = 0; if (tre) await cho(tre);
+  return route.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*' }, contentType: 'application/json', body: kieu === 'hong' ? '{"code":"50011","data":[]}' : JSON.stringify({ code: '0', msg: '', data: out }) }).catch(() => {});
+}
+async function traLoi(C, cua, route) {
+  const u = new URL(route.request().url()), sym = u.searchParams.get('symbol') || u.searchParams.get('pair'), from = +u.searchParams.get('startTime') / 1000, lim = +u.searchParams.get('limit'), kieu = C[cua];
+  const loai = u.searchParams.get('interval'), chiSo = /indexPriceKlines$/.test(u.pathname);
+  C.goi.push({ cua, sym, from, lim, loai, chiSo, luc: Date.now() });
+  if (kieu === 'that') return route.continue();
+  if (kieu === 'chan') return route.fulfill({ status: 451, headers: { 'access-control-allow-origin': '*' }, body: '{}' });
+  if (kieu === 'dut') return route.abort('connectionfailed');
+  if (kieu === 'treo') return;
+  const out = [], he = cua === 'spot' ? 0.99 : chiSo ? 1.01 : 1;      // giá giao ngay giả thấp hơn đúng 1%; chỉ số vàng của Binance cao hơn đúng 1%
+  if (chiSo) for (let t = from; t <= C.now && out.length < lim; t += GIO) out.push([t * 1000, ...gioVang(C, t).slice(1).map(x => String(x * he)), '0', (t + GIO) * 1000 - 1]);
+  else for (let t = from; t <= C.now && out.length < lim; t += DAY) { const r = nen(C, sym, t); out.push([t * 1000, ...r.slice(1).map(x => String(x * he)), (t + DAY) * 1000 - 1]); }
   const tre = C.tre; C.tre = 0;                        // tre: lần hỏi kế tiếp trả lời chậm bấy nhiêu ms
   if (tre) await cho(tre);
   return route.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*' }, contentType: 'application/json', body: kieu === 'hong' ? '[[1,"x"]]' : JSON.stringify(out) }).catch(() => {});
@@ -55,15 +90,16 @@ async function traLoi(C, cua, route) {
     await c.route('https://fapi.binance.com/**', r => traLoi(C, 'fapi', r));
     await c.route('https://www.binance.com/**', r => traLoi(C, 'www', r));
     await c.route('https://data-api.binance.vision/**', r => traLoi(C, 'spot', r));
+    await c.route('https://www.okx.com/**', r => traOkx(C, r));
     const p = await c.newPage(); p.loi = [];
     p.on('pageerror', e => p.loi.push(String(e)));
     return [c, p];
   };
   const chup = async (p, ten) => { if (ANH) await p.screenshot({ path: path.join(ANH, ten + '.png') }); };
   const tx = p => p.locator('#updTx').innerText();
-  const luu = (p, s) => p.evaluate(k => JSON.parse(localStorage.getItem('trading-app:nen:v1:' + k)), s);
+  const luu = (p, s) => p.evaluate(k => JSON.parse(localStorage.getItem('trading-app:nen:v1:' + k)), s === 'xau' ? 'xauusd' : s);
   const cho1 = (p, f, arg, ms = 9000) => p.waitForFunction(f, arg, { timeout: ms }).then(() => true, () => false);
-  const xong = p => cho1(p, () => document.querySelector('#load').hidden && !document.querySelector('#upd').classList.contains('busy') && /\d\d:\d\d:\d\d|chưa có|tạm tính/.test(document.querySelector('#updTx').textContent), null, 20000);
+  const xong = p => cho1(p, () => document.querySelector('#load').hidden && !document.querySelector('#upd').classList.contains('busy') && /\d\d:\d\d:\d\d|chưa có|tạm tính|đang nghỉ/.test(document.querySelector('#updTx').textContent), null, 20000);
   const giaDong = p => p.evaluate(() => [...document.querySelectorAll('.lg')][0].querySelector('.lr .cg').previousElementSibling.textContent);   // giá đóng cửa ở chú thích
   const so = x => new Intl.NumberFormat('vi-VN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(x);
   const danh = p => p.evaluate(() => { document.querySelector('#chart canvas').__cu = true; });                       // đánh dấu để biết biểu đồ có bị dựng lại không
@@ -93,7 +129,7 @@ async function traLoi(C, cua, route) {
     await p.goto(URL0); await xong(p); await cho(1500);
     dung('mở lần đầu: có nến hôm nay', (await tx(p)).includes(vn(C.now)), await tx(p));
     const s = await luu(p, 'btc');
-    dung('giữ trong máy, hôm qua là nến đóng gần nhất', s.closed === hom - DAY && s.src === 'binance');
+    dung('giữ trong máy, hôm qua là nến đóng gần nhất', s.closed === hom - DAY && s.src === 'that');
     dung('hỏi Binance từ đúng nến đã đóng gần nhất', C.goi[0].cua === 'fapi' && C.goi[0].from === goc.BTCUSDT.last_closed);
     dung('lấy cả vàng', !!(await luu(p, 'xau')));
     dung('mặc định chỉ hiện RSI, MACD, kênh ATR, bảng ATR, chấm SL, EMA 13, Impulse, lệnh phân kỳ', (await dangBat(p)) === MAC, await dangBat(p));
@@ -102,7 +138,7 @@ async function traLoi(C, cua, route) {
     dung('nút xoay tròn, đủ to để chạm, dòng cập nhật không bị cắt', nut.width === nut.height && nut.width >= 30 && nut.x + nut.width <= p.viewportSize().width && dong, `${nut.width} x ${nut.height}`);
     await chup(p, '1-btc');
     await p.tap('[data-sym=xau]'); await cho(900); await chup(p, '2-vang');
-    dung('đổi sang vàng', (await p.locator('.lg .tt').first().innerText()).includes('XAUUSDT.P'));
+    dung('đổi sang vàng', (await p.locator('.lg .tt').first().textContent()) === 'XAUUSD · 1D · OKX', await p.locator('.lg .tt').first().textContent());
     for (const tf of ['1w', '1M', '1d']) { await p.tap(`[data-tf="${tf}"]`); await cho(500); if (tf === '1w') await chup(p, '3-vang-tuan'); }
     await p.tap('[data-sym=btc]'); await cho(700);
 
@@ -231,7 +267,7 @@ async function traLoi(C, cua, route) {
   const nhom4 = async () => {
     const C = choGia(); C.fapi = 'chan'; let [c, p] = await moi(C);
     await p.goto(URL0); await xong(p); await cho(3500);
-    dung('fapi bị chặn: lấy số thật qua www.binance.com', (await luu(p, 'btc')).src === 'binance' && C.goi.some(g => g.cua === 'www') && !C.goi.some(g => g.cua === 'spot') && await p.locator('#upd.warn').count() === 0, await tx(p));
+    dung('fapi bị chặn: lấy số thật qua www.binance.com', (await luu(p, 'btc')).src === 'that' && C.goi.some(g => g.cua === 'www') && !C.goi.some(g => g.cua === 'spot') && await p.locator('#upd.warn').count() === 0, await tx(p));
     await c.close();
     const T = choGia(); T.fapi = 'treo'; [c, p] = await moi(T); const t0 = Date.now();
     await p.goto(URL0); await xong(p);
@@ -248,7 +284,7 @@ async function traLoi(C, cua, route) {
     const s = await luu(p, 'btc'), x = await luu(p, 'xau'), hom = ngay(C.now), cuoi = s.rows[s.rows.length - 1];
     dung('Futures bị chặn: vẫn có nến hôm nay, ghi rõ giá tạm tính', (await tx(p)).includes(vn(C.now)) && (await tx(p)).includes('tạm tính') && await p.locator('#upd.warn').count() === 1, await tx(p));
     dung('nến đã đóng lấy từ kho thật', s.src === 'tam' && s.closed > goc.BTCUSDT.last_closed && s.closed < hom && s.rows.find(r => r[0] === s.closed)[5] > 0, 'kho tới ' + vn(s.closed));
-    dung('đủ ngày tới hôm nay, cả vàng', cuoi[0] === hom && x.rows[x.rows.length - 1][0] === hom && s.rows.every((r, i, a) => !i || r[0] - a[i - 1][0] === DAY), `BTC ${cuoi[4]}, vàng ${x.rows[x.rows.length - 1][4]}`);
+    dung('đủ ngày tới hôm nay, cả vàng', cuoi[0] === hom && x.rows[x.rows.length - 1][0] === vCuoi(C.now) && x.rows.every((r, i, a) => !i || r[0] === vSau(a[i - 1][0])) && s.rows.every((r, i, a) => !i || r[0] - a[i - 1][0] === DAY), `BTC ${cuoi[4]}, vàng ${x.rows[x.rows.length - 1][4]}`);
     await chup(p, '13-gia-tam');
     // chợ giả có giá giao ngay thấp hơn đúng 1%: nhân tỉ lệ xong phải ra đúng giá hợp đồng
     C.spot = 'ok'; const g = await p.evaluate(async () => { const D = await Nen.update('btc'); return [D.c[D.N - 1], D.t[D.N - 1], D.tam]; });
@@ -423,10 +459,10 @@ async function traLoi(C, cua, route) {
     await p.tap('[data-tool=hline]'); await p.touchscreen.tap(200, 420); await cho(200); const g1 = await giu(); dung('vẽ thêm: hình cũ đã ẩn vẫn được giữ nguyên', g1.length === 7 && ['lenh', 'nhanh', 'cham', 'gia', 'tb', 'rsi'].every(x => g1.includes(x)), g1.join(' '));
     const nguyen = await p.evaluate(([k, h]) => { const o = JSON.parse(localStorage.getItem(k)).items; return h.every(d => JSON.stringify(o.find(x => x.id === d.id)) === JSON.stringify(d)); }, [KD, hinh]); dung('từng hình cũ còn y nguyên số liệu', nguyen);
     await p.tap('#bUndo'); await cho(150); dung('hoàn tác: chỉ mất hình vừa vẽ', (await giu()).length === 6); await p.tap('#bClear'); await cho(100); await p.tap('#bClear'); await cho(200); const g2 = await giu(); dung('Xóa tất cả: chỉ xóa hình đang thấy, hình ẩn của bản cũ còn trong máy', g2.sort().join(' ') === 'cham lenh nhanh', g2.join(' ')); await p.tap('#bUndo'); await cho(150); dung('hoàn tác xóa: hình về đủ', (await giu()).length === 6);
-    await p.tap('[data-sym=xau]'); await cho(1000); dung('vàng đang ở 5p của bản cũ: mở ra cũng là 1D', (await khung()).includes('XAUUSDT.P · 1D'), await khung()); await p.tap('[data-tf="1M"]'); await cho(500); dung('khung tháng vẫn có, có khối lượng', (await khung()).includes('1M') && /Khối lượng/.test(await chuThich(p)), await chuThich(p)); await chup(p, '25-vang-khung-thang');
+    await p.tap('[data-sym=xau]'); await cho(1000); dung('vàng đang ở 5p của bản cũ: mở ra cũng là 1D', (await khung()).includes('XAUUSD · 1D'), await khung()); await p.tap('[data-tf="1M"]'); await cho(500); dung('khung tháng vẫn có; vàng giao ngay thì không có khối lượng, dù bản cũ đang bật', (await khung()).includes('1M') && !/Khối lượng/.test(await chuThich(p)), await chuThich(p)); await chup(p, '25-vang-khung-thang');
     // hộp nến nhỏ của bản cũ được dọn; chỉ còn hỏi nến ngày
     await p.evaluate(async () => { const h = await caches.open('nen-trading-v1'); await h.put('nen/btc-1h', new Response('{}')); }); C.goi = []; await p.reload(); await xong(p); await cho(900); const hop = await p.evaluate(() => caches.keys()); dung('hộp nến nhỏ của bản cũ đã dọn', !hop.includes('nen-trading-v1'), hop.join(' '));
-    dung('chỉ hỏi Binance nến ngày', C.goi.length > 0 && C.goi.every(x => x.loai === '1d'), [...new Set(C.goi.map(x => x.loai))].join(' ')); dung('mở lại: vàng vẫn ở khung tháng đã chọn', (await khung()).includes('XAUUSDT.P · 1M'), await khung());
+    dung('BTC chỉ hỏi Binance nến ngày, vàng chỉ hỏi OKX nến giờ', C.goi.length > 0 && C.goi.every(x => x.cua === 'okx' ? x.sym === 'XAU-USD' && x.loai === '1H' : x.sym === 'BTCUSDT' && x.loai === '1d'), [...new Set(C.goi.map(x => x.cua + ' ' + x.loai))].join(' ')); dung('mở lại: vàng vẫn ở khung tháng đã chọn', (await khung()).includes('XAUUSD · 1M'), await khung());
     const luuLai = await p.evaluate(k => { const o = JSON.parse(localStorage.getItem(k)); return Object.values(o.per).map(q => Object.keys(q.show).sort().join(' ') + ' / ' + Object.keys(q.p).sort().join(' ')).join(' | '); }, K2); dung('phần đã lưu không còn thông số của thứ đã bỏ', !/\b(f|s|sma|en|risk|rr)\b/.test(luuLai), luuLai);
     // bấm nhanh qua lại các khung, các mã: không kẹt dòng chờ
     for (const q of ['[data-sym=btc]', '[data-tf="1w"]', '[data-sym=xau]', '[data-tf="1M"]', '[data-sym=btc]', '[data-tf="1d"]']) { await p.tap(q); await cho(30); } await cho(900); dung('bấm thật nhanh qua lại: đứng đúng chỗ bấm sau cùng, không kẹt', (await khung()).includes('BTCUSDT.P · 1D') && !(await p.locator('#load').isVisible()), await khung());
@@ -802,7 +838,7 @@ async function traLoi(C, cua, route) {
   /* 14. từ bản 1.9: chọn ngày trên lịch thì biểu đồ chạy tới nến của ngày đó; đường MACD vẽ thêm trên các cột */
   const nhom14 = async () => {
     const LAP = { viewport: { width: 1440, height: 860 }, deviceScaleFactor: 1, isMobile: false, hasTouch: false, userAgent: undefined }, T0 = Date.UTC(2024, 0, 1) / 1000;
-    const ng = (y, m, d) => Date.UTC(y, m - 1, d) / 1000, chi = d => (d - T0) / DAY, gan = (a, b, d) => Math.abs(a - b) <= d, tuan = d => d - ((Math.floor(d / DAY) + 3) % 7) * DAY;
+    const ng = (y, m, d) => Date.UTC(y, m - 1, d) / 1000, chi = d => (d - T0) / DAY, chiV = d => goc.XAUUSD.rows.filter(r => r[0] >= T0 && r[0] < d).length, gan = (a, b, d) => Math.abs(a - b) <= d, tuan = d => d - ((Math.floor(d / DAY) + 3) % 7) * DAY;
     const mo = async (o = {}, kho = {}, now) => {
       const C = choGia(); if (now) C.now = now;
       const [c, p] = await moi(C, { viewport: { width: 384, height: 832 }, ...o }), bam = s => o.hasTouch === false ? p.click(s) : p.tap(s);
@@ -914,7 +950,7 @@ async function traLoi(C, cua, route) {
       const d0 = await xem(); await chon(2025, 8, 14); await doi('1w'); i = (tuan(ng(2025, 8, 14)) - tuan(T0)) / 7 / DAY; v = await xem(); const t1 = gan(v.giua, i, .6) && (await vach(i)) === '3 nhãn'; await doi('1d'); v = await xem(); dung('ngày qua tuần rồi về lại ngày: lúc nào cũng đứng ở ngày đó', t1 && gan(v.giua, chi(ng(2025, 8, 14)), .6) && gan(v.rong, d0.rong, d0.rong * .035) && (await vach(chi(ng(2025, 8, 14)))) === '3 nhãn');
       await chon(2026, 3, 5);
       // hai mã riêng nhau
-      await p.tap('[data-sym=xau]'); await cho(1200); const x1 = await vach(), x2 = await auto(); await chon(2024, 10, 30); const x3 = await dong(ng(2024, 10, 30), 'XAUUSDT') && (await vach(chi(ng(2024, 10, 30)))) === '3 nhãn'; await p.tap('[data-sym=btc]'); await cho(900); v = await xem(); dung('vàng có ngày riêng, về lại BTC thì vẫn ở ngày của BTC', x1 === '0' && x2 && x3 && gan(v.giua, chi(ng(2026, 3, 5)), 1) && (await vach(chi(ng(2026, 3, 5)))) === '3 nhãn', [x1, x2, x3].join(' '));
+      await p.tap('[data-sym=xau]'); await cho(1200); const x1 = await vach(), x2 = await auto(); await chon(2024, 10, 30); const x3 = await dong(ng(2024, 10, 30), 'XAUUSD') && (await vach(chiV(ng(2024, 10, 30)))) === '3 nhãn'; await p.tap('[data-sym=btc]'); await cho(900); v = await xem(); dung('vàng có ngày riêng, về lại BTC thì vẫn ở ngày của BTC', x1 === '0' && x2 && x3 && gan(v.giua, chi(ng(2026, 3, 5)), 1) && (await vach(chi(ng(2026, 3, 5)))) === '3 nhãn', [x1, x2, x3].join(' '));
       // ẩn toàn bộ, xoay ngang, xoay dọc lại
       await bam('#bAn'); await cho(3600); const n1 = await vach(chi(ng(2026, 3, 5))); await p.setViewportSize({ width: 832, height: 384 }); await cho(900); const n2 = await vach(chi(ng(2026, 3, 5))); await chup(p, '65-an-nam-ngang'); await p.setViewportSize({ width: 384, height: 832 }); await cho(900); v = await xem(); dung('ẩn toàn bộ, xoay ngang rồi xoay dọc: vẫn thấy ngày đó', n1 === '3 nhãn' && n2 === '3 nhãn' && v.tu < chi(ng(2026, 3, 5)) && v.den > chi(ng(2026, 3, 5)), [n1, n2, v.tu.toFixed(0), v.den.toFixed(0)].join(' ')); await p.touchscreen.tap(200, 300); await cho(250); dung('ẩn toàn bộ: chạm vào biểu đồ thì vạch cũng mất', (await vach()) === '0'); await bam('#bAn'); await cho(500);
       // phát lại
@@ -976,7 +1012,7 @@ async function traLoi(C, cua, route) {
   /* 15. từ bản 2.0: lệnh phân kỳ MACD tự đánh dấu ở BTC khung ngày (luật thầy chốt 29/12/2026), so với các lệnh đã đo bằng bộ tính riêng (sổ tay 11) */
   const nhom15 = async () => {
     const LAP = { viewport: { width: 1440, height: 860 }, deviceScaleFactor: 1, isMobile: false, hasTouch: false, userAgent: undefined }, T0 = Date.UTC(2024, 0, 1) / 1000;
-    const giay = s => Date.parse(s) / 1000, chi = s => (giay(s) - T0) / DAY, gan = (a, b, d) => Math.abs(a - b) <= d, rows = goc.BTCUSDT.rows, hang = s => rows.find(r => r[0] === giay(s));
+    const chi = s => (giay(s) - T0) / DAY, gan = (a, b, d) => Math.abs(a - b) <= d, rows = goc.BTCUSDT.rows, hang = s => rows.find(r => r[0] === giay(s));
     // ngày vào, 1 mua hay -1 bán, giá vào, SL, ngày xong lệnh, ba mốc TP [giá, ngày chạm], lời cả lệnh; tính bằng chương trình Python viết riêng (kiem-ba-moc-app.py)
     const DO = [
       ['2024-01-12', -1, 42789, 46841, '2024-01-28', [[41323, '2024-01-18'], [38846, '2024-01-23'], [36369]], '5,3'],
@@ -1189,7 +1225,132 @@ async function traLoi(C, cua, route) {
     await phan(16, nhom);
   };
 
-  await Promise.all([nhom1, nhom2, nhom3, nhom4, nhom5, nhom6, nhom7, nhom8, nhom9, nhom10, nhom11, nhom12, nhom13, nhom14, nhom15, nhom16].filter(f => !CHI.length || CHI.includes(f.name.slice(4))).map(f => f().catch(e => dung(f.name + ' chạy hết', false, e.message.split('\n')[0]))));
+  /* 17. từ bản 2.4: vàng là giá giao ngay XAUUSD (OKX), nến ngày chia theo giờ New York như trên TradingView, tuần năm nến */
+  const nhom17 = async () => {
+    const LAP = { viewport: { width: 1440, height: 860 }, deviceScaleFactor: 1, isMobile: false, hasTouch: false, userAgent: undefined }, T0 = Date.UTC(2024, 0, 1) / 1000, ng = s => giay(s + 'T00:00Z');
+    const K2 = 'btcusdt-binance-chart:v2', KD = 'btcusdt-binance-chart:v1:draw:xau', dmy = t => { const d = new Date(t * 1000); return `${d.getUTCDate()}/${d.getUTCMonth() + 1}/${d.getUTCFullYear()}`; };
+    const mo = async (now, o = {}, kho = {}, sua) => {   // mở app ở vàng, đồng hồ của máy và của chợ giả cùng đứng ở lúc now
+      const C = choGia(); if (now) C.now = now; if (sua) sua(C);
+      const [c, p] = await moi(C, { viewport: { width: 384, height: 832 }, ...o }), bam = s => o.hasTouch === false ? p.click(s) : p.tap(s);
+      await c.addInitScript(k => {
+        localStorage.setItem('trading-app:an-dong-cai', '1'); for (const x in k) if (localStorage.getItem(x) === null) localStorage.setItem(x, k[x]);
+        let L; Object.defineProperty(window, 'LightweightCharts', { configurable: true, get: () => L, set: v => { L = { ...v, createChart: (...a) => (window.__bd = v.createChart(...a)) }; } });
+      }, { [K2]: JSON.stringify({ v: 2, def: 2, sym: 'xau', magnet: false, per: {} }), ...kho });
+      if (now) await p.clock.install({ time: now * 1000 });
+      await p.goto(URL0); await xong(p); await cho(600);
+      const xemGia = () => p.evaluate(async () => { const D = await Nen.update('xau'); return { t: Array.from(D.t), r: Array.from(D.t, (t, i) => [t, D.o[i], D.h[i], D.l[i], D.c[i], D.v[i]]), nghi: D.nghi, chay: D.forming, tam: D.tam }; });
+      const toa = (i, gia) => p.evaluate(([i, g]) => { const r = document.querySelector('#chart').getBoundingClientRect(), s = __bd.panes()[0].getSeries().find(s => s.seriesType() === 'Candlestick'), t = __bd.timeScale(), a = t.logicalToCoordinate(0), b = t.logicalToCoordinate(1); return [r.left + a + i * (b - a), r.top + (g == null ? 0 : s.priceToCoordinate(g))]; }, [i, gia]);
+      const doi = async tf => { await bam(`[data-tf="${tf}"]`); await cho(700); }, ngayTrenHinh = () => p.evaluate(() => __bd.panes()[0].getSeries().find(s => s.seriesType() === 'Candlestick').data().map(x => x.time));
+      return { C, c, p, bam, xemGia, toa, doi, ngayTrenHinh };
+    };
+    const dungNen = (C, r) => r.every(x => { const m = nenVang(C, x[0]); return m && x.every((v, i) => Math.abs(v - m[i]) < .006); });   // đúng từng số với chợ giả (tệp gốc, phần gộp từ nến giờ)
+
+    // lịch nghỉ, tệp gốc
+    const lich = async () => {
+      const g = goc.XAUUSD, co = new Set(g.rows.map(r => r[0])), { c, p, bam } = await mo(giay('2027-01-05T09:00Z'));
+      const app = await p.evaluate(([a, z]) => { const o = []; for (let t = a; t <= z; t += 86400) if (Nen.coNen('xau', t)) o.push(t); return o; }, [T0, ng('2028-12-31')]), tay = []; for (let t = T0; t <= ng('2028-12-31'); t += DAY) if (vCo(t)) tay.push(t);
+      dung('lịch nghỉ của app khớp lịch ghi tay, 2024 tới 2028', app.join() === tay.join(), app.length + ' ngày'); const goc24 = g.rows.map(r => r[0]).filter(t => t >= T0); dung('tệp gốc: đúng những ngày thị trường mở từ 1/1/2024, không thiếu, không thừa', goc24.join() === app.filter(t => t <= g.last_closed).join(), goc24.length + ' nến');
+      dung('tệp gốc: số hợp lệ, xếp theo ngày, không có thứ Bảy, Chủ nhật, đủ năm để chỉ báo khởi động', g.symbol === 'XAUUSD' && g.last_closed === g.rows[g.rows.length - 1][0] && g.rows[0][0] < ng('2016-01-01') && g.rows.every((r, i, a) => r.length === 6 && r[5] === 0 && r[2] >= Math.max(r[1], r[4]) && r[3] <= Math.min(r[1], r[4]) && r[3] > 900 && r[2] < 9000 && (!i || r[0] > a[i - 1][0] && r[0] - a[i - 1][0] <= 5 * DAY && Math.abs(r[1] / a[i - 1][4] - 1) < .04) && ![0, 6].includes(new Date(r[0] * 1000).getUTCDay())), g.rows.length + ' nến');
+      // bảng lịch ở thanh dưới: ngày nghỉ thì mờ, không bấm được
+      const mo1 = async (y, m) => { await p.selectOption('#nNam', String(y)); await p.selectOption('#nThang', String(m)); return p.evaluate(() => [...document.querySelectorAll('#nO button')].filter(b => b.style.visibility !== 'hidden' && !b.disabled).map(b => +b.dataset.d)); };
+      await bam('#bNgay'); await cho(150); const sai = []; for (const [y, m] of [[2024, 1], [2024, 3], [2025, 12], [2026, 4], [2026, 7], [2026, 12]]) { const a = await mo1(y, m), z = []; for (let t = Date.UTC(y, m - 1, 1) / 1000; t < Date.UTC(y, m, 1) / 1000; t += DAY) if (vCo(t)) z.push(t); if (a.join() !== z.join()) sai.push(m + '/' + y); }
+      dung('bảng chọn ngày của vàng: thứ Bảy, Chủ nhật, ngày lễ không bấm được', !sai.length, sai.join(' ')); await mo1(2025, 12); await chup(p, '90-lich-vang'); await p.keyboard.press('Escape'); sach('nhóm 17, lịch', p); await c.close();
+    };
+
+    // đúng giờ nào thì đóng nến, mở nến; lúc nghỉ thì ghi rõ. [lúc, ngày của nến cuối, mở lại lúc mấy giờ Việt Nam (đang nghỉ)]
+    const gio = async () => {
+      const CA = [
+        ['2027-01-05T09:00Z', '2027-01-05'], ['2027-01-05T21:58Z', '2027-01-05'], ['2027-01-05T22:10Z', '2027-01-05', '06:00 T4 6/1/2027'], ['2027-01-05T23:04Z', '2027-01-06'],
+        ['2027-01-09T05:00Z', '2027-01-08', '06:00 T2 11/1/2027'], ['2027-01-10T23:30Z', '2027-01-11'],
+        ['2027-01-01T08:00Z', '2026-12-31', '06:00 T2 4/1/2027'],                       // Tết dương lịch rơi vào thứ Sáu
+        ['2027-03-26T12:00Z', '2027-03-25', '05:00 T2 29/3/2027'],                      // thứ Sáu trước lễ Phục Sinh, đã qua giờ mùa hè
+        ['2027-03-14T21:30Z', '2027-03-12', '05:00 T2 15/3/2027'], ['2027-03-14T22:10Z', '2027-03-15'],   // Chủ nhật vừa đổi giờ mùa hè
+        ['2027-07-05T18:30Z', '2027-07-05'], ['2027-07-05T19:30Z', '2027-07-05', '05:00 T3 6/7/2027'],    // Quốc khánh Mỹ nghỉ bù thứ Hai, đóng lúc 15 giờ New York
+        ['2027-11-07T22:30Z', '2027-11-05', '06:00 T2 8/11/2027'], ['2027-11-07T23:30Z', '2027-11-08'],   // Chủ nhật vừa về giờ mùa đông
+        ['2027-12-24T12:00Z', '2027-12-23', '06:00 T2 27/12/2027'], ['2027-12-23T21:30Z', '2027-12-23']   // Giáng sinh thứ Bảy, nghỉ bù thứ Sáu 24
+      ];
+      const thu = async ([luc, cuoi, lai]) => {
+        const now = giay(luc), san = [], tu = choGia(); tu.now = now; for (let d = vSau(goc.XAUUSD.last_closed); d < vTruoc(ng(cuoi)); d = vSau(d)) san.push(nenVang(tu, d));   // mấy hôm trước vẫn mở app: nến tới gần đó có sẵn trong máy
+        const { C, c, p, xemGia } = await mo(now, {}, san.length ? { 'trading-app:nen:v1:xauusd': JSON.stringify({ closed: san[san.length - 1][0], at: 1, src: 'that', rows: san }) } : {}), t = await tx(p), nhan = await p.getAttribute('#upd', 'title'), D = await xemGia(), z = D.t[D.t.length - 1], ds = []; for (let d = goc.XAUUSD.last_closed; d < z;) ds.push(d = vSau(d));
+        const luuV = await p.evaluate(() => { Nen.keep(); return JSON.parse(localStorage.getItem('trading-app:nen:v1:xauusd')); }), dongCuoi = lai ? z : vTruoc(z);
+        dung(`${luc.slice(0, 16)} UTC: nến cuối là ${cuoi}, ${lai ? 'đang nghỉ, mở lại ' + lai : 'đang chạy'}`, z === ng(cuoi) && D.nghi === !!lai && D.chay === !lai && t.includes(vn(ng(cuoi))) && (lai ? /đang nghỉ/.test(t) && nhan.includes('Thị trường vàng đang nghỉ, mở cửa lại lúc ' + lai + '.') : /\d\d:\d\d:\d\d/.test(t) && !/nghỉ/.test(nhan)) && await p.locator('#upd.warn').count() === 0 && luuV.closed === dongCuoi, [t, luuV.closed === dongCuoi, nhan].join(' ; '));
+        const moi = D.r.filter(r => r[0] >= goc.XAUUSD.last_closed); dung(`${luc.slice(0, 16)} UTC: đủ từng ngày mở cửa, giá lúc nghỉ không lọt vào nến nào`, D.t.slice(-ds.length).join() === ds.join() && dungNen(C, moi), moi.length + ' nến'); if (luc === '2027-01-09T05:00Z') await chup(p, '91-cuoi-tuan'); sach('nhóm 17, giờ ' + luc, p); await c.close();
+      };
+      for (let i = 0; i < CA.length; i += 4) await Promise.all(CA.slice(i, i + 4).map(thu));
+    };
+
+    // hỏi gì, khi nào; giá chạy; OKX hỏng, thiếu nến; lâu không mở app
+    const nguon = async () => {
+      const g0 = goc.XAUUSD, GIU = JSON.stringify({ closed: g0.last_closed, at: 1, src: 'that', rows: g0.rows.slice(-3).map(r => [r[0], ...r.slice(1, 5).map(x => x + 9), 0]) });   // nến giữ trong máy từ bản có tệp gốc cũ hơn
+      const now = giay('2027-01-05T09:00Z'), { C, c, p, xemGia } = await mo(now, {}, { 'trading-app:nen:v1:xauusd': GIU, 'trading-app:nen:v1:xau': JSON.stringify({ closed: ng('2026-12-28'), at: 1, src: 'binance', rows: [[ng('2026-12-28'), 1, 2, 1, 2, 5]] }) }, C => { C.lechGoc = true; }), D0 = await xemGia(), hom = ng('2027-01-05');
+      const laGoc = R => { const g = goc.XAUUSD.rows, m = new Map(R.map(r => [r[0], r])); return g.filter(r => r[0] >= T0).every(r => m.has(r[0]) && String(m.get(r[0])) === String(r)); }; dung('những ngày có trong tệp gốc thì giữ số của tệp gốc, dù OKX hay nến giữ trong máy ghi khác', laGoc(D0.r) && dungNen(C, D0.r.filter(r => r[0] >= T0)));
+      dung('nến XAUUSDT.P mà bản cũ giữ trong máy: bỏ, không lẫn vào', (await p.evaluate(() => localStorage.getItem('trading-app:nen:v1:xau'))) === null && dungNen(C, D0.r.filter(r => r[0] >= T0)) && D0.r.every(r => r[5] === 0), D0.r.length + ' nến');
+      dung('chỉ hỏi OKX, không hỏi Binance giá vàng', C.goi.filter(x => x.sym !== 'BTCUSDT').every(x => x.cua === 'okx') && C.goi.some(x => x.cua === 'okx'));
+      C.goi = []; await cho(7000); const g1 = C.goi.filter(x => x.cua === 'okx'); dung('các lượt sau: chừng 3 giây một lần, chỉ hỏi hai nến giờ cuối', g1.length >= 2 && g1.length <= 3 && g1.every(x => x.lim === 2 && x.from === Infinity), g1.map(x => x.lim).join(' '));
+      const a = await giaDong(p); await danh(p); C.buoc = 7; dung('giá vàng tự chạy, không dựng lại biểu đồ', await cho1(p, g => document.querySelector('.lg .lr .cg').previousElementSibling.textContent !== g, a, 5000) && (await giaDong(p)) === so(nenVang(C, hom)[4]) && await conCu(p), a + ' → ' + await giaDong(p));
+      // qua ngày: 6 giờ sáng Việt Nam. Đồng hồ máy đứng yên ở giờ cũ thì vẫn lấy đủ
+      C.now = giay('2027-01-05T23:10Z'); C.buoc = 0; dung('qua ngày giao dịch mới thì tự có nến mới, kể cả lúc đồng hồ máy chạy sai', await cho1(p, d => document.querySelector('#updTx').textContent.includes(d), '06/01/2027', 6000), await tx(p));
+      const D1 = await xemGia(); dung('nến hôm trước là số lúc đóng cửa', dungNen(C, D1.r.slice(-3)) && D1.t.slice(-2).join() === [hom, ng('2027-01-06')].join());
+      // nút tải lại
+      C.goi = []; await p.tap('#upd .xoay'); await cho(900); const g2 = C.goi.filter(x => x.cua === 'okx'), h = await p.locator('#hint').innerText(); dung('nút tải lại: lấy lại hẳn hai tuần gần nhất, có báo', /^Đã tải lại từ OKX lúc \d\d:\d\d:\d\d\.$/.test(h.trim()) && g2.length >= 4 && g2.some(x => x.cu && x.from < ng('2026-12-27')) && !(await conCu(p)), g2.length + ' lần hỏi; ' + h); dung('tải lại xong tệp gốc vẫn được giữ', laGoc((await xemGia()).r));
+      // OKX bị chặn: dùng chỉ số vàng của Binance (chợ giả để cao hơn đúng 1%), nhân tỉ lệ xong phải ra đúng giá
+      C.okx = 'chan'; C.goi = []; dung('OKX bị chặn: dùng số tạm, ghi rõ', await cho1(p, () => /giá tạm tính/.test(document.querySelector('#updTx').textContent), null, 9000) && await p.locator('#upd.warn').count() === 1 && /Chưa vào được OKX/.test(await p.getAttribute('#upd', 'title')), await tx(p));
+      C.buoc = 3; const D2 = await xemGia(), m2 = nenVang(C, ng('2027-01-06')), z2 = D2.r[D2.r.length - 1]; dung('số tạm nhân tỉ lệ thì ra đúng giá', D2.tam && z2.slice(1, 5).every((x, i) => Math.abs(x / m2[i + 1] - 1) < 1e-5) && dungNen(C, D2.r.slice(-6, -1)), z2.join(' ') + ' so với ' + m2.join(' ')); await chup(p, '92-vang-so-tam');
+      const l2 = await p.evaluate(() => { Nen.keep(); return JSON.parse(localStorage.getItem('trading-app:nen:v1:xauusd')); }); dung('số tạm không được tính là nến đã đóng', l2.src === 'tam' && l2.closed === hom);
+      C.fapi = C.www = 'chan'; dung('cả hai nơi đều hỏng: báo chưa có giá mới, biểu đồ còn nguyên', await cho1(p, () => /chưa có giá mới/.test(document.querySelector('#updTx').textContent), null, 40000) && (await ngayCuoi(p)) === '06/01/2027', await tx(p));
+      C.okx = C.fapi = C.www = 'ok'; C.buoc = 4; await p.tap('#upd .xoay'); dung('OKX vào lại được: về số thật', await cho1(p, () => /\d\d:\d\d:\d\d/.test(document.querySelector('#updTx').textContent) && !document.querySelector('#upd.warn'), null, 9000) && dungNen(C, (await xemGia()).r.slice(-8)), await tx(p));
+      sach('nhóm 17, nguồn', p); await c.close();
+      // OKX trả thiếu một giờ: không nhận, không vẽ nến sai
+      { const { C, c, p, xemGia } = await mo(now, {}, {}, C => { C.lo = giay('2026-12-31T04:00Z'); }), t = await tx(p); C.lo = 0; await p.tap('#upd .xoay'); await cho(900); const D = await xemGia(); dung('OKX trả thiếu một nến giờ: không nhận, dùng số tạm; lần sau đủ thì về số thật', /tạm tính/.test(t) && !D.tam && dungNen(C, D.r.slice(-12)), t); await c.close(); }
+      // ba tháng không mở app; sáu ngày cuối nằm trong máy, tệp gốc thì cũ
+      { const xa = giay('2027-04-06T13:00Z'), t1 = Date.now(), { C, c, p, xemGia } = await mo(xa), t = await tx(p), xg = await cho1(p, () => /\d\d:\d\d:\d\d/.test(document.querySelector('#updTx').textContent), null, 15000), lau = Date.now() - t1, D = await xemGia(), ds = []; for (let d = goc.XAUUSD.last_closed; d < ng('2027-04-06');) ds.push(d = vSau(d)); const o = C.goi.filter(x => x.cua === 'okx'), nhip = o.filter(x => x.cu).map(x => x.luc), dong = Math.max(...nhip.map(x => nhip.filter(y => y >= x && y < x + 2000).length));
+        dung('ba tháng không mở app: tự lấy đủ, mỗi 2 giây không quá 10 lần hỏi', D.t.slice(-ds.length).join() === ds.join() && dungNen(C, D.r.slice(-ds.length)) && xg && !D.tam && dong <= 10, `${ds.length} nến, ${o.length} lần hỏi, dày nhất ${dong}, ${lau} ms, lúc đầu: ${t}`);
+        await p.evaluate(() => Nen.keep()); C.goi = []; await p.reload(); await xong(p); await cho(400); const o2 = C.goi.filter(x => x.cua === 'okx'); dung('mở lại sau đó: nến đã đóng nằm sẵn trong máy, chỉ hỏi vài chục giờ cuối', o2[0].lim <= 60 && !o2.some(x => x.cu), o2.map(x => x.lim).join(' ')); await c.close(); }
+    };
+    const ngayCuoi = async p => (await tx(p)).match(/\d\d\/\d\d\/\d{4}/)[0];
+
+    // hình thầy đã vẽ trên vàng ở bản cũ (vàng cũ có nến cả thứ Bảy, Chủ nhật), hình vẽ sang bên phải nến cuối
+    const hinh = async () => {
+      const now = giay('2027-01-05T09:00Z'), g = goc.XAUUSD.rows, gia = s => g.find(r => r[0] === ng(s))[4], cu = [
+        { id: 'a', type: 'arrow', pane: 'price', a: { t: ng('2026-11-21'), p: gia('2026-11-20') * .98 }, b: { t: ng('2026-12-06'), p: gia('2026-12-04') * 1.02 }, color: 'amber', w: 1 },   // thứ Bảy tới Chủ nhật
+        { id: 'b', type: 'line', pane: 'm', a: { t: ng('2026-11-10'), p: 20 }, b: { t: ng('2026-12-13'), p: -10 }, color: 'red', w: 2 }, { id: 'c', type: 'hline', pane: 'price', a: { t: ng('2026-12-25'), p: 3700 }, b: { t: ng('2026-12-25'), p: 3700 }, color: 'blue', w: 1 }];
+      const per = { tf: '1d', type: 'candle', show: { m: true, ml: false, rsi: true, vol: true, atr: false, dots: true, e13: false, imp: false, pk: true, tp: true }, p: { m: [12, 26, 9], rsi: 9, ob: 70, os: 30, atr: [26, 13], sl: [2, 26] }, o: { nen: true, side: 'both' }, log: true };
+      const { C, c, p, bam, toa, xemGia, doi } = await mo(now, {}, { [K2]: JSON.stringify({ v: 2, def: 2, sym: 'xau', magnet: false, per: { btc: per, xau: per } }), [KD]: JSON.stringify({ items: cu }) });
+      const doc = () => p.evaluate(k => JSON.parse(localStorage.getItem(k)).items, KD), hien = s => g.filter(r => r[0] >= T0 && r[0] < ng(s)).length;
+      dung('lên bản mới: từng hình vẽ trên vàng còn nguyên', JSON.stringify(await doc()) === JSON.stringify(cu)); dung('khung, thông số, thang log đã chỉnh cho vàng giữ nguyên; khối lượng thì không còn', (await dangBat(p)) === 'dots m pk rsi tp' && (await p.locator('[data-pv=rsi]').textContent()) === '9' && (await p.getAttribute('#bLog', 'aria-pressed')) === 'true', await dangBat(p));
+      const k = await p.evaluate(k => JSON.parse(localStorage.getItem(k)).per.btc.show.vol, K2); dung('bên BTC khối lượng đang bật vẫn bật', k === true);
+      // đầu mũi tên ở thứ Bảy, Chủ nhật: nằm giữa nến thứ Sáu và nến thứ Hai, chạm giữa hình thì chọn được
+      const i0 = hien('2026-11-20') + 1 / 3, i1 = hien('2026-12-04') + 2 / 3, [x0, y0] = await toa(i0, cu[0].a.p), [x1, y1] = await toa(i1, cu[0].b.p); await chup(p, '93-hinh-cu-tren-vang'); await p.touchscreen.tap((x0 + x1) / 2, (y0 + y1) / 2); await cho(300); dung('mũi tên cũ nằm đúng chỗ, chạm vào thì chọn được', await p.locator('#selbar').isVisible(), [x0, y0, x1, y1].map(Math.round).join(' ')); await chup(p, '94-chon-hinh-cu'); await p.touchscreen.tap(60, 760); await cho(200);
+      await doi('1w'); await doi('1M'); await doi('1d'); dung('qua lại các khung: hình không đổi', JSON.stringify(await doc()) === JSON.stringify(cu));
+      // vẽ từ nến cuối sang phải bốn nến: đúng bốn ngày làm việc, có nến mới cũng không xê dịch
+      const n = (await xemGia()).r.filter(r => r[0] >= T0).length - 1; await bam('[data-tool=line]'); const [xa, ya] = await toa(n - 6, 3650), [xb] = await toa(n + 4), keo = await keoVoi(c, p); await keo(xa, ya, xb, ya - 40); await cho(200); const d = (await doc()).pop(), dich = [1, 2, 3, 4].reduce(vSau, ng('2027-01-05'));
+      dung('vẽ quá nến cuối bốn nến: bỏ qua thứ Bảy, Chủ nhật', d.type === 'line' && d.b.t === dich, dmy(d.b.t)); const o0 = (await toa(n + 4))[0] - (await toa(n - 6))[0]; C.now = giay('2027-01-08T15:00Z'); await p.clock.setSystemTime(C.now * 1000); await cho1(p, d => document.querySelector('#updTx').textContent.includes(d), '08/01/2027', 8000); await p.reload(); await xong(p); await cho(500);
+      const ds = await p.evaluate(() => __bd.panes()[0].getSeries().find(s => s.seriesType() === 'Candlestick').data().map(x => x.time)); dung('ba ngày sau: đầu hình vẫn cách đuôi mười nến', ds.indexOf(ng('2027-01-08')) - ds.indexOf(d.a.t) === 9 && vSau(ng('2027-01-08')) === d.b.t && JSON.stringify((await doc()).slice(0, 3)) === JSON.stringify(cu), [dmy(d.a.t), dmy(d.b.t), Math.round(o0)].join(' '));
+      await bam('#bClear'); await cho(100); await bam('#bClear'); await cho(200); await bam('#bUndo'); await cho(200); dung('Xóa tất cả rồi hoàn tác: đủ bốn hình', (await doc()).length === 4); sach('nhóm 17, hình', p); await c.close();
+    };
+
+    // những gì thấy trên màn hình
+    const man = async () => {
+      for (const [ten, o] of [['điện thoại S24 Plus', {}], ['điện thoại nhỏ', { viewport: { width: 344, height: 800 } }], ['laptop', LAP]]) {
+        const { C, c, p, bam, doi, ngayTrenHinh, toa } = await mo(giay('2027-01-05T09:00Z'), o), hd = await p.locator('.lg .tt').first().textContent(), nut = await p.locator('[data-sym=xau]').textContent();
+        dung(ten + ': ghi XAUUSD, nguồn OKX; không còn chữ XAUUSDT.P', hd === 'XAUUSD · 1D · OKX' && nut === 'AuVàngXAUUSD' && !(await p.evaluate(() => /XAUUSDT|PAXG/.test(document.body.innerHTML))), hd + ' ; ' + nut);
+        dung(ten + ': dòng cập nhật, thanh trên vừa màn hình', await p.evaluate(() => { const e = document.querySelector('#updTx'); return e.scrollWidth <= e.clientWidth + 1 && document.documentElement.scrollWidth <= innerWidth; }));
+        await bam('#bInd'); await cho(150); const cb = await p.evaluate(() => [...document.querySelectorAll('#pInd [data-show]')].filter(b => !b.hidden).map(b => b.dataset.show).sort().join(' ')); await p.keyboard.press('Escape'); await bam('#bSet'); await cho(200); const ts = await p.locator('#pSet [data-c=vol]').isVisible(), gm = await p.locator('#pSet [data-o=year]').isVisible(); await chup(p, '95-thong-so-vang-' + ten.replace(/ /g, '-')); await bam('#pClose'); await cho(150);
+        await bam('[data-sym=btc]'); await cho(1200); await bam('#bSet'); await cho(200); const ts2 = await p.locator('#pSet [data-c=vol]').isVisible(); await bam('#pClose'); await bam('[data-sym=xau]'); await cho(900); dung(ten + ': bên vàng không có mục khối lượng, bên BTC vẫn có', cb === 'atr dots e13 imp m ml rsi tp' && !ts && gm && ts2, [cb, ts, gm, ts2].join(' ; '));
+        // dải đầu năm: nến đầu tiên của năm mới, vì ngày 1/1 nghỉ
+        const mau = async i => { const [x] = await toa(i); const anh = (await p.screenshot()).toString('base64'); return p.evaluate(async ([a, x]) => { const im = await createImageBitmap(await (await fetch('data:image/png;base64,' + a)).blob()), cv = new OffscreenCanvas(im.width, im.height), g = cv.getContext('2d'); g.drawImage(im, 0, 0); const k = im.width / innerWidth, r = document.querySelectorAll('#chart tr')[2].getBoundingClientRect(), d = g.getImageData(Math.round(x * k), Math.round((r.top + 3) * k), 1, Math.round((r.height - 6) * k)).data; let n = 0; for (let j = 0; j < d.length; j += 4) if (d[j] > 240 && d[j + 2] < 235 && d[j + 1] > 225) n++; return n / (d.length / 4); }, [anh, x]); };
+        const ds = await ngayTrenHinh(), i = ds.indexOf(ng('2027-01-04')), v = [await mau(i - 1), await mau(i), await mau(i + 1)]; dung(ten + ': dải đầu năm nằm ở nến đầu tiên của năm 2027 (4/1)', v[1] > .5 && v[0] < .1 && v[2] < .1, v.map(x => x.toFixed(2)).join(' ')); await chup(p, '96-vang-' + ten.replace(/ /g, '-'));
+        await doi('1w'); const tu = await ngayTrenHinh(); await doi('1M'); const th = await ngayTrenHinh(); await doi('1d'); dung(ten + ': nến tuần mở thứ Hai, nến tháng mở ngày 1, liền nhau', tu.every((t, i) => new Date(t * 1000).getUTCDay() === 1 && (!i || t - tu[i - 1] === 7 * DAY)) && th.length === 37 && th.every(t => new Date(t * 1000).getUTCDate() === 1), tu.length + ' tuần, ' + th.length + ' tháng'); sach('nhóm 17, ' + ten, p); await c.close();
+      }
+      // số của nến tuần, nến tháng; phát lại tới thứ Sáu rồi qua khung tuần: tuần đó đã trọn
+      const { C, c, p, bam, doi, ngayTrenHinh } = await mo(giay('2027-01-05T09:00Z'), LAP), nenT = () => p.evaluate(() => __bd.panes()[0].getSeries().find(s => s.seriesType() === 'Candlestick').data().map(x => [x.time, x.open, x.high, x.low, x.close])), sai = [];
+      for (const [tf, dau, het] of [['1w', t => t, t => t + 7 * DAY], ['1M', t => t, t => { const d = new Date(t * 1000); return Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1) / 1000; }]]) { await doi(tf); for (const [t, o, h, l, x] of await nenT()) { const R = []; for (let d = t; d < het(t) && d <= ng('2027-01-05'); d += DAY) if (vCo(d)) R.push(nenVang(C, d)); if (Math.abs(o - R[0][1]) > .006 || Math.abs(x - R[R.length - 1][4]) > .006 || Math.abs(h - Math.max(...R.map(r => r[2]))) > .006 || Math.abs(l - Math.min(...R.map(r => r[3]))) > .006) sai.push(tf + ' ' + dmy(t)); } }
+      dung('nến tuần, nến tháng gộp đúng từ nến ngày', !sai.length, sai.slice(0, 4).join(' ')); await doi('1d'); await bam('#bReplay'); await cho(200); await p.evaluate(() => { document.querySelector('#rDate').value = '2026-10-16'; }); await bam('#rGo'); await cho(500); const a = (await ngayTrenHinh()).pop(); await doi('1w'); const b = (await ngayTrenHinh()).pop(); dung('phát lại tới thứ Sáu 16/10/2026: qua khung tuần thì tuần đó đã trọn', a === ng('2026-10-16') && b === ng('2026-10-12'), dmy(a) + ' ' + dmy(b)); await bam('#rExit'); sach('nhóm 17, khung', p); await c.close();
+    };
+    await phan(17, { lich, gio, nguon, hinh, man });
+  };
+
+  await Promise.all([nhom1, nhom2, nhom3, nhom4, nhom5, nhom6, nhom7, nhom8, nhom9, nhom10, nhom11, nhom12, nhom13, nhom14, nhom15, nhom16, nhom17].filter(f => !CHI.length || CHI.includes(f.name.slice(4))).map(f => f().catch(e => dung(f.name + ' chạy hết', false, e.message.split('\n')[0]))));
   await b.close(); may.close();
   console.log(hong ? `\n${hong} mục hỏng` : '\nĐạt hết');
   process.exit(hong ? 1 : 0);
