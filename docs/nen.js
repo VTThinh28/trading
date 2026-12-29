@@ -1,12 +1,9 @@
-/* Nến của BTCUSDT.P và XAUUSDT.P cho app Trading: nến ngày, nến 1 giờ, nến 5 phút (nến tuần, tháng, 25 phút thì app.js gộp từ ba loại này).
-   Nến ngày có các lớp, lớp sau bù cho lớp trước:
+/* Nến ngày của BTCUSDT.P và XAUUSDT.P cho app Trading (nến tuần, tháng thì app.js gộp từ nến ngày). Có các lớp, lớp sau bù cho lớp trước:
    1. tệp gốc trong data/ (nến đã đóng tới lúc đóng gói app, xem được cả khi mất mạng);
    2. nến đã lấy ở những lần mở trước, giữ trong bộ nhớ của trình duyệt;
    3. nến mới hỏi thẳng Binance Futures; app hỏi liên tục khi đang mở;
    4. không vào được Binance Futures thì dùng số tạm cho tới khi vào lại được: nến đã đóng lấy từ kho công khai
       data.binance.vision (số thật, chậm một đến hai ngày), các ngày kho chưa có và nến đang chạy tính từ giá giao ngay.
-   Nến 1 giờ và 5 phút chỉ lấy khi mở khung nhỏ: lần đầu hỏi Binance cả đoạn (LOAI.giu nến), giữ trong bộ nhớ Cache của trình duyệt,
-   lần sau chỉ hỏi phần còn thiếu. Không vào được Futures thì cả phần thiếu tính từ giá giao ngay.
    Một nến là [giờ mở (giây, UTC), mở, cao, thấp, đóng, khối lượng]. */
 (() => {
 'use strict';
@@ -19,26 +16,20 @@ const API = ['https://fapi.binance.com/fapi/v1/klines', 'https://www.binance.com
 const SPOT = 'https://data-api.binance.vision/api/v3/klines';
 const KHO = 'https://data.binance.vision/data/futures/um';
 const keyOf = sym => 'trading-app:nen:v1:' + sym;
-// ba loại nến hỏi thẳng Binance. sec: số giây một nến; lai: bấm nút tải lại thì lấy lại chừng này nến; giu: nến nhỏ giữ chừng này nến gần nhất
-const LOAI = { '1d': { sec: DAY, lai: 90 }, '1h': { sec: 3600, lai: 480, giu: 2990 }, '5m': { sec: 300, lai: 480, giu: 5990 } };
-const idOf = (sym, loai) => loai === '1d' ? sym : sym + ':' + loai;
+const LAI = 90;                   // bấm nút tải lại thì lấy lại chừng này nến gần nhất
 const nowS = () => Date.now() / 1000;
-const barNow = sec => Math.floor(nowS() / sec) * sec;   // giờ mở của nến đang chạy
-const today = () => barNow(DAY);
+const today = () => Math.floor(nowS() / DAY) * DAY;   // giờ mở của nến đang chạy
 const wait = ms => new Promise(r => setTimeout(r, ms));
-// mã (nến ngày) hoặc mã:loại (nến nhỏ) → { rows, closed, at, src, live, tu, k }: closed = giờ mở của nến đã đóng gần nhất có số thật (nến
-// sau đó đang chạy, hoặc là số tạm); at = lúc lấy được giá đang chạy; src = 'binance' | 'tam' | ''; live = lần lấy vừa rồi có giá đang chạy;
-// tu = ngày đầu tiên khác tệp gốc, từ ngày này trở đi thì giữ trong máy; k = tỉ lệ giá hợp đồng chia giá giao ngay của số tạm (nến nhỏ)
+// mã → { rows, closed, at, src, live, tu }: closed = giờ mở của nến đã đóng gần nhất có số thật (nến sau đó đang chạy, hoặc là số tạm);
+// at = lúc lấy được giá đang chạy; src = 'binance' | 'tam' | ''; live = lần lấy vừa rồi có giá đang chạy;
+// tu = ngày đầu tiên khác tệp gốc, từ ngày này trở đi thì giữ trong máy
 const CUR = {};
 
-const okRow = (r, sec) => Array.isArray(r) && r.length >= 6 && r.slice(0, 6).every(x => typeof x === 'number' && isFinite(x))
-  && r[0] % sec === 0 && r[3] > 0 && r[2] >= r[3] && r[1] >= r[3] && r[1] <= r[2] && r[4] >= r[3] && r[4] <= r[2] && r[5] >= 0;
-// nến lấy về phải bắt đầu đúng chỗ cần, liền nhau, số hợp lệ. Nến nhỏ thì cho phép hở dưới nửa ngày, vì sàn có lúc nghỉ bảo trì
-function check(rows, from, sec = DAY) {
-  const ho = sec === DAY ? DAY : DAY / 2;
-  if (!rows.length || !rows.every(r => okRow(r, sec))) throw new Error('số liệu nhận về không hợp lệ');
-  if (sec === DAY ? rows[0][0] !== from : rows[0][0] < from || rows[0][0] - from > ho) throw new Error('số liệu nhận về thiếu nến');
-  for (let i = 1; i < rows.length; i++) { const d = rows[i][0] - rows[i - 1][0]; if (d < sec || d > ho) throw new Error('số liệu nhận về thiếu nến'); }
+const okRow = r => Array.isArray(r) && r.length >= 6 && r.slice(0, 6).every(x => typeof x === 'number' && isFinite(x))
+  && r[0] % DAY === 0 && r[3] > 0 && r[2] >= r[3] && r[1] >= r[3] && r[1] <= r[2] && r[4] >= r[3] && r[4] <= r[2] && r[5] >= 0;
+function check(rows, from) {      // nến lấy về phải bắt đầu đúng chỗ cần, liền ngày, số hợp lệ
+  if (!rows.length || !rows.every(okRow)) throw new Error('số liệu nhận về không hợp lệ');
+  rows.forEach((r, i) => { if (r[0] !== from + i * DAY) throw new Error('số liệu nhận về thiếu nến'); });
   return rows;
 }
 function merge(a, b) {            // b ghi đè a từ ngày đầu tiên của b
@@ -57,27 +48,22 @@ async function get(url, ms) {
 }
 
 /* ---------- lấy thẳng từ Binance Futures ---------- */
-async function trang(url, pair, loai, from, limit, end) {
-  const r = await get(`${url}?symbol=${pair}&interval=${loai}&startTime=${from * 1000}${end ? '&endTime=' + (end * 1000 - 1) : ''}&limit=${limit}`, limit > 500 ? 15e3 : 8000);
+async function ask(url, pair, from) {   // nến ngày từ from tới nay; mỗi lần hỏi được tối đa 1.500 nến (giao ngay 1.000)
+  const limit = Math.min(url === SPOT ? 1000 : 1500, Math.max(99, Math.round((today() - from) / DAY) + 3));
+  const r = await get(`${url}?symbol=${pair}&interval=1d&startTime=${from * 1000}&limit=${limit}`, limit > 500 ? 15e3 : 8000);
   if (!r.ok) throw new Error('Binance trả mã ' + r.status);
   const js = JSON.parse(new TextDecoder().decode(r.body));
   if (!Array.isArray(js)) throw new Error('Binance trả lời lạ');
-  return js.map(k => [k[0] / 1000, +k[1], +k[2], +k[3], +k[4], +k[5]]);
-}
-const soNen = (from, loai) => Math.round((barNow(LOAI[loai].sec) - from) / LOAI[loai].sec) + 3;   // số nến từ from tới nay, dư vài nến
-async function ask(url, pair, from, loai = '1d') {   // mỗi lần hỏi được tối đa 1.500 nến (giao ngay 1.000), dài hơn thì hỏi nhiều trang cùng lúc
-  const { sec } = LOAI[loai], most = url === SPOT ? 1000 : 1500, n = soNen(from, loai), run = [];
-  for (let i = 0; i < n; i += most) run.push(trang(url, pair, loai, from + i * sec, Math.min(most, Math.max(99, n - i)), i + most < n ? from + (i + most) * sec : 0));
-  return check((await Promise.all(run)).flat(), from, sec);
+  return check(js.map(k => [k[0] / 1000, +k[1], +k[2], +k[3], +k[4], +k[5]]), from);
 }
 let door = 0, doorAt = 0;         // cửa vừa trả lời: trong 5 phút tới hỏi cửa đó trước, sau đó lại bắt đầu từ cửa chính
-async function fromApi(pair, from, loai) {   // cửa đầu hỏng, hoặc quá 2,5 giây (hỏi cả đoạn dài thì 6 giây) chưa trả lời, thì hỏi thêm cửa kia; ai trả lời trước thì lấy
-  const d0 = Date.now() - doorAt < 300e3 ? door : 0, run = [], most = soNen(from, loai) > 1500 ? 6000 : 2500;
+async function fromApi(pair, from) {   // cửa đầu hỏng, hoặc quá 2,5 giây chưa trả lời, thì hỏi thêm cửa kia; ai trả lời trước thì lấy
+  const d0 = Date.now() - doorAt < 300e3 ? door : 0, run = [];
   let got = null;
   for (let i = 0; i < API.length && !got; i++) {
     const n = (d0 + i) % API.length;
-    run.push(ask(API[n], pair, from, loai).then(rows => ({ n, rows })));
-    got = await Promise.race([Promise.any(run).catch(() => null), wait(most)]);
+    run.push(ask(API[n], pair, from).then(rows => ({ n, rows })));
+    got = await Promise.race([Promise.any(run).catch(() => null), wait(2500)]);
   }
   if (!got) got = await Promise.any(run).catch(e => { throw e.errors[0]; });
   if (got.n !== door) { door = got.n; doorAt = Date.now(); }
@@ -147,43 +133,15 @@ async function fromTam(sym, s) {
   return { rows: real.concat(more || s.rows.filter(r => r[0] > last[0])), closed: last[0], src: 'tam', live: !!more };
 }
 
-// nến nhỏ: kho không có ngay nên lấy cả từ giá giao ngay. Tỉ lệ tính ở nến thật gần nhất cùng loại; chưa có nến thật nào thì ở nến ngày đã
-// đóng gần nhất. Đang dùng số tạm rồi thì giữ tỉ lệ cũ, chỉ hỏi tiếp từ nến tạm vừa đóng
-async function tamNho(sym, s, loai, dau) {
-  const { spot } = SRC[sym], tiep = s.src === 'tam' && s.k && s.rows.length > 1, from = tiep ? s.rows[s.rows.length - 2][0] : Math.max(s.closed, dau);
-  const rows = await ask(SPOT, spot, from, loai), real = !tiep && rows[0][0] === s.closed ? s.rows.find(r => r[0] === s.closed) : null;
-  let k = s.k;
-  if (real) k = real[4] / rows[0][4];
-  else if (!tiep) { const d = CUR[sym], q = d.rows.find(r => r[0] === d.closed); k = q[4] / (await ask(SPOT, spot, d.closed))[0][4]; }
-  const x = p => Math.round(p * k * 100) / 100, out = rows.map(r => [r[0], x(r[1]), x(r[2]), x(r[3]), x(r[4]), 0]);
-  if (real) out[0] = real;
-  return { rows: out, closed: s.closed, src: 'tam', live: true, k, tiep };
-}
-
 /* ---------- dùng trong app ---------- */
-function pack(id) {               // dạng mảng mà biểu đồ dùng
-  const { rows, closed, at, src, live } = CUR[id], N = rows.length;
+function pack(sym) {              // dạng mảng mà biểu đồ dùng
+  const { rows, closed, at, src, live } = CUR[sym], N = rows.length;
   const D = { N, start: 0, asOf: at, tam: src === 'tam', live, forming: rows[N - 1][0] > closed };
   ['t', 'o', 'h', 'l', 'c', 'v'].forEach((k, j) => { const a = D[k] = new Float64Array(N); for (let i = 0; i < N; i++) a[i] = rows[i][j]; });
   return D;
 }
-const HOP = 'nen-trading-v1';     // hộp trong bộ nhớ Cache để giữ nến nhỏ (không bỏ vào localStorage vì các app khác cùng địa chỉ cũng dùng chỗ đó)
-const nhan = id => new URL('nen/' + id.replace(':', '-'), location.href).href;
-const dauOf = loai => { const { sec, giu } = LOAI[loai]; return giu ? barNow(sec) - (giu - 1) * sec : 0; };   // nến nhỏ: chỉ lấy từ đây trở đi
-async function loadNho(sym, loai) {   // nến nhỏ đã giữ trong máy; chưa có, hoặc cũ quá, thì hỏi Binance cả đoạn
-  const id = idOf(sym, loai);
-  try {
-    const r = await (await caches.open(HOP)).match(nhan(id)), o = r && await r.json();
-    if (o && o.closed > dauOf(loai) && !CUR[id]) {
-      check(o.rows, o.rows[0][0], LOAI[loai].sec);
-      CUR[id] = { rows: o.rows, closed: o.closed, at: o.at, src: '', live: false, tu: 0 };
-    }
-  } catch (e) { /* không đọc được phần đã giữ thì lấy lại */ }
-  return CUR[id] ? pack(id) : update(sym, false, loai);
-}
-async function load(sym, loai = '1d') {   // nến ngày: tệp gốc + nến đã giữ trong máy, không cần mạng
-  if (CUR[idOf(sym, loai)]) return pack(idOf(sym, loai));
-  if (loai !== '1d') return loadNho(sym, loai);
+async function load(sym) {        // tệp gốc + nến đã giữ trong máy, không cần mạng
+  if (CUR[sym]) return pack(sym);
   const res = await fetch(SRC[sym].file);
   if (!res.ok) throw new Error('máy chủ trả mã ' + res.status);
   const js = await res.json();
@@ -199,29 +157,24 @@ async function load(sym, loai = '1d') {   // nến ngày: tệp gốc + nến đ
   if (!CUR[sym]) CUR[sym] = s;
   return pack(sym);
 }
-const KEPT = {};                  // như CUR → { ms, closed } của lần ghi vào bộ nhớ trình duyệt gần nhất
-function keep(id, now) {          // giá đổi liên tục: chỉ ghi khi có nến vừa đóng, mỗi phút một lần (nến nhỏ thì thôi), và lúc rời app (now)
-  const c = CUR[id], k = KEPT[id], [sym, loai] = id.split(':');
-  if (!c || !c.src || (k && (now ? c.at * 1000 <= k.ms : c.closed === k.closed && (loai || Date.now() - k.ms < 60e3)))) return;
-  if (loai && c.src !== 'binance') return;                                 // nến nhỏ tạm tính thì không giữ
-  KEPT[id] = { ms: Date.now(), closed: c.closed };
-  if (loai) { keepNho(id, c, LOAI[loai].giu).catch(() => { /* máy hết chỗ hoặc cấm lưu: lần sau lấy lại từ Binance */ }); return; }
+const KEPT = {};                  // mã → { ms, closed } của lần ghi vào bộ nhớ trình duyệt gần nhất
+function keep(sym, now) {         // giá đổi liên tục: chỉ ghi khi có nến vừa đóng, mỗi phút một lần, và lúc rời app (now)
+  const c = CUR[sym], k = KEPT[sym];
+  if (!c || !c.src || (k && (now ? c.at * 1000 <= k.ms : c.closed === k.closed && Date.now() - k.ms < 60e3))) return;
+  KEPT[sym] = { ms: Date.now(), closed: c.closed };
   try { localStorage.setItem(keyOf(sym), JSON.stringify({ closed: c.closed, at: c.at, src: c.src, rows: c.rows.filter(r => r[0] >= c.tu).slice(-1500) })); }
   catch (e) { /* máy hết chỗ hoặc cấm lưu: lần sau lấy lại từ Binance */ }
 }
-async function keepNho(id, c, giu) { await (await caches.open(HOP)).put(nhan(id), new Response(JSON.stringify({ closed: c.closed, at: c.at, rows: c.rows.slice(-giu) }))); }
-const SEQ = {}, DONE = {};        // như CUR → số thứ tự lần hỏi, lần đã nhận gần nhất: câu trả lời cũ về trễ thì bỏ
+const SEQ = {}, DONE = {};        // mã → số thứ tự lần hỏi, lần đã nhận gần nhất: câu trả lời cũ về trễ thì bỏ
 let up = true, rest = 0;          // up: lần thử gần nhất có vào được Futures không; không vào được thì tới lúc rest (ms) mới thử lại, trong khi đó dùng số tạm
-// Hỏi từ nến đã đóng gần nhất trở đi, vì nến lúc trước còn đang chạy thì nay số đã khác. full (bấm nút tải lại): lấy lại hẳn LOAI.lai nến gần nhất.
-// Nến nhỏ chưa có gì, hoặc cái đang có đã quá cũ, thì lấy cả đoạn (moi).
-async function update(sym, full, loai = '1d') {
-  const id = idOf(sym, loai), { sec, lai } = LOAI[loai], dau = dauOf(loai), n = SEQ[id] = (SEQ[id] || 0) + 1;
-  const s = CUR[id] || { rows: [], closed: 0, at: 0, src: '', live: false, tu: 0 }, moi = s.closed <= dau, from = Math.max(dau, full ? s.closed - lai * sec : s.closed);
+// Hỏi từ nến đã đóng gần nhất trở đi, vì nến lúc trước còn đang chạy thì nay số đã khác. full (bấm nút tải lại): lấy lại hẳn LAI nến gần nhất.
+async function update(sym, full) {
+  const n = SEQ[sym] = (SEQ[sym] || 0) + 1, s = CUR[sym], from = full ? s.closed - LAI * DAY : s.closed;
   let got = null, err = null;
   if (full || Date.now() >= rest) {
-    const run = fromApi(SRC[sym].pair, from, loai);
+    const run = fromApi(SRC[sym].pair, from);
     run.then(() => { up = true; rest = 0; }, () => {});      // trả lời trễ cũng tính là vào được: lần hỏi kế tiếp lấy số thật
-    const most = !up && !full ? 0 : full || soNen(from, loai) > 1500 ? 10e3 : 5000;   // chờ tối đa bấy lâu rồi dùng số tạm; lần trước không vào được thì thử ở phía sau, khỏi chờ
+    const most = full ? 10e3 : up ? 5000 : 0;                // chờ tối đa bấy lâu rồi dùng số tạm; lần trước không vào được thì thử ở phía sau, khỏi chờ
     try {
       const rows = await Promise.race([run, wait(most).then(() => { throw new Error('mạng chậm'); })]);
       got = { rows, closed: rows.length > 1 ? rows[rows.length - 2][0] : s.closed, src: 'binance', live: true };   // nến cuối Binance trả về là nến đang chạy
@@ -229,14 +182,15 @@ async function update(sym, full, loai = '1d') {
   }
   if (!got) try {
     if (!navigator.onLine) throw err = new Error('máy đang mất mạng');
-    got = loai === '1d' ? await fromTam(sym, s) : await tamNho(sym, s, loai, dau);
+    got = await fromTam(sym, s);
   } catch (e) { up = true; rest = 0; throw err || e; }        // không vào được cả hai nơi là tại mạng: lần sau lại hỏi Futures trước
-  if (n < (DONE[id] || 0)) return pack(id);
-  DONE[id] = n;
-  const c = CUR[id] || s, { rows, closed, src, live, k, tiep } = got;
-  CUR[id] = { rows: moi && !tiep ? rows : merge(c.rows, rows), closed, src, live, k, at: live ? Math.floor(nowS()) : c.at, tu: Math.min(c.tu, rows[0][0]) };
-  keep(id);
-  return pack(id);
+  if (n < (DONE[sym] || 0)) return pack(sym);
+  DONE[sym] = n;
+  const c = CUR[sym], { rows, closed, src, live } = got;
+  CUR[sym] = { rows: merge(c.rows, rows), closed, src, live, at: live ? Math.floor(nowS()) : c.at, tu: Math.min(c.tu, rows[0][0]) };
+  keep(sym);
+  return pack(sym);
 }
-window.Nen = { load, update, keep: () => { for (const id in CUR) keep(id, true); } };
+if (window.caches) caches.delete('nen-trading-v1').catch(() => {});   // nến nhỏ mà các bản 1.4 tới 2.2 giữ riêng, từ 2.3 không dùng nữa
+window.Nen = { load, update, keep: () => { for (const sym in CUR) keep(sym, true); } };
 })();

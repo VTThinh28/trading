@@ -29,12 +29,12 @@ if ('serviceWorker' in navigator) {
   let fresh = false, asked = Date.now(), used = false;
   window.addEventListener('pointerdown', () => { used = true; }, { capture: true, once: true });
   navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(reg => {
-    document.addEventListener('visibilitychange', () => {
-      if (document.hidden) { if (fresh) location.reload(); return; }   // có bản mới: đổi lúc app đang ẩn, không làm gián đoạn
-      if (Date.now() - asked > 3600e3) { asked = Date.now(); reg.update().catch(() => {}); }
-    });
+    // hỏi bản mới lúc app bị che hay hiện lại, và cứ 10 phút một lần khi để mở; có bản mới thì đổi lúc app đang ẩn, không làm gián đoạn
+    const hoi = () => { if (Date.now() - asked > 600e3) { asked = Date.now(); reg.update().catch(() => {}); } };
+    document.addEventListener('visibilitychange', () => { if (document.hidden && fresh) location.reload(); else hoi(); });
+    setInterval(hoi, 60e3);
   }).catch(() => {});
-  // vừa mở app, chưa chạm vào đâu mà đã có bản mới thì đổi sang bản mới luôn
-  navigator.serviceWorker.addEventListener('controllerchange', () => { if (!had) return; fresh = true; if (!used && performance.now() < 15e3) location.reload(); });
+  // đang ẩn, hoặc vừa mở app, chưa chạm vào đâu mà đã có bản mới thì đổi sang bản mới luôn
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (!had) return; fresh = true; if (document.hidden || (!used && performance.now() < 15e3)) location.reload(); });
 }
 })();

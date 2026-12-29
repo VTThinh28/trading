@@ -31,22 +31,16 @@ function nen(C, sym, t) {
   const c = chay ? o * (1.003 + 0.001 * C.buoc) : o * 1.012;
   return [t, o, Math.max(o, c) * 1.004, Math.min(o, c) * 0.996, c, chay ? 111 + Math.abs(C.buoc) : 99999].map((x, j) => j ? +x.toFixed(2) : x);
 }
-// nến nhỏ (1 giờ, 5 phút): giá lượn quanh giá đóng cửa cuối của tệp gốc, nến đang chạy đổi theo C.buoc
-function nenNho(C, sym, t, sec) {
-  const g = goc[sym].rows, g0 = g[g.length - 1][4], gia = x => g0 * (1 + 0.02 * Math.sin(x / 40000) + 0.004 * Math.sin(x / 3000)), o = gia(t), chay = t + sec > C.now, c = chay ? o * (1 + 0.0005 * C.buoc) : gia(t + sec);
-  return [t, o, Math.max(o, c) * 1.0004, Math.min(o, c) * 0.9996, c, chay ? 10 + C.buoc : 500].map((x, j) => j ? +x.toFixed(2) : x);
-}
-const GIAY = { '1d': DAY, '1h': 3600, '5m': 300 };
 async function traLoi(C, cua, route) {
   const u = new URL(route.request().url()), sym = u.searchParams.get('symbol'), from = +u.searchParams.get('startTime') / 1000, lim = +u.searchParams.get('limit'), kieu = C[cua];
-  const loai = u.searchParams.get('interval'), sec = GIAY[loai], het = Math.min(C.now, (+u.searchParams.get('endTime') || Infinity) / 1000);
+  const loai = u.searchParams.get('interval');
   C.goi.push({ cua, sym, from, lim, loai, luc: Date.now() });
   if (kieu === 'that') return route.continue();
   if (kieu === 'chan') return route.fulfill({ status: 451, headers: { 'access-control-allow-origin': '*' }, body: '{}' });
   if (kieu === 'dut') return route.abort('connectionfailed');
   if (kieu === 'treo') return;
   const out = [], he = cua === 'spot' ? 0.99 : 1;      // giá giao ngay giả thấp hơn đúng 1%
-  for (let t = from; t <= het && out.length < lim; t += sec) { const r = sec === DAY ? nen(C, sym, t) : nenNho(C, sym, t, sec); out.push([t * 1000, ...r.slice(1).map(x => String(x * he)), (t + sec) * 1000 - 1]); }
+  for (let t = from; t <= C.now && out.length < lim; t += DAY) { const r = nen(C, sym, t); out.push([t * 1000, ...r.slice(1).map(x => String(x * he)), (t + DAY) * 1000 - 1]); }
   const tre = C.tre; C.tre = 0;                        // tre: lần hỏi kế tiếp trả lời chậm bấy nhiêu ms
   if (tre) await cho(tre);
   return route.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*' }, contentType: 'application/json', body: kieu === 'hong' ? '[[1,"x"]]' : JSON.stringify(out) }).catch(() => {});
@@ -86,10 +80,11 @@ async function traLoi(C, cua, route) {
   const dangBat = p => p.evaluate(() => [...document.querySelectorAll('#pInd [data-show][aria-checked=true]')].map(b => b.dataset.show).sort().join(' '));   // các chỉ báo đang bật
   const chuThich = p => p.evaluate(() => [...document.querySelectorAll('.lg .lr')].map(r => r.firstChild.textContent).join(' | '));                        // tên các dòng chú thích
   const chiBao = async (p, k) => { await p.tap('#bInd'); if (!(await p.locator(`#pInd [data-show=${k}]`).isVisible())) await p.tap('#indGap'); await p.tap(`#pInd [data-show=${k}]`); await cho(200); await p.keyboard.press('Escape'); await cho(100); };   // bật, tắt trong menu Chỉ báo (thứ đang tắt nằm trong nhóm thu gọn)
-  const MAC = 'atr dots e13 imp m pk rsi tp';                                                                                                              // mặc định: kênh ATR, chấm SL, EMA 13, Impulse, MACD trung bình, lệnh phân kỳ, RSI, bảng ATR
+  const MAC = 'atr dots e13 imp m pk rsi tp';                                                                                                              // mặc định: kênh ATR, chấm SL, EMA 13, Impulse, MACD, lệnh phân kỳ, RSI, bảng ATR
   // bảng ATR (từ bản 2.2): chữ của từng dòng, dòng đã mờ thì thêm chữ mờ; kenhDo: EMA 26 và ATR 13 của từng nến, tính riêng để đối chiếu
   const bangATR = p => p.evaluate(() => [...document.querySelectorAll('.bt tr')].map(r => [...r.children].filter(x => !x.hidden).map(x => x.textContent).join(' ').trim() + (r.classList.contains('roi') ? ' mờ' : '')).join(' | '));
   const kenhDo = R => { let e = 0, a = 0; return R.map((r, i) => { const tr = i ? Math.max(r[2], R[i - 1][4]) - Math.min(r[3], R[i - 1][4]) : r[2] - r[3]; e = i < 26 ? (e * i + r[4]) / (i + 1) : e + (r[4] - e) * 2 / 27; a = i < 13 ? (a * i + tr) / (i + 1) : a + (tr - a) / 13; return i < 25 ? null : [e, a]; }); };
+  const phan = (so, nhom) => Promise.all(Object.keys(nhom).filter(k => !process.env.PHAN || process.env.PHAN.split(',').includes(k)).map(k => nhom[k]().catch(e => dung('nhóm ' + so + ', ' + k + ' chạy hết', false, e.message.split('\n')[0]))));   // PHAN=a,b: chỉ chạy vài phần của nhóm
   const sach = (ten, p) => dung(ten + ': không lỗi mã', p.loi.length === 0, p.loi.length ? p.loi.join(' | ') : undefined);
 
   /* 1. mở app, đổi mã, đổi khung, các bảng, vẽ bằng cảm ứng, phát lại */
@@ -133,10 +128,10 @@ async function traLoi(C, cua, route) {
     dung('đã chọn thì kéo được', (await hinh())[0].a.p < g0);
     await p.tap('#bUndo'); await cho(150);
     dung('hoàn tác', (await hinh())[0].a.p === g0);
-    await p.tap('[data-tool=order]'); await p.touchscreen.tap(200, 250); await cho(200); await p.touchscreen.tap(200, 310); await cho(300);
+    await p.tap('[data-tool=line]'); await p.touchscreen.tap(140, 250); await cho(200); await p.touchscreen.tap(220, 310); await cho(300);
     h = await hinh();
-    dung('đặt lệnh Entry, SL', h.some(d => d.type === 'order'));
-    await chup(p, '7-lenh');
+    dung('kẻ đường thẳng bằng hai lần chạm', h.length === 2 && h[1].type === 'line' && h[1].b.t > h[1].a.t);
+    await chup(p, '7-duong-thang');
     await p.tap('#bClear'); await cho(100); await p.tap('#bClear'); await cho(200);
     dung('xóa hết phải bấm hai lần', (await hinh()).length === 0);
     await p.tap('#bReplay'); await cho(200); await p.tap('#rGo'); await cho(300); await p.tap('#rFwd'); await cho(200); await chup(p, '8-phat-lai');
@@ -271,18 +266,17 @@ async function traLoi(C, cua, route) {
     await c.addInitScript(o => { if (!localStorage.getItem('btcusdt-binance-chart:v2')) localStorage.setItem('btcusdt-binance-chart:v2', o); }, JSON.stringify({ v: 2, sym: 'btc', magnet: false, color: 'red', per: { btc: cu(), xau: cu() } }));
     await p.goto(URL0); await xong(p); await cho(300);
     dung('máy dùng bản cũ: về đúng tám thứ mặc định', (await dangBat(p)) === MAC, await dangBat(p));
-    dung('chú thích không còn Entry, SMA, khối lượng', (await chuThich(p)) === 'BTCUSDT.P · 1D · Binance | Lệnh | Impulse | Kênh ATR | EMA 13 | Chấm SL | MACD trung bình | RSI', await chuThich(p));
+    dung('chú thích không có khối lượng', (await chuThich(p)) === 'BTCUSDT.P · 1D · Binance | Lệnh | Impulse | Kênh ATR | EMA 13 | Chấm SL | MACD | RSI', await chuThich(p));
     dung('thông số cũ giữ nguyên', (await p.locator('[data-pv=rsi]').textContent()) === '10');
-    await p.tap('[data-tf="1M"]'); await cho(300); dung('khung tháng: không có dòng Entry', !/Entry/.test(await chuThich(p)), await chuThich(p)); await p.tap('[data-tf="1d"]'); await cho(300);
-    await chiBao(p, 'sma');
-    dung('bật SMA trong menu thì hiện', /SMA/.test(await chuThich(p)));
+    await chiBao(p, 'vol');
+    dung('bật khối lượng trong menu thì hiện', /Khối lượng/.test(await chuThich(p)));
     await p.tap('[data-sym=xau]'); await cho(900); dung('vàng cũng về mặc định', (await dangBat(p)) === MAC, await dangBat(p)); await p.tap('[data-sym=btc]'); await cho(500);
     await p.reload(); await xong(p); await cho(300);
-    dung('mở lại: SMA tự bật vẫn còn, không bị đưa về lần nữa', (await dangBat(p)) === 'atr dots e13 imp m pk rsi sma tp', await dangBat(p));
+    dung('mở lại: khối lượng tự bật vẫn còn, không bị đưa về lần nữa', (await dangBat(p)) === 'atr dots e13 imp m pk rsi tp vol', await dangBat(p));
     const mat = () => p.evaluate(() => [...document.querySelectorAll('.lg')].map(l => [...l.querySelectorAll('.lr+.lr .lb')].filter(b => b.offsetWidth).length)[0]), m0 = await mat(); await chiBao(p, 'tp'); const m1 = await mat();
     dung('điện thoại: có bảng ATR thì chú thích bỏ con mắt cho gọn, tắt bảng thì con mắt về lại', m0 === 0 && m1 === 5, m0 + ' rồi ' + m1);
-    await p.locator('.lg .lr:has-text("SMA") .lb').first().tap(); await cho(300);
-    dung('bấm con mắt của SMA: mất hẳn dòng', !/SMA/.test(await chuThich(p)));
+    await p.locator('.lg .lr:has-text("Khối lượng") .lb').first().tap(); await cho(300);
+    dung('bấm con mắt của khối lượng: mất hẳn dòng', !/Khối lượng/.test(await chuThich(p)));
     await p.locator('.lg .lr:has-text("Chấm SL") .lb').first().tap(); await cho(300);
     dung('bấm con mắt của chấm SL: còn dòng mờ để bật lại', /Chấm SL/.test(await chuThich(p)) && (await dangBat(p)) === 'atr e13 imp m pk rsi');
     sach('nhóm 7', p); await c.close();
@@ -373,16 +367,15 @@ async function traLoi(C, cua, route) {
     await cham('touchStart', [250, 420]); await di(250, 420, 150, 422); await nhac();
     dung('vẽ xong vuốt biểu đồ: kéo được ngay, không còn dấu thập', (await auto()) === 'false' && (a = await dut(150))[3] < 0.4, a); await p.tap('#bAuto'); await cho(300);
 
-    // chọn hình rồi đổi màu, đổi nét thì chỉ hình đó đổi; đường thẳng, đường ngang cũng bắt đầu bằng nét mảnh, màu cam; hình vẽ từ bản cũ (không có nét) giữ cỡ 2; lệnh thì không có nút nét
+    // chọn hình rồi đổi màu, đổi nét thì chỉ hình đó đổi; đường thẳng, đường ngang cũng bắt đầu bằng nét mảnh, màu cam; hình vẽ từ bản cũ (không có nét) giữ cỡ 2
     await p.tap('[data-tool=line]'); await cham('touchStart', [100, 640]); await di(100, 640, 200, 660); dung('đường thẳng cũng có đường dóng', du(a = await dut(200)), a); await nhac();
     await p.reload(); await xong(p); await cho(400);
     await p.tap('[data-tool=arrow]'); dung('mở lại app: bút vẫn bắt đầu bằng nét mảnh nhất', (await chon()) === '1'); await p.tap('[data-tool=arrow]');
     await p.evaluate(() => { const k = 'btcusdt-binance-chart:v1:draw', o = JSON.parse(localStorage.getItem(k)); delete o.items[0].w; localStorage.setItem(k, JSON.stringify(o)); });
     await p.reload(); await xong(p); await cho(400); await p.tap('[data-tool=hline]'); await p.touchscreen.tap(200, 200); await cho(150);
     h = await hinh(); dung('hình từ bản cũ giữ nét 2; đường thẳng, đường ngang vẽ bằng nét mảnh, màu cam', h.map(d => d.type + d.w).join(' ') === 'arrow2 arrow1 line1 hline1' && h.slice(1).every(d => d.color === 'amber'), h.map(d => d.type + d.w).join(' '));
-    await p.tap('[data-tool=order]'); dung('công cụ Lệnh: không có nút nét', !(await nets.isVisible())); await p.touchscreen.tap(250, 260); await cho(150); await p.touchscreen.tap(250, 300); await cho(250);
-    dung('chọn lệnh: không có nút nét', !(await nets.isVisible()) && await p.locator('#selbar').isVisible() && (await cuoi()).type === 'order');
 
+    await p.tap('[data-tool=cursor]'); await p.touchscreen.tap(120, 700); await cho(200);   // bỏ chọn hình rồi mới xoay ngang
     await p.setViewportSize({ width: 780, height: 360 }); await cho(500); await p.tap('[data-tool=arrow]'); await cho(150); await chup(p, '23-ngang-cam-but');
     dung('màn hình nằm ngang: thấy đủ nút nét và nút mũi tên', await p.evaluate(() => { const r = document.querySelector('.rail').getBoundingClientRect(); return [...document.querySelectorAll('#nets [data-w], [data-tool=arrow]')].every(b => { const q = b.getBoundingClientRect(); return q.top >= r.top - 1 && q.bottom <= r.bottom + 1; }); }));
     sach('nhóm 8', p); await c.close();
@@ -400,108 +393,64 @@ async function traLoi(C, cua, route) {
     sach('nhóm 6, laptop', p); await c.close();
   };
 
-  /* 9. khung nhỏ: 5 phút, 25 phút, 1 giờ */
+  /* 9. từ bản 2.3: bỏ những thứ thầy không dùng (khung 5p, 25p, 1H, SMA, MACD nhanh, MACD chậm, Entry, công cụ Lệnh); giữ RSI, khối lượng, khung tháng; hướng dẫn còn ba mục */
   const nhom9 = async () => {
-    const C = choGia(); let [c, p] = await moi(C); const cham = async tf => { await p.tap(`[data-tf="${tf}"]`); return cho1(p, t => document.querySelector(`[data-tf="${t}"]`).getAttribute('aria-pressed') === 'true' && document.querySelector('#load').hidden, tf, 12000); };
-    const dong = async (sym, sec, buoc) => so(nenNho(C, sym, Math.floor(C.now / sec) * sec, sec)[4]), auto = () => p.getAttribute('#bAuto', 'aria-pressed');
-    const hienKhung = () => p.locator('.lg .tt').first().textContent(), nutKhoang = () => p.evaluate(() => [...document.querySelectorAll('[data-range]')].filter(b => b.offsetWidth).map(b => b.dataset.range).join(' '));
-    await c.addInitScript(() => localStorage.setItem('trading-app:an-dong-cai', '1'));
-    await p.goto(URL0); await xong(p); await cho(1500);
-    dung('360 điểm: đủ sáu khung và các nút, không phải cuộn', await p.evaluate(() => { const t = document.querySelector('.top'), b = [...t.querySelectorAll('button')].filter(x => x.offsetWidth); return b.length === 10 && t.scrollWidth <= t.clientWidth && b.every(x => { const r = x.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth - 30 && r.width >= 26; }); }), await p.evaluate(() => { const t = document.querySelector('.top'); return t.scrollWidth + ' / ' + t.clientWidth; }));
-    dung('khung ngày: dãy nút khoảng thời gian như cũ', (await nutKhoang()) === '3m 6m 1y 2y all', await nutKhoang());
-    C.goi = []; dung('bấm 5p: mở được', await cham('5m') && (await hienKhung()).includes('5p'), await hienKhung()); await cho(500);
-    const g5 = C.goi.filter(g => g.loai === '5m'), dau = Math.min(...g5.map(g => g.from));
-    dung('lần đầu lấy đủ 20 ngày nến 5 phút, bốn trang, không gọi thừa', g5.filter(g => g.lim === 1500).length === 3 && g5.length <= 6 && Math.abs((C.now - dau) / DAY - 20.8) < 0.1, g5.map(g => g.lim).join(' '));
-    dung('5p: đúng giá nến đang chạy', (await giaDong(p)) === await dong('BTCUSDT', 300), await giaDong(p));
-    dung('5p: dãy nút 1 ngày, 3 ngày, 1 tuần', (await nutKhoang()) === 'd1 d3 d7 all', await nutKhoang()); await chup(p, '24-5-phut');
-    await danh(p); C.buoc = 7; await cho(3700); dung('5p: giá tự chạy, không dựng lại', (await giaDong(p)) === await dong('BTCUSDT', 300) && await conCu(p));
-    C.now += 300; C.buoc = 2; await cho(3700);
-    dung('5p: có nến mới thì thêm vào, không dựng lại, vẫn ở khung mặc định', (await giaDong(p)) === await dong('BTCUSDT', 300) && await conCu(p) && (await auto()) === 'true');
-    const so2 = await p.evaluate(async () => { const D = await Nen.update('btc', false, '5m'); let hut = 0; for (let i = 1; i < D.N; i++) if (D.t[i] - D.t[i - 1] !== 300) hut++; return [D.N, hut, D.v[D.N - 2]]; });
-    dung('5p: nến liền nhau, nến vừa đóng là số lúc đóng', so2[1] === 0 && so2[2] === 500 && so2[0] === 5991, so2.join(' '));
-    await p.tap('[data-range=d7]'); await cho(400); await chup(p, '25-5-phut-mot-tuan');
-
-    dung('bấm 25p: mở ngay từ nến 5 phút', await cham('25m')); await cho(400); await chup(p, '26-25-phut');
-    dung('25p: giá đóng là giá đang chạy; dãy nút của 25p', (await giaDong(p)) === await dong('BTCUSDT', 300) && (await nutKhoang()) === 'd3 d7 d14 all', await nutKhoang());
-    // phát lại để đọc giờ từng nến 25 phút: đếm lại từ 7:00 sáng giờ Việt Nam, nến 06:45 chỉ dài 15 phút
-    await p.tap('#bReplay'); await cho(200); const homQua = await p.evaluate(() => { const e = document.querySelector('#rDate'); return e.value = new Date(Date.parse(e.max) - 864e5).toISOString().slice(0, 10); }); await p.tap('#rGo'); await cho(400);
-    const gio = [], dc = []; for (let i = 0; i < 22; i++) { const t = await p.locator('#rInfo').innerText(); gio.push(t.slice(0, 14)); dc.push(t.match(/Đóng ([\d.,]+)/)[1]); if (await p.locator('#rFwd').isDisabled()) break; await p.tap('#rFwd'); await cho(40); }
-    const g7 = gio.findIndex(x => x.endsWith('07:00')), hom7 = Date.parse(homQua) / 1000;   // 0 giờ UTC ngày đã chọn, tức 7 giờ sáng giờ Việt Nam
-    dung('25p: phát lại từ nến chứa 0 giờ giờ Việt Nam của ngày đã chọn', gio[0].endsWith('23:40') && gio[1] === vn(hom7).slice(0, 5).padStart(8, gio[1].slice(0, 3)) + ' 00:05', gio[0] + ' | ' + gio[1]);
-    dung('25p: nến 06:45 đóng lúc 7 giờ rồi đếm lại', g7 > 0 && gio[g7 - 1].endsWith('06:45') && gio[g7 - 2].endsWith('06:20') && gio[g7 + 1].endsWith('07:25') && dc[g7 - 1] === so(nenNho(C, 'BTCUSDT', hom7 - 300, 300)[4]), gio.slice(g7 - 2, g7 + 2).join(' | '));
-    await p.tap('#rExit'); await cho(300);
-
-    C.goi = []; dung('bấm 1H: mở được', await cham('1h')); await cho(500);
-    const g1 = C.goi.filter(g => g.loai === '1h'), d1 = Math.min(...g1.map(g => g.from));
-    dung('1H: lấy 124 ngày, đúng giá', Math.abs((C.now - d1) / DAY - 124.6) < 0.2 && (await giaDong(p)) === await dong('BTCUSDT', 3600) && (await nutKhoang()) === 'd7 d14 d30 3m all', await nutKhoang()); await chup(p, '27-1-gio');
-    await p.tap('[data-range="3m"]'); await cho(400); await chup(p, '28-1-gio-3-thang');
-    C.goi = []; await cho(3500); dung('đang xem 1H: chỉ hỏi nến giờ, nhẹ', C.goi.length > 0 && C.goi.filter(g => g.sym === 'BTCUSDT').every(g => g.loai === '1h' && g.lim === 99), C.goi.map(g => g.loai).join(' '));
-    await cham('1d'); await cho(500); dung('về 1D: giá nến ngày, khoảng thời gian về mặc định', (await giaDong(p)) === so(nen(C, 'BTCUSDT', ngay(C.now))[4]) && (await auto()) === 'true' && (await nutKhoang()) === '3m 6m 1y 2y all');
-
-    // đường ngang kẻ ở khung nhỏ còn nguyên ở khung ngày; đang xem đoạn cũ của khung ngày mà qua khung nhỏ thì về nến mới nhất
-    await cham('5m'); await p.tap('[data-tool=hline]'); await p.touchscreen.tap(180, 300); await cho(200); await cham('1d');
-    dung('hình vẽ dùng chung các khung', await p.evaluate(() => JSON.parse(localStorage.getItem('btcusdt-binance-chart:v1:draw')).items.length) === 1);
-    const keo = await keoVoi(c, p); await p.tap('[data-range="2y"]'); await cho(300); for (let i = 0; i < 6; i++) await keo(90, 330, 290, 332);
-    dung('kéo về đoạn cũ', (await auto()) === 'false'); await cham('25m'); await cho(500); dung('qua khung nhỏ: không trống, về nến mới nhất', (await auto()) === 'true'); await chup(p, '29-tu-doan-cu');
-
-    // Entry: có ở 5p, 1H; 25p chỉ để xem hướng
-    await chiBao(p, 'en');
-    dung('25p: ghi rõ không tính Entry', /chỉ tính ở khung 5p, 1H, 1D, 1W/.test(await p.locator('.lg').first().innerText()));
-    const dongEntry = async tf => { await cham(tf); await cho(300); return (await p.locator('.lg .lr:has-text("Entry")').first().innerText()).replace(/\n/g, ' '); };
-    const e5 = await dongEntry('5m'), e1 = await dongEntry('1h'); dung('5p, 1H: có dòng Entry', /(Mua|Bán|Chờ|Đứng ngoài|Chưa)/i.test(e5) && /(Mua|Bán|Chờ|Đứng ngoài|Chưa)/i.test(e1), e5 + ' || ' + e1);
-    dung('hướng dẫn: kết quả thử theo khung đang xem', /khung 1H từ \d+\/\d+\/\d{4} đến/.test(await p.locator('#helpEn').textContent()), (await p.locator('#helpEn').textContent()).slice(0, 70));
-    await chiBao(p, 'en');
-
-    // bấm nhanh qua lại khi nến chưa về: không kẹt, đứng đúng khung bấm sau cùng; mỗi mã nhớ khung riêng
-    await p.tap('[data-sym=xau]'); await cho(700); C.tre = 1500; await p.tap('[data-tf="5m"]'); await cho(400);
-    dung('nến nhỏ chưa về: có dòng chờ', /Đang lấy nến 5 phút của vàng/.test(await p.locator('#load').innerText())); await p.tap('[data-tf="1w"]'); await cho(2500);
-    dung('bấm khung khác lúc đang chờ: theo lần bấm sau', (await hienKhung()).includes('1W') && !(await p.locator('#load').isVisible()), await hienKhung());
-    await cham('5m'); await cho(300); dung('vàng 5p', (await giaDong(p)) === await dong('XAUUSDT', 300), await giaDong(p)); await chup(p, '30-vang-5-phut');
-    await p.tap('[data-sym=btc]'); await cho(700); dung('BTC vẫn ở khung của nó', (await hienKhung()).includes('BTCUSDT.P · 1H'), await hienKhung());
-    C.goi = []; await p.tap('#upd .xoay'); await cho(900); dung('nút tròn ở khung nhỏ: lấy lại 480 nến', C.goi.some(g => g.loai === '1h' && g.lim > 480 && g.lim < 500) && /Đã tải lại/.test(await p.locator('#hint').innerText()));
-
-    // mở lại app: vào đúng khung nhỏ lần trước, dùng nến đã giữ, chỉ hỏi phần mới
-    await an(p, true); await cho(400); await an(p, false); C.goi = []; await p.reload(); await xong(p); await cho(600);
-    dung('mở lại: vẫn 1H, không tải lại cả đoạn', (await hienKhung()).includes('1H') && C.goi.filter(g => g.loai !== '1d').every(g => g.lim === 99) && (await giaDong(p)) === await dong('BTCUSDT', 3600), C.goi.map(g => g.loai + ':' + g.lim).join(' '));
-    await p.waitForFunction(() => navigator.serviceWorker.controller, null, { timeout: 15000 });
-    C.fapi = C.www = C.spot = 'dut'; await c.setOffline(true); await p.reload(); await xong(p); await cho(500);
-    dung('mất mạng: vẫn mở được khung nhỏ bằng nến đã giữ', (await hienKhung()).includes('1H') && (await tx(p)).includes('chưa có giá mới'), await tx(p));
-    C.fapi = C.www = C.spot = 'ok'; await c.setOffline(false); await cho1(p, () => !document.querySelector('#upd.warn'), null, 5000);
-
-    // lâu không mở: nến giữ trong máy cũ quá thì lấy lại cả đoạn, không để hở
-    C.now += 200 * DAY; await p.clock.install({ time: C.now * 1000 }); C.goi = []; await p.reload(); await xong(p); await cho(800);
-    const s3 = await p.evaluate(async () => { const D = await Nen.update('btc', false, '1h'); let hut = 0; for (let i = 1; i < D.N; i++) if (D.t[i] - D.t[i - 1] !== 3600) hut++; return [D.N, hut]; });
-    dung('200 ngày sau: lấy lại cả đoạn, không hở', s3[0] === 2990 && s3[1] === 0, s3.join(' '));
+    const C = choGia(), [c, p] = await moi(C, { viewport: { width: 384, height: 832 } }), KD = 'btcusdt-binance-chart:v1:draw', K2 = 'btcusdt-binance-chart:v2', g = goc.BTCUSDT.rows, t = i => g[g.length - i][0];
+    const khung = () => p.locator('.lg .tt').first().textContent(), ds = (s, k) => p.evaluate(([s, k]) => [...document.querySelectorAll(s)].map(e => e.dataset[k]).join(' '), [s, k]);
+    // máy đang dùng bản 2.2: BTC đang ở khung 1H, vàng ở 5p, bật đủ thứ, sửa thông số; hình cũ có lệnh Entry, có mũi tên nằm ở ô MACD nhanh, MACD chậm
+    const cu = tf => ({ tf, type: 'candle', show: { f: true, m: true, s: true, ml: false, rsi: true, sma: true, vol: true, atr: true, dots: true, en: true, e13: true, imp: true, pk: true, tp: true }, p: { f: [5, 34, 1], m: [12, 26, 9], s: [19, 39, 9], rsi: 9, ob: 70, os: 30, sma: [50, 200], atr: [26, 13], sl: [2, 26], en: [3, 2], risk: 25, rr: 3 }, o: { side: 'both', nen: true }, log: false });
+    const mt = (id, pane, i, a, b, them) => ({ id, type: 'arrow', pane, a: { t: t(i), p: a }, b: { t: t(i - 20), p: b }, color: 'amber', w: 1, ...them });
+    const hinh = [mt('gia', 'price', 60, 60000, 52000), mt('lenh', 'price', 30, 50000, 47000, { type: 'order', color: 'blue' }), mt('nhanh', 'f', 50, 300, 100), mt('tb', 'm', 55, 900, 300), mt('cham', 's', 45, 500, -200), mt('rsi', 'rsi', 40, 60, 40)];
+    await c.addInitScript(([a, b, x, y]) => { localStorage.setItem('trading-app:an-dong-cai', '1'); if (!localStorage.getItem(a)) { localStorage.setItem(a, b); localStorage.setItem(x, y); } }, [K2, JSON.stringify({ v: 2, def: 2, sym: 'btc', magnet: false, per: { btc: cu('1h'), xau: cu('5m') } }), KD, JSON.stringify({ items: hinh })]);
+    await p.goto(URL0); await xong(p); await cho(900); await chup(p, '24-len-tu-ban-2.2');
+    dung('đang ở khung 1H của bản cũ: mở ra là khung 1D, không lỗi', (await khung()).includes('1D') && (await p.getAttribute('[data-tf="1d"]', 'aria-pressed')) === 'true' && !p.loi.length, await khung());
+    dung('thứ đã bỏ thì hết; khối lượng, RSI và thông số đã chỉnh giữ nguyên', (await dangBat(p)) === 'atr dots e13 imp m pk rsi tp vol' && (await p.locator('[data-pv=rsi]').textContent()) === '9', await dangBat(p));
+    await p.tap('#bSet'); await cho(250); dung('bảng Thông số mở được, số đã chỉnh còn nguyên', (await p.inputValue('#p_r0')) === '9' && (await p.inputValue('#p_side')) === 'both' && (await p.inputValue('#p_m1')) === '26'); await p.tap('#pClose'); await cho(150);
+    dung('chú thích gọn: không còn SMA, Entry, MACD nhanh, chậm', (await chuThich(p)) === 'BTCUSDT.P · 1D · Binance | Lệnh | Impulse | Kênh ATR | EMA 13 | Chấm SL | Khối lượng | MACD | RSI', await chuThich(p));
+    // những gì còn lại trên các thanh và bảng
+    const con = { khung: await ds('[data-tf]', 'tf'), but: await ds('[data-tool]', 'tool'), chiBao: await ds('#pInd [data-show]', 'show'), muc: await ds('#pSet details', 'g'), khoang: await ds('[data-range]', 'range') };
+    dung('còn đúng ba khung 1D, 1W, 1M', con.khung === '1d 1w 1M', con.khung); dung('công cụ vẽ: con trỏ, đường thẳng, mũi tên, đường ngang', con.but === 'cursor line arrow hline', con.but);
+    dung('menu Chỉ báo: đủ thứ đang dùng, có RSI và khối lượng', con.chiBao.split(' ').sort().join(' ') === 'atr dots e13 imp m ml pk rsi tp vol', con.chiBao); dung('Thông số: năm mục', con.muc === 'macd rsi gia imp atr', con.muc); dung('khoảng thời gian: 3 tháng tới tất cả', con.khoang === '3m 6m ytd 1y 2y all', con.khoang);
+    const chu = await p.evaluate(() => { const b = document.body.cloneNode(true); b.querySelectorAll('script,select').forEach(e => e.remove()); return (b.textContent.match(/Entry|SMA|MACD (?:nhanh|chậm|trung bình)|nến (?:giờ|5 phút)|25 phút|\b1H\b|\b5p\b|rủi ro|công cụ Lệnh/gi) || []).join(', '); }); dung('không còn chữ nào nhắc tới thứ đã bỏ', chu === '', chu);
+    dung('360 tới 412 điểm: thanh trên đủ nút, không phải cuộn', await (async () => { for (const w of [340, 360, 384, 412]) { await p.setViewportSize({ width: w, height: 832 }); await cho(150); if (!(await p.evaluate(() => { const t = document.querySelector('.top'), b = [...t.querySelectorAll('button')].filter(x => x.offsetWidth); return b.length === 7 && t.scrollWidth <= t.clientWidth && b.every(x => { const r = x.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth - 30 && r.width >= 26; }); }))) return false; } return true; })()); await p.setViewportSize({ width: 384, height: 832 }); await cho(300);
+    // hướng dẫn: ba mục, nút dấu chấm hỏi
+    await p.tap('#bHelp'); await cho(200); const de = await p.evaluate(() => [...document.querySelectorAll('#pHelp h4')].map(h => h.textContent).join(' | ')); dung('Hướng dẫn còn ba mục', de === 'Histogram là gì? | Phương pháp giao dịch | Các mục trong Thông số', de);
+    const dau = await p.evaluate(() => { const chuan = s => s.replace(/\s+/g, ' ').trim().toLowerCase(), h = chuan([...document.querySelectorAll('#pHelp .gm')].pop().textContent), thieu = []; for (const d of document.querySelectorAll('#pSet details')) { if (!h.includes(chuan(d.querySelector('h4').textContent))) thieu.push(d.dataset.g); } for (const l of document.querySelectorAll('#pSet .pck, #pSet .pchk label, #pSet .prow > label, #pSet .hd')) { const x = chuan(l.textContent); if (x && !h.includes(x) && !/^(hiện |kênh$|ema$|atr$|hệ số$|tô nền|tô màu khi|kẻ đường|đường trung bình|độ dày|bảng giá|dải màu)/.test(x)) thieu.push(x); } return thieu.join(', '); }); dung('mục 3 giải thích đủ các ô trong bảng Thông số', dau === '', dau);
+    dung('hướng dẫn không nói tới các nút: chọn ngày, phát lại, về hiện tại, ẩn toàn bộ, vẽ', !(await p.evaluate(() => /lịch|chọn ngày|phát lại|hiện tại|ẩn toàn bộ|mũi tên|phím/i.test(document.querySelector('#pHelp').textContent)))); await p.tap('#hClose');
+    // hình cũ của các ô đã bỏ: không vẽ, không chọn được, không mất; hình của ô còn lại vẫn như cũ
+    const giu = () => p.evaluate(k => JSON.parse(localStorage.getItem(k)).items.map(d => d.id), KD), goc0 = await p.evaluate(k => JSON.parse(localStorage.getItem(k)).items, KD);
+    dung('mở lên không đụng gì tới các hình đã vẽ', JSON.stringify(goc0) === JSON.stringify(hinh));
+    await p.tap('[data-tool=hline]'); await p.touchscreen.tap(200, 420); await cho(200); const g1 = await giu(); dung('vẽ thêm: hình cũ đã ẩn vẫn được giữ nguyên', g1.length === 7 && ['lenh', 'nhanh', 'cham', 'gia', 'tb', 'rsi'].every(x => g1.includes(x)), g1.join(' '));
+    const nguyen = await p.evaluate(([k, h]) => { const o = JSON.parse(localStorage.getItem(k)).items; return h.every(d => JSON.stringify(o.find(x => x.id === d.id)) === JSON.stringify(d)); }, [KD, hinh]); dung('từng hình cũ còn y nguyên số liệu', nguyen);
+    await p.tap('#bUndo'); await cho(150); dung('hoàn tác: chỉ mất hình vừa vẽ', (await giu()).length === 6); await p.tap('#bClear'); await cho(100); await p.tap('#bClear'); await cho(200); const g2 = await giu(); dung('Xóa tất cả: chỉ xóa hình đang thấy, hình ẩn của bản cũ còn trong máy', g2.sort().join(' ') === 'cham lenh nhanh', g2.join(' ')); await p.tap('#bUndo'); await cho(150); dung('hoàn tác xóa: hình về đủ', (await giu()).length === 6);
+    await p.tap('[data-sym=xau]'); await cho(1000); dung('vàng đang ở 5p của bản cũ: mở ra cũng là 1D', (await khung()).includes('XAUUSDT.P · 1D'), await khung()); await p.tap('[data-tf="1M"]'); await cho(500); dung('khung tháng vẫn có, có khối lượng', (await khung()).includes('1M') && /Khối lượng/.test(await chuThich(p)), await chuThich(p)); await chup(p, '25-vang-khung-thang');
+    // hộp nến nhỏ của bản cũ được dọn; chỉ còn hỏi nến ngày
+    await p.evaluate(async () => { const h = await caches.open('nen-trading-v1'); await h.put('nen/btc-1h', new Response('{}')); }); C.goi = []; await p.reload(); await xong(p); await cho(900); const hop = await p.evaluate(() => caches.keys()); dung('hộp nến nhỏ của bản cũ đã dọn', !hop.includes('nen-trading-v1'), hop.join(' '));
+    dung('chỉ hỏi Binance nến ngày', C.goi.length > 0 && C.goi.every(x => x.loai === '1d'), [...new Set(C.goi.map(x => x.loai))].join(' ')); dung('mở lại: vàng vẫn ở khung tháng đã chọn', (await khung()).includes('XAUUSDT.P · 1M'), await khung());
+    const luuLai = await p.evaluate(k => { const o = JSON.parse(localStorage.getItem(k)); return Object.values(o.per).map(q => Object.keys(q.show).sort().join(' ') + ' / ' + Object.keys(q.p).sort().join(' ')).join(' | '); }, K2); dung('phần đã lưu không còn thông số của thứ đã bỏ', !/\b(f|s|sma|en|risk|rr)\b/.test(luuLai), luuLai);
+    // bấm nhanh qua lại các khung, các mã: không kẹt dòng chờ
+    for (const q of ['[data-sym=btc]', '[data-tf="1w"]', '[data-sym=xau]', '[data-tf="1M"]', '[data-sym=btc]', '[data-tf="1d"]']) { await p.tap(q); await cho(30); } await cho(900); dung('bấm thật nhanh qua lại: đứng đúng chỗ bấm sau cùng, không kẹt', (await khung()).includes('BTCUSDT.P · 1D') && !(await p.locator('#load').isVisible()), await khung());
     sach('nhóm 9', p); await c.close();
   };
 
-  /* 10. khung nhỏ khi không vào được Futures, khi mất mạng, và trên màn hình laptop */
+  /* 10. thanh trên của laptop ở mọi bề rộng; cửa sổ để mở lâu cũng tự lên bản mới, đổi lúc app đang ẩn */
   const nhom10 = async () => {
-    let c, p;
-    // không vào được Futures: nến nhỏ tạm tính từ giá giao ngay, nhân tỉ lệ; vào lại được thì về số thật
-    const T = choGia(); T.fapi = T.www = 'chan'; [c, p] = await moi(T); await c.route('https://data.binance.vision/**', r => r.fulfill({ status: 404, headers: { 'access-control-allow-origin': '*' }, body: '' }));
-    await p.goto(URL0); await xong(p); await cho(800); await p.tap('[data-tf="5m"]'); await cho1(p, () => document.querySelector('[data-tf="5m"]').getAttribute('aria-pressed') === 'true', null, 12000); await cho(600);
-    const tam = await p.evaluate(async () => { const D = await Nen.update('btc', false, '5m'); let hut = 0; for (let i = 1; i < D.N; i++) if (D.t[i] - D.t[i - 1] !== 300) hut++; return [D.N, hut, D.c[D.N - 1], D.c[100], D.tam]; });
-    const moc = nenNho(T, 'BTCUSDT', Math.floor(T.now / 300) * 300, 300)[4], k0 = 1;   // giá giao ngay giả thấp hơn đúng 1%, nhân tỉ lệ xong phải ra giá hợp đồng
-    dung('Futures bị chặn: 5p vẫn có, ghi giá tạm tính, đúng tỉ lệ', tam[0] === 5990 && tam[1] === 0 && tam[4] && Math.abs(tam[2] / (moc * k0) - 1) < 1e-4 && (await tx(p)).includes('tạm tính'), tam.join(' ') + ' so với ' + moc);
-    T.goi = []; await cho(3600); dung('tạm tính: các lượt sau chỉ hỏi phần mới', T.goi.filter(g => g.cua === 'spot' && g.loai === '5m').length > 0 && T.goi.filter(g => g.cua === 'spot').every(g => g.lim === 99), T.goi.map(g => g.cua + g.lim).join(' '));
-    T.fapi = T.www = 'ok'; dung('vào lại được: 5p về số thật', await cho1(p, () => /\d\d:\d\d:\d\d/.test(document.querySelector('#updTx').textContent) && !document.querySelector('#upd.warn'), null, 40000), await tx(p));
-    const that = await p.evaluate(async () => { const D = await Nen.update('btc', false, '5m'); return [D.N, D.v[50], D.tam]; }); dung('số thật thay hết số tạm', that[1] === 500 && !that[2], that.join(' '));
-    sach('nhóm 10, giá tạm', p); await c.close();
-
-    // không có mạng mà chưa từng mở khung nhỏ: báo, ở lại khung cũ
-    const M = choGia(); [c, p] = await moi(M); await p.goto(URL0); await xong(p); await cho(800); M.fapi = M.www = M.spot = 'dut'; await p.tap('[data-tf="25m"]'); await cho(1500);
-    dung('không lấy được nến nhỏ: báo, ở lại khung ngày', /Không lấy được nến 25 phút của BTC/.test(await p.locator('#hint').innerText()) && (await p.locator('.lg .tt').first().innerText()).includes('1D') && !(await p.locator('#load').isVisible()), await p.locator('#hint').innerText());
-    sach('nhóm 10, mất mạng', p); await c.close();
-
-    // laptop: hàng trên đủ chỗ ở các bề rộng, số mở, cao, thấp, đóng của nến 25 phút khớp nến 5 phút gộp lại
-    const L = choGia(); [c, p] = await moi(L, { viewport: { width: 1440, height: 800 }, deviceScaleFactor: 1, isMobile: false, hasTouch: false, userAgent: undefined }); await p.goto(URL0); await xong(p); await cho(500);
-    await p.click('[data-tf="25m"]'); await cho1(p, () => document.querySelector('[data-tf="25m"]').getAttribute('aria-pressed') === 'true', null, 12000); await cho(500);
-    const d0 = ngay(L.now), t25 = d0 + Math.floor((L.now - d0) / 1500) * 1500, nho = []; for (let t = t25; t <= L.now; t += 300) nho.push(nenNho(L, 'BTCUSDT', t, 300));
-    const mong = [nho[0][1], Math.max(...nho.map(r => r[2])), Math.min(...nho.map(r => r[3])), nho[nho.length - 1][4]].map(so).join(' '), thay = await p.evaluate(() => [...document.querySelector('.lg .lr').querySelectorAll('em')].slice(0, 4).map(e => e.textContent).join(' '));
-    dung('25p: mở, cao, thấp, đóng đúng như gộp từ nến 5 phút', thay === mong, thay + ' | ' + mong);
+    let [c, p] = await moi(choGia(), { viewport: { width: 1440, height: 800 }, deviceScaleFactor: 1, isMobile: false, hasTouch: false, userAgent: undefined }); await p.goto(URL0); await xong(p); await cho(500);
     const hep = []; for (const w of [1440, 1280, 1100, 1024, 900, 760, 700, 641]) { await p.setViewportSize({ width: w, height: 800 }); await cho(250); const o = await p.evaluate(() => { const t = document.querySelector('.top'); return [t.scrollWidth <= t.clientWidth, document.documentElement.scrollWidth <= innerWidth]; }); if (!o.every(Boolean)) hep.push(w); if (w === 1440 || w === 1024) await chup(p, '31-laptop-' + w); }
     dung('laptop, máy tính bảng: thanh trên không bị cắt', !hep.length, hep.join(' ')); sach('nhóm 10, laptop', p); await c.close();
+
+    let moi2 = '', lanSw = 0; const rieng = http.createServer((q, s) => {   // máy chủ riêng: đổi được số bản của sw.js mà không đụng các nhóm khác
+      const f = path.join(DOCS, decodeURIComponent(new URL(q.url, 'http://x').pathname).slice(9) || 'index.html'); if (!f.startsWith(DOCS) || !fs.existsSync(f)) { s.writeHead(404).end(); return; }
+      let b = fs.readFileSync(f); if (f.endsWith('sw.js')) lanSw++; if (moi2 && f.endsWith('sw.js')) b = String(b).replace(/BAN = 'trading-[\d.]+'/, `BAN = 'trading-${moi2}'`); s.writeHead(200, { 'content-type': LOAI[path.extname(f)] || 'application/octet-stream', 'cache-control': 'no-cache' }).end(b);
+    }); await new Promise(r => rieng.listen(0, '127.0.0.1', r));
+    [c, p] = await moi(choGia(), { viewport: { width: 1200, height: 760 }, deviceScaleFactor: 1, isMobile: false, hasTouch: false, userAgent: undefined }); await p.clock.install({ time: Date.now() });
+    const U2 = `http://localhost:${rieng.address().port}/trading/`, hop = () => p.evaluate(() => caches.keys().then(k => k.filter(x => x.startsWith('trading-')).join(' '))), danhDau = () => p.evaluate(() => { window.__cu = 1; }), con = () => p.evaluate(() => window.__cu === 1).catch(() => false);
+    await p.goto(U2); await xong(p); await p.evaluate(() => navigator.serviceWorker.ready); await cho(1200); const yen = async () => { for (let i = 0, n = -1; i < 20 && n !== lanSw; i++) { n = lanSw; await cho(1500); } }; await p.reload(); await xong(p); await yen(); await p.mouse.click(500, 300); await danhDau(); const b0 = await hop();
+    await p.clock.fastForward(9 * 60e3); await cho(800); const n1 = lanSw; moi2 = '9.1'; await p.clock.fastForward(2 * 60e3); let b2 = ''; for (let i = 0; i < 100 && b2 !== 'trading-9.1'; i++) { await cho(150); b2 = await hop(); }
+    dung('cửa sổ để mở hơn 10 phút: tự lấy bản mới về, đang xem thì chưa đổi', lanSw > n1 && b2 === 'trading-9.1' && await con(), [b0, b2, 'hỏi thêm ' + (lanSw - n1) + ' lần'].join(' → '));
+    await an(p, true).catch(() => {}); await cho(1200); dung('app bị che thì đổi qua bản mới', !(await con())); await xong(p); await yen(); await p.mouse.click(500, 300); await danhDau();
+    moi2 = '9.2'; await p.clock.fastForward(8 * 60e3); await cho(300); await p.evaluate(() => { const that = Date.now; Date.now = () => that() + 5 * 60e3; }); await an(p, true); let doi = false; for (let i = 0; i < 100 && !doi; i++) { await cho(150); doi = !(await con()); } dung('app đang bị che mà có bản mới: đổi luôn', doi && (await hop()) === 'trading-9.2', await hop());
+    sach('nhóm 10, lên bản mới', p); await c.close(); rieng.close(); rieng.closeAllConnections();
   };
 
   /* 11. EMA 13 và Impulse: tính lại bằng đoạn mã riêng rồi so từng nến với app ở các khung; màu nến, dải khung lớn; bật, tắt; lên từ bản 1.4 */
@@ -512,14 +461,14 @@ async function traLoi(C, cua, route) {
       const e = tb(c, 13), a = tb(c, 12), b = tb(c, 26), m = c.map((_, i) => i < 25 ? null : a[i] - b[i]).slice(25), s = tb(m, 9), h = c.map((_, i) => i < 33 ? null : m[i - 25] - s[i - 25]);
       return { e, x: c.map((_, i) => { if (i < 34) return null; const u = e[i] > e[i - 1], v = h[i] > h[i - 1], u1 = e[i] < e[i - 1], v1 = h[i] < h[i - 1]; return u && v ? 1 : u1 && v1 ? -1 : 0; }) };
     };
-    const KY = { '25m': t => ngay(t) + Math.floor((t - ngay(t)) / 1500) * 1500, '1d': ngay, '1w': t => Math.floor((t / DAY + 3) / 7), '1M': t => new Date(t * 1000).toISOString().slice(0, 7), '1h': t => t, '5m': t => t };
+    const KY = { '1d': ngay, '1w': t => Math.floor((t / DAY + 3) / 7), '1M': t => new Date(t * 1000).toISOString().slice(0, 7) };
     const gop = (R, tf) => { const o = []; let k = null; for (const [t, m, h, l, c] of R) { const q = KY[tf](t); if (q !== k) { k = q; o.push([t, m, h, l, c]); } else { const z = o[o.length - 1]; z[2] = Math.max(z[2], h); z[3] = Math.min(z[3], l); z[4] = c; } } return o; };
-    const LON = { '5m': '25m', '1h': '1d', '1d': '1w', '1w': '1M' }, GOC = { '5m': '5m', '25m': '5m', '1h': '1h', '1d': '1d', '1w': '1d', '1M': '1d' };
-    const lay = (p, sym, loai) => p.evaluate(async ([s, l]) => { const D = await Nen.update(s, false, l); return Array.from(D.t, (t, i) => [t, D.o[i], D.h[i], D.l[i], D.c[i]]); }, [sym, loai]);
+    const LON = { '1d': '1w', '1w': '1M' };
+    const lay = (p, sym) => p.evaluate(async s => { const D = await Nen.update(s); return Array.from(D.t, (t, i) => [t, D.o[i], D.h[i], D.l[i], D.c[i]]); }, sym);
     const mongDoi = async (p, sym, tf) => {                                                                             // từng nến của khung: số mở, cao, thấp, đóng, màu khung này, màu khung lớn (nến khung lớn đã đóng gần nhất), EMA 13
-      const D = gop(await lay(p, sym, GOC[tf]), tf), M = mau(D.map(r => r[4])), up = LON[tf];
+      const R = await lay(p, sym), D = gop(R, tf), M = mau(D.map(r => r[4])), up = LON[tf];
       let lon = () => null;
-      if (up) { const H = gop(await lay(p, sym, GOC[up]), up), hm = mau(H.map(r => r[4])).x, vt = new Map(H.map((r, i) => [KY[up](r[0]), i])); lon = t => { const i = vt.get(KY[up](t)); return i > 0 ? hm[i - 1] : null; }; }
+      if (up) { const H = gop(R, up), hm = mau(H.map(r => r[4])).x, vt = new Map(H.map((r, i) => [KY[up](r[0]), i])); lon = t => { const i = vt.get(KY[up](t)); return i > 0 ? hm[i - 1] : null; }; }
       const K = kenhDo(D);
       return D.map((r, i) => ({ gia: r.slice(1).map(so).join(' '), m: M.x[i], lon: lon(r[0]), e: M.e[i], k: K[i] }));
     };
@@ -538,7 +487,7 @@ async function traLoi(C, cua, route) {
     await p.goto(URL0); await xong(p); await cho(1200);
     for (const [sym, ma, tf] of khung) {
       await p.click(`[data-sym=${sym}]`); await p.click(`[data-tf="${tf}"]`); await cho1(p, t => document.querySelector(`[data-tf="${t}"]`).getAttribute('aria-pressed') === 'true' && document.querySelector('#load').hidden, tf, 12000); await cho(700);
-      if (tf === '1w') { await p.click('[data-range="2y"]'); await cho(400); }                                           // nhiều tuần hơn để gặp đủ ba màu
+      if (tf === '1w') { await p.click('[data-range="all"]'); await cho(400); }                                           // nhiều tuần hơn để gặp đủ ba màu
       const M = await mongDoi(p, sym, tf), theo = new Map(M.map((r, i) => [r.gia, i])), o = await oGia(p), thay = new Map(), sai = [], saiB = [], sB = sym === 'btc' ? .51 : .051; let demB = 0, giuB = 0;
       for (let x = o.x + 2; x < o.x + o.w - 2; x += 5) {
         await p.mouse.move(x, o.y + o.h * .6);
@@ -546,9 +495,9 @@ async function traLoi(C, cua, route) {
         const r = M[j], cap = LON[tf] ? [r.lon, r.m] : [r.m]; if (cap.includes(null)) continue;
         if (ten.join() !== cap.map(v => TEN[v]).join() || cam !== CAM(cap) || Math.abs(+e.replace(/\./g, '').replace(',', '.') - r.e) > .51) sai.push([gia, ten, cam, e, cap, r.e].join(' | '));
         if (!thay.has(j)) thay.set(j, [x, cap]);
-        const B = await bangATR(p); if (/^ATR TP (mua|bán) \d/.test(B)) { giuB++; continue; }   // nến đang giữ lệnh phân kỳ: ba giá của lệnh, nhóm 15 soát
+        const B = await bangATR(p); if (/^ATR TP [BS] \d/.test(B)) { giuB++; continue; }   // nến đang giữ lệnh phân kỳ: ba giá của lệnh, nhóm 15 soát
         const dB = B.split(' | ').slice(1).map(d => d.split(' ')), [ek, ak] = r.k; demB++;
-        if (!B.startsWith('ATR TP mua TP bán | ') || dB.length !== 3 || dB.some((d, i) => d[0] !== '±' + (i + 1) || [1, -1].some((ch, c) => { const v = ek + ch * (i + 1) * ak, t = d[c + 1]; return v > 0 ? !(Math.abs(+t.replace(/\./g, '').replace(',', '.') - v) <= sB) : t !== '–'; }))) saiB.push(gia + ': ' + B);
+        if (!B.startsWith('ATR TP B TP S | ') || dB.length !== 3 || dB.some((d, i) => d[0] !== '±' + (i + 1) || [1, -1].some((ch, c) => { const v = ek + ch * (i + 1) * ak, t = d[c + 1]; return v > 0 ? !(Math.abs(+t.replace(/\./g, '').replace(',', '.') - v) <= sB) : t !== '–'; }))) saiB.push(gia + ': ' + B);
       }
       dung(`${ma} ${tf}: bảng ATR ghi đúng giá ở ±1, ±2, ±3 ATR của nến đang chỉ`, !saiB.length && demB > 100 && (giuB > 0) === (sym === 'btc' && tf === '1d'), `${demB} chỗ` + (giuB ? `, ${giuB} chỗ đang giữ lệnh` : '') + (saiB.length ? `, sai ${saiB.length}: ${saiB[0]}` : ''));
       const dem = [...thay.values()].map(v => v[1]), co = i => [...new Set(dem.map(v => v[i]))].length;
@@ -563,15 +512,6 @@ async function traLoi(C, cua, route) {
         const cay = [...giua.entries()].slice(1, -1).map(([j, xs]) => [j, xs[(xs.length - 1) >> 1]]), cot = await diem(p, cay.map(([, x]) => [x, o.y + 90, o.y + o.h - 14])), lech = cay.filter(([j], i) => !cot[i].some(q => giong(q, RGB[M[j].m])));
         dung(`${ma} ${tf}: cây nến tô đúng màu Impulse`, cay.length > 40 && !lech.length, cay.length + ' nến' + (lech.length ? ', sai ' + lech.length : ''));
         await chup(p, '32-impulse-' + sym);
-        if (sym === 'btc') {                                                                                            // nam châm của công cụ Lệnh bám vào EMA 13: chọn cây nến mà EMA 13 nằm xa bốn giá của nến nhất
-          const xa = j => { const v = M[j].gia.split(' ').map(x => +x.replace(/\./g, '').replace(',', '.')); return Math.min(...v.map(q => Math.abs(q - M[j].e))) / M[j].e; };
-          const co = cay.map(([j, x], i) => [j, x, cot[i].findIndex(q => q[0] > 235 && q[1] > 110 && q[1] < 190 && q[2] < 130 && q[1] - q[2] > 50)]).filter(([, , i]) => i >= 0).sort((a, b) => xa(b[0]) - xa(a[0]))[0] || [], [j, x, i13] = co, y = o.y + 90 + i13;
-          if ((await p.locator('#bMag').getAttribute('aria-pressed')) !== 'true') await p.click('#bMag');
-          await p.click('[data-tool=order]'); await p.mouse.click(x, y + 4); await cho(150); await p.mouse.click(x, y + 70); await cho(250);
-          const L = await p.evaluate(() => JSON.parse(localStorage.getItem('btcusdt-binance-chart:v1:draw') || '{"items":[]}').items.find(d => d.type === 'order'));
-          dung('nam châm của công cụ Lệnh bám vào EMA 13', !!L && Math.abs(L.a.p - M[j].e) <= .051, L ? `Entry ${so(L.a.p)}, EMA 13 ${so(M[j].e)}` : 'không có lệnh');
-          await p.click('#bUndo');
-        }
       }
     }
     sach('nhóm 11, laptop ' + khung.map(k => k[1] + ' ' + k[2]).join(', '), p); await c.close();
@@ -583,8 +523,8 @@ async function traLoi(C, cua, route) {
     const cu = { tf: '1d', type: 'candle', show: { f: false, m: true, s: false, rsi: true, sma: true, vol: false, atr: true, dots: false, en: false }, p: { rsi: 9 }, o: { lg: '' }, log: false };
     await c.addInitScript(o => { localStorage.setItem('trading-app:an-dong-cai', '1'); if (!localStorage.getItem('btcusdt-binance-chart:v2')) localStorage.setItem('btcusdt-binance-chart:v2', o); }, JSON.stringify({ v: 2, def: 2, sym: 'btc', magnet: false, color: 'red', w: 2, per: { btc: cu } }));
     await p.goto(URL0); await xong(p); await cho(500);
-    dung('từ bản 1.4 lên: thêm EMA 13, Impulse, bảng ATR, còn lại giữ như đã chỉnh', (await dangBat(p)) === 'atr e13 imp m pk rsi sma tp' && (await p.locator('[data-pv=rsi]').textContent()) === '9', await dangBat(p));
-    await chiBao(p, 'sma'); await chiBao(p, 'dots'); await cho(300);
+    dung('từ bản 1.4 lên: thêm EMA 13, Impulse, bảng ATR, còn lại giữ như đã chỉnh', (await dangBat(p)) === 'atr e13 imp m pk rsi tp' && (await p.locator('[data-pv=rsi]').textContent()) === '9', await dangBat(p));
+    await chiBao(p, 'dots'); await cho(300);
     const cao = () => p.locator('.lg').first().evaluate(e => e.getBoundingClientRect().height);
     dung('chú thích ô giá gọn trong 5 dòng, không lấn trục giá', (await cao()) <= 5 * 16 + 2 && await p.evaluate(() => { const w = document.querySelector('#chart table tr td:nth-child(2)').getBoundingClientRect().right; return [...document.querySelectorAll('.lg .lr')].every(r => r.getBoundingClientRect().right <= w); }), await cao());
     await chup(p, '33-impulse-dien-thoai');
@@ -614,7 +554,7 @@ async function traLoi(C, cua, route) {
     dung('giá chạy thì màu nến cuối đổi theo, không dựng lại biểu đồ', giam === `rgb(${RGB[-1].join(', ')})` && tang === `rgb(${RGB[1].join(', ')})` && await conCu(p), [gia0, gia1, await giaDong(p)].join(' → ') + ': ' + giam + ' → ' + tang);
     sach('nhóm 11, điện thoại', p); await c.close();
     };
-    await Promise.all([laptop([['btc', 'BTC', '1d'], ['btc', 'BTC', '1M']]), laptop([['btc', 'BTC', '1w'], ['btc', 'BTC', '1h']]), laptop([['btc', 'BTC', '5m'], ['btc', 'BTC', '25m']]), laptop([['xau', 'vàng', '1d'], ['xau', 'vàng', '1h']]), dienThoai()]);
+    await phan(11, { ngayThang: () => laptop([['btc', 'BTC', '1d'], ['btc', 'BTC', '1M']]), tuan: () => laptop([['btc', 'BTC', '1w'], ['xau', 'vàng', '1w']]), vang: () => laptop([['xau', 'vàng', '1d'], ['xau', 'vàng', '1M']]), dienThoai });
   };
 
   /* 12. từ bản 1.6: mục thu gọn trong Thông số, Chỉ báo, Hướng dẫn; ẩn toàn bộ; nút Hiện tại; bút luôn mảnh nhất, màu cam */
@@ -633,35 +573,33 @@ async function traLoi(C, cua, route) {
       const lai = async () => { await p.tap('#pClose'); await cho(80); await p.tap('#bSet'); await cho(200); };
       const vua = () => p.evaluate(() => { const r = document.querySelector('.pop:not([hidden])').getBoundingClientRect(); return r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight; });
       await p.tap('#bSet'); await cho(250); await chup(p, '35-thong-so-moi');
-      dung('Thông số: mục đang dùng mở sẵn, mục không tích chỉ còn một dòng', (await mos()) === 'macd rsi gia imp atr' && (await ghi('en')) === 'đang tắt' && (await ghi('lenh')) === 'rủi ro 10 USDT, TP 2R', await mos() + ' | ' + await ghi('en') + ' | ' + await ghi('lenh'));
-      dung('thứ không tích thì cất ô số', !(await thay(p, '#p_f0')) && !(await thay(p, '#p_s2')) && !(await thay(p, '#p_a0')) && await thay(p, '#p_m0') && await thay(p, '#p_r2') && await thay(p, '#p_d0'));
-      await p.tap('#pSet [data-c=f]'); await cho(250); dung('tích vào thì ô số hiện ngay, đúng số', await thay(p, '#p_f0') && (await p.inputValue('#p_f1')) === '17' && (await dangBat(p)) === 'atr dots e13 f imp m pk rsi tp'); await p.tap('#pSet [data-c=f]'); await cho(250); dung('bỏ tích thì cất đi', !(await thay(p, '#p_f0')) && (await dangBat(p)) === MAC);
+      dung('Thông số: mục đang dùng mở sẵn, mục không tích chỉ còn một dòng', (await mos()) === 'macd rsi gia imp atr', await mos());
+      await p.tap('#pSet [data-c=rsi]'); await cho(250); dung('bỏ tích RSI: ô số của nó cất đi, các mục khác còn nguyên', !(await thay(p, '#p_r0')) && !(await thay(p, '#p_w')) && await thay(p, '#p_m0') && await thay(p, '#p_d0') && (await dangBat(p)) === 'atr dots e13 imp m pk tp', await dangBat(p));
+      await lai(); dung('mục không tích gì chỉ còn một dòng, ghi đang tắt', (await mos()) === 'macd gia imp atr' && (await ghi('rsi')) === 'đang tắt', await mos() + ' | ' + await ghi('rsi')); await dau('rsi').tap(); await cho(400); dung('mở mục không dùng để xem', await thay(p, '#pSet [data-c=rsi]') && !(await thay(p, '#p_r0'))); await lai(); dung('mục không dùng: lần sau lại thu gọn', (await mos()) === 'macd gia imp atr', await mos());
+      await dau('rsi').tap(); await cho(400); await p.tap('#pSet [data-c=rsi]'); await cho(300); dung('tích lại thì ô số hiện ngay, đúng số', await thay(p, '#p_r0') && (await p.inputValue('#p_r1')) === '70' && (await dangBat(p)) === MAC); await lai(); dung('đang dùng thì lần sau mở sẵn', (await mos()) === 'macd rsi gia imp atr', await mos());
       await dau('rsi').tap(); await cho(150); dung('bấm dòng đầu của mục: thu gọn, còn dòng tóm tắt', !(await thay(p, '#p_r0')) && (await ghi('rsi')) === '14, ngưỡng 70 và 30', await ghi('rsi'));
       await lai(); dung('mở lại bảng: mục đã thu gọn vẫn thu gọn', (await mos()) === 'macd gia imp atr', await mos());
-      await dau('en').tap(); await cho(400); dung('mở mục không dùng để xem', await thay(p, '#pSet [data-c=en]') && !(await thay(p, '#p_e1'))); await lai(); dung('mục không dùng: lần sau lại thu gọn', (await mos()) === 'macd gia imp atr', await mos());
-      await dau('en').tap(); await cho(400); await p.tap('#pSet [data-c=en]'); await cho(300); dung('tích Entry thì ô số của nó hiện', await thay(p, '#p_e1')); await lai(); dung('đang dùng thì lần sau mở sẵn', (await mos()) === 'macd gia imp atr en', await mos()); await p.tap('#pSet [data-c=en]'); await cho(250);
-      await dau('lenh').tap(); await cho(400); await lai(); dung('mục Lệnh nhớ theo lần bấm gần nhất', (await mos()).endsWith('lenh'), await mos());
-      await p.reload(); await xong(p); await cho(300); await p.tap('#bSet'); await cho(200); dung('mở lại app vẫn nhớ', (await mos()) === 'macd gia imp atr lenh', await mos());
+      await p.reload(); await xong(p); await cho(300); await p.tap('#bSet'); await cho(200); dung('mở lại app vẫn nhớ', (await mos()) === 'macd gia imp atr', await mos());
       await p.tap('#pSet .gaph'); await cho(150); const gon = await p.evaluate(() => { const e = document.querySelector('#pSet'); return [e.offsetHeight, e.scrollHeight <= e.clientHeight, document.querySelector('#pSet .gaph').textContent].join(' '); }); await chup(p, '36-thong-so-thu-gon-het');
       dung('Thu gọn hết: cả bảng chỉ còn các dòng đầu, khỏi cuộn', (await mos()) === '' && / true Mở hết$/.test(gon) && parseInt(gon) < 480, gon); await lai(); dung('Thu gọn hết cũng được nhớ', (await mos()) === '');
-      await p.tap('#pSet .gaph'); await cho(200); dung('Mở hết: mọi mục mở, bảng vẫn nằm trong màn hình', (await mos()).split(' ').length === 7 && await vua() && await p.locator('#pSet .gaph').innerText() === 'Thu gọn hết');
+      await p.tap('#pSet .gaph'); await cho(200); dung('Mở hết: mọi mục mở, bảng vẫn nằm trong màn hình', (await mos()).split(' ').length === 5 && await vua() && await p.locator('#pSet .gaph').innerText() === 'Thu gọn hết');
       // số gõ sai rồi thu gọn: trả lại số đang dùng; gõ đúng rồi thu gọn ngay: vẫn áp dụng
       await p.fill('#p_r0', '0'); await cho(500); const loi = await p.locator('#pErr').innerText(); await dau('rsi').tap(); await cho(200); await dau('rsi').tap(); await cho(200);
       dung('gõ sai rồi thu gọn: trả lại số cũ, hết báo lỗi', /RSI/.test(loi) && (await p.inputValue('#p_r0')) === '14' && (await p.locator('#pErr').innerText()) === '');
       await p.fill('#p_r0', '10'); await dau('rsi').tap(); await cho(200); dung('gõ xong thu gọn ngay: số vẫn áp dụng', (await ghi('rsi')).startsWith('10,') && (await p.locator('[data-pv=rsi]').textContent()) === '10', await ghi('rsi'));
       await p.tap('#pReset'); await cho(300); dung('Khôi phục mặc định', (await p.locator('[data-pv=rsi]').textContent()) === '14' && (await dangBat(p)) === MAC); await p.tap('#pClose');
-      await p.tap('[data-sym=xau]'); await cho(900); await p.tap('#bSet'); await cho(200); dung('bảng của vàng cũng vậy', await vua() && (await mos()) === 'macd gia imp atr lenh', await mos()); await p.tap('#pClose'); await p.tap('[data-sym=btc]'); await cho(500);
+      await p.tap('[data-sym=xau]'); await cho(900); await p.tap('#bSet'); await cho(200); dung('bảng của vàng cũng vậy', await vua() && (await mos()) === 'macd gia imp atr', await mos()); await p.tap('#pClose'); await p.tap('[data-sym=btc]'); await cho(500);
 
       const muc = () => p.evaluate(() => [...document.querySelectorAll('#pInd [data-show]')].filter(b => b.offsetHeight).map(b => b.dataset.show).join(' '));
       await p.tap('#bInd'); await cho(150); dung('Chỉ báo: chỉ thấy thứ đang bật, thứ tắt nằm trong nhóm thu gọn', (await muc()) === 'pk m rsi atr tp e13 imp dots' && await thay(p, '#indGap'), await muc());
-      await p.tap('#indGap'); await cho(150); dung('mở nhóm đang tắt', (await muc()) === 'pk m rsi atr tp e13 imp dots f s ml sma vol en' && await vua(), await muc()); await p.tap('#pInd [data-show=sma]'); await cho(250); dung('bật một thứ: dòng đứng yên, không nhảy chỗ', (await muc()) === 'pk m rsi atr tp e13 imp dots f s ml sma vol en');
-      await p.keyboard.press('Escape'); await p.tap('#bInd'); await cho(150); dung('mở lại: thứ vừa bật lên nhóm trên, nhóm đang tắt vẫn mở như lần trước', (await muc()) === 'pk m rsi sma atr tp e13 imp dots f s ml vol en', await muc()); await p.tap('#pInd [data-show=sma]'); await cho(150); await p.tap('#indGap'); await p.keyboard.press('Escape');
+      await p.tap('#indGap'); await cho(150); dung('mở nhóm đang tắt', (await muc()) === 'pk m rsi atr tp e13 imp dots ml vol' && await vua(), await muc()); await p.tap('#pInd [data-show=vol]'); await cho(250); dung('bật một thứ: dòng đứng yên, không nhảy chỗ', (await muc()) === 'pk m rsi atr tp e13 imp dots ml vol');
+      await p.keyboard.press('Escape'); await p.tap('#bInd'); await cho(150); dung('mở lại: thứ vừa bật lên nhóm trên, nhóm đang tắt vẫn mở như lần trước', (await muc()) === 'pk m rsi vol atr tp e13 imp dots ml', await muc()); await p.tap('#pInd [data-show=vol]'); await cho(150); await p.tap('#indGap'); await p.keyboard.press('Escape');
 
       await p.tap('#bHelp'); await cho(200); const hd = () => p.evaluate(() => [document.querySelectorAll('#pHelp details').length, document.querySelectorAll('#pHelp details[open]').length, document.querySelector('#pHelp .gaph').textContent].join(' ')); await chup(p, '37-huong-dan-moi');
-      dung('Hướng dẫn: lúc đầu chỉ có các đề mục', (await hd()) === '19 0 Mở hết', await hd()); const ve = p.locator('#pHelp details:has(h4:text-is("Vẽ"))'); await ve.locator('summary').scrollIntoViewIfNeeded(); await ve.locator('summary').tap(); await cho(900); await chup(p, '38-huong-dan-ve');
-      dung('bấm một đề mục ở cuối: chỉ mục đó mở, tự cuộn cho thấy', (await hd()).startsWith('19 1') && await ve.evaluate(d => { const r = d.querySelector('p').getBoundingClientRect(), s = d.querySelector('summary').getBoundingClientRect(), q = d.closest('.pop').getBoundingClientRect(), h = d.closest('.pop').querySelector('.hhead').getBoundingClientRect(); return r.top >= q.top && s.top >= h.bottom - 1 && Math.min(r.bottom, q.bottom) - r.top > Math.min(200, r.height - 2); }));
-      dung('Hướng dẫn: mục nào cũng có số thứ tự, đếm từ 1, không còn mục Xoay ngang', await p.evaluate(() => { const h = document.querySelector('#pHelp'), g = [...h.querySelectorAll('details.gm')]; return getComputedStyle(h).counterReset === 'muc 0' && g.length === 19 && g.every(d => d.parentNode === h && getComputedStyle(d).counterIncrement === 'muc 1' && getComputedStyle(d.querySelector('h4'), '::before').content === 'counter(muc) "."') && !/xoay ngang/i.test(h.textContent); }));
-      await p.tap('#pHelp .gaph'); await cho(150); const g0 = await hd(); await p.tap('#pHelp .gaph'); await cho(150); const g1 = await hd(); await p.tap('#pHelp .gaph'); await cho(100); dung('Hướng dẫn: Thu gọn hết, Mở hết', g0 === '19 0 Mở hết' && g1 === '19 19 Thu gọn hết' && (await hd()) === '19 0 Mở hết', g0 + ' | ' + g1); await p.tap('#hClose');
+      dung('Hướng dẫn: lúc đầu chỉ có các đề mục', (await hd()) === '3 0 Mở hết', await hd()); const ve = p.locator('#pHelp details:has(h4:text-is("Các mục trong Thông số"))'); await ve.locator('summary').scrollIntoViewIfNeeded(); await ve.locator('summary').tap(); await cho(900); await chup(p, '38-huong-dan-muc-3');
+      dung('bấm một đề mục ở cuối: chỉ mục đó mở, tự cuộn cho thấy', (await hd()).startsWith('3 1') && await ve.evaluate(d => { const r = d.querySelector('.gb').getBoundingClientRect(), s = d.querySelector('summary').getBoundingClientRect(), q = d.closest('.pop').getBoundingClientRect(), h = d.closest('.pop').querySelector('.hhead').getBoundingClientRect(); return r.top >= q.top && s.top >= h.bottom - 1 && Math.min(r.bottom, q.bottom) - r.top > Math.min(200, r.height - 2); }));
+      dung('Hướng dẫn: mục nào cũng có số thứ tự, đếm từ 1', await p.evaluate(() => { const h = document.querySelector('#pHelp'), g = [...h.querySelectorAll('details.gm')]; return getComputedStyle(h).counterReset === 'muc 0' && g.length === 3 && g.every(d => d.parentNode === h && getComputedStyle(d).counterIncrement === 'muc 1' && getComputedStyle(d.querySelector('h4'), '::before').content === 'counter(muc) "."'); }));
+      await p.tap('#pHelp .gaph'); await cho(150); const g0 = await hd(); await p.tap('#pHelp .gaph'); await cho(150); const g1 = await hd(); await p.tap('#pHelp .gaph'); await cho(100); dung('Hướng dẫn: Thu gọn hết, Mở hết', g0 === '3 0 Mở hết' && g1 === '3 3 Thu gọn hết' && (await hd()) === '3 0 Mở hết', g0 + ' | ' + g1); await p.tap('#hClose');
       dung('Hướng dẫn ghi đúng số phiên bản với bản trong máy', await p.evaluate(async () => { const sw = await (await fetch('sw.js')).text(); return document.querySelector('#pHelp .src').textContent.includes('Phiên bản ' + sw.match(/BAN = 'trading-([\d.]+)'/)[1] + '.'); }));
       // dòng mời cài đang hiện thì thanh công cụ nằm ở số lẻ
       await p.addStyleTag({ content: '.hdr{margin-top:42.4px}' }); await cho(200); const cho2 = []; for (const [n, b] of [['#bSet', '#pSet'], ['#bHelp', '#pHelp'], ['#bInd', '#pInd']]) { await p.tap(n); await cho(200); cho2.push(await p.evaluate(([n, b]) => { const r = document.querySelector(n).getBoundingClientRect(), q = document.querySelector(b).getBoundingClientRect(); return q.top >= r.bottom && q.bottom <= innerHeight; }, [n, b])); await p.keyboard.press('Escape'); await cho(100); }
@@ -717,8 +655,8 @@ async function traLoi(C, cua, route) {
       await T('touchStart', [100, 330]); for (let i = 1; i <= 5; i++) { await T('touchMove', [100 + i * 40, 330]); await cho(8); } await T('touchEnd'); await cho(60); await p.tap('.rst.now'); await cho(1500); dung('vuốt mạnh, biểu đồ đang trôi mà bấm: đứng lại ở hiện tại', (await auto()) === 'true' && (await nut.count()) === 0);
       // đang ẩn toàn bộ cũng có nút này; dấu thập còn lại thì cất
       await p.tap('#bAn'); await cho(3600); const a1 = await anh(p); await keo(80, 330, 260, 331); await T('touchStart', [150, 300]); await cho(700); await T('touchEnd'); await cho(100); await p.tap('.rst.now'); await cho(1200); dung('đang ẩn toàn bộ: nút Hiện tại vẫn có, bấm là về, hết dấu thập', (await anh(p)) === a1 && !(await thay(p, '.lg'))); await p.tap('#bAn'); await cho(400);
-      // khung giờ, vàng
-      await p.tap('[data-tf="1h"]'); await cho1(p, () => document.querySelector('[data-tf="1h"]').getAttribute('aria-pressed') === 'true' && document.querySelector('#load').hidden, null, 12000); await cho(400); await keo(80, 330, 260, 331); const co1 = await nut.isVisible(); await p.tap('.rst.now'); await cho(450); dung('khung 1H cũng vậy', co1 && (await auto()) === 'true'); await p.tap('[data-sym=xau]'); await cho(1000); await keo(80, 330, 260, 331); const co2 = await nut.evaluate(e => e.getBoundingClientRect().right <= innerWidth); await p.tap('.rst.now'); await cho(450); dung('vàng cũng vậy', co2 && (await auto()) === 'true'); await p.tap('[data-sym=btc]'); await cho(600); await p.tap('[data-tf="1d"]'); await cho(500);
+      // khung tuần, vàng
+      await p.tap('[data-tf="1w"]'); await cho(600); await keo(80, 330, 260, 331); const co1 = await nut.isVisible(); await p.tap('.rst.now'); await cho(450); dung('khung tuần cũng vậy', co1 && (await auto()) === 'true'); await p.tap('[data-sym=xau]'); await cho(1000); await keo(80, 330, 260, 331); const co2 = await nut.evaluate(e => e.getBoundingClientRect().right <= innerWidth); await p.tap('.rst.now'); await cho(450); dung('vàng cũng vậy', co2 && (await auto()) === 'true'); await p.tap('[data-sym=btc]'); await cho(600); await p.tap('[data-tf="1d"]'); await cho(500);
       // phát lại thì Hiện tại là nến đang phát
       await p.tap('#bReplay'); await cho(200); await p.evaluate(() => { document.querySelector('#rDate').value = '2025-06-10'; }); await p.tap('#rGo'); await cho(400); for (let i = 0; i < 3; i++) await keo(80, 330, 300, 331); await p.tap('.rst.now'); await cho(450); dung('đang phát lại: Hiện tại là nến đang phát, không lộ nến sau', (await auto()) === 'true' && /10\/0?6\/2025/.test(await p.locator('#rInfo').innerText()), await p.locator('#rInfo').innerText()); await p.tap('#rExit'); await cho(300);
       sach('nhóm 12, Hiện tại', p); await c.close();
@@ -752,7 +690,7 @@ async function traLoi(C, cua, route) {
       await p.click('#bSet'); await cho(250); await chup(p, '48-laptop-thong-so'); dung('laptop: bảng Thông số hai cột, vừa màn hình', await p.evaluate(() => { const r = document.querySelector('#pSet').getBoundingClientRect(), a = document.querySelector('[data-g=macd]').getBoundingClientRect(), b = document.querySelector('[data-g=imp]').getBoundingClientRect(); return r.bottom <= innerHeight && Math.abs(a.top - b.top) < 2 && b.left > a.right; })); await p.click('#pClose');
       sach('nhóm 12, laptop', p); await c.close();
     };
-    await Promise.all([bang(), man(), hienTai(), but(), laptop()]);
+    await phan(12, { bang, man, hienTai, but, laptop });
   };
 
   /* 13. từ bản 1.8: nút » nằm trong khung nến, nút auto của ô giá lấy lại hình dạng mà vẫn ở đoạn đang xem, biểu tượng BTC */
@@ -803,12 +741,12 @@ async function traLoi(C, cua, route) {
 
     const khung = async () => {
       const { c, p, xem, chum, auto, ve, keo, nhu } = await mo(), doi = async tf => { await p.tap(`[data-tf="${tf}"]`); await cho1(p, t => document.querySelector(`[data-tf="${t}"]`).getAttribute('aria-pressed') === 'true' && document.querySelector('#load').hidden, tf, 12000); await cho(600); };
-      for (const tf of ['1h', '5m', '1w']) {
+      for (const tf of ['1w']) {
         await doi(tf); const v = await xem(); await chum(9); const n = await cho2(p), co = await auto.count(); await auto.tap(); await cho(500); const y1 = await nhu(v);
         await keo(80, 330, 320, 331); await cho(1000); await chum(-8); const x = await xem(); await auto.tap(); await cho(500); const z = await xem(); dung(`khung ${tf}: hai nút đúng chỗ, auto lấy lại hình dạng`, n.trong && n.goc && n.roi && co === 1 && y1 && gan(z.rong, v.rong, v.rong * .035) && (gan(z.giua, x.giua, 1.5) || (await ve.count()) === 0), [y1, z.rong.toFixed(2), v.rong.toFixed(2)].join(' ')); if (await ve.count()) { await ve.tap(); await cho(500); } dung(`khung ${tf}: » về như cũ`, await nhu(v));
       }
-      // xem 1 năm ở khung ngày rồi qua khung giờ: nến dày đặc nên có sẵn nút auto
-      await doi('1d'); await keo(80, 330, 140, 331); await cho(500); await doi('1h'); const r1 = await auto.count(), w = await xem(); if (r1) { await auto.tap(); await cho(500); } const w2 = await xem(); dung('kéo một chút ở khung ngày rồi qua khung giờ: nến quá mảnh thì có sẵn nút auto', r1 === 1 && w2.rong > w.rong * 1.5, w.rong.toFixed(2) + ' → ' + w2.rong.toFixed(2)); if (await ve.count()) { await ve.tap(); await cho(400); } await doi('1d');
+      // khung tháng xem được từ 2024, qua khung ngày mà giữ nguyên đoạn đó thì nến mảnh như sợi chỉ: có sẵn nút auto để lấy lại hình dạng
+      await doi('1M'); await keo(80, 330, 140, 331); await cho(500); await doi('1d'); const r1 = await auto.count(), w = await xem(); if (r1) { await auto.tap(); await cho(500); } const w2 = await xem(); dung('kéo một chút ở khung tháng rồi qua khung ngày: nến quá mảnh thì có sẵn nút auto', r1 === 1 && w2.rong > w.rong * 1.5, w.rong.toFixed(2) + ' → ' + w2.rong.toFixed(2)); if (await ve.count()) { await ve.tap(); await cho(400); }
       // phát lại: auto, » đều không lộ nến sau
       await p.tap('#bReplay'); await cho(200); await p.evaluate(() => { document.querySelector('#rDate').value = '2025-06-10'; }); await p.tap('#rGo'); await cho(500); const q0 = await xem(); await keo(80, 330, 300, 331); await keo(80, 330, 300, 331); await cho(1000); await chum(9); const q1 = await xem(), nq = await cho2(p); await auto.tap(); await cho(500); const q2 = await xem(); await chup(p, '53-phat-lai');
       dung('đang phát lại: hai nút đúng chỗ, auto giữ đoạn đang xem', nq.trong && nq.goc && gan(q2.rong, q0.rong, q0.rong * .035) && gan(q2.giua, q1.giua, 1.5) && /10\/0?6\/2025/.test(await p.locator('#rInfo').innerText())); await ve.tap(); await cho(500); const q3 = await xem(); dung('đang phát lại: » về nến đang phát', gan(q3.den, (Date.UTC(2025, 5, 10) - Date.UTC(2024, 0, 1)) / 864e5 + 6, .1) && gan(q3.rong, q0.rong, q0.rong * .035), q3.den); await p.tap('#rExit'); await cho(400);
@@ -858,7 +796,7 @@ async function traLoi(C, cua, route) {
       const cat = await p.evaluate(async () => { for (let i = 0; i < 40; i++) { const k = await caches.open((await caches.keys()).find(x => /^trading-\d/.test(x)) || 'x'), n = (await k.keys()).map(r => r.url.split('/').pop()); if (n.includes('btc-maskable-512.png') && n.includes('btc-32.png')) return n.filter(x => /png$/.test(x)).length; await new Promise(r => setTimeout(r, 200)); } return 0; }); dung('biểu tượng mới cất sẵn trong máy, mở lúc mất mạng vẫn có', cat === 6, cat);
       sach('nhóm 13, biểu tượng', p); await c.close();
     };
-    await Promise.all([chinh(), khung(), toi(), laptop(), hinh()]);
+    await phan(13, { chinh, khung, toi, laptop, hinh });
   };
 
   /* 14. từ bản 1.9: chọn ngày trên lịch thì biểu đồ chạy tới nến của ngày đó; đường MACD vẽ thêm trên các cột */
@@ -910,7 +848,7 @@ async function traLoi(C, cua, route) {
     // nút, bảng lịch
     const bang = async () => {
       const { C, c, p, lich, moThang, o1, doi } = await mo(), kq = [];
-      for (const tf of ['1d', '1h', '25m', '5m']) {
+      for (const tf of ['1d', '1w', '1M']) {
         if (tf !== '1d') await doi(tf);
         for (const w of [340, 360, 384, 412]) { await p.setViewportSize({ width: w, height: 832 }); await cho(200); const x = await p.evaluate(() => { const b = [...document.querySelectorAll('.bot .tb')].filter(e => e.offsetParent && !e.closest('.kh')), kh = document.querySelector('.kh'), o = [kh, ...b].map(e => e.getBoundingClientRect()), n = document.querySelector('#bNgay').getBoundingClientRect(); return o.every((r, i) => !i || r.left >= o[i - 1].right - .5) && o[o.length - 1].right <= innerWidth && n.width >= 28 && n.height >= 24 && (innerWidth < 360 || kh.scrollWidth <= kh.clientWidth); }); if (!x) kq.push(tf + ' ' + w); }
       }
@@ -974,15 +912,7 @@ async function traLoi(C, cua, route) {
       await lich(); const nam = await p.evaluate(() => [...nNam.options].map(o => o.value)[0]); await p.keyboard.press('Escape'); await chon(2024, 11, 10); i = 10; dung('khung tháng: cũng chỉ chọn được từ 2024, tới đúng nến tháng', nam === '2024' && (await nhan(0)) === T0 && (await nhan(i)) === ng(2024, 11, 1) && (await vach(i)) === '3 nhãn', nam);
       await doi('1d'); v = await xem(); dung('từ khung tháng qua khung ngày: đứng ở đúng ngày đã chọn', gan(v.giua, chi(ng(2024, 11, 10)), .6) && (await vach(chi(ng(2024, 11, 10)))) === '3 nhãn'); await bam('#bAuto'); await cho(400);
       const d0 = await xem(); await chon(2025, 8, 14); await doi('1w'); i = (tuan(ng(2025, 8, 14)) - tuan(T0)) / 7 / DAY; v = await xem(); const t1 = gan(v.giua, i, .6) && (await vach(i)) === '3 nhãn'; await doi('1d'); v = await xem(); dung('ngày qua tuần rồi về lại ngày: lúc nào cũng đứng ở ngày đó', t1 && gan(v.giua, chi(ng(2025, 8, 14)), .6) && gan(v.rong, d0.rong, d0.rong * .035) && (await vach(chi(ng(2025, 8, 14)))) === '3 nhãn');
-      await doi('1h'); dung('khung 1 giờ không có ngày đó: về nến mới nhất, có báo', await auto() && (await vach()) === '0' && /120 ngày gần đây, không có ngày đã chọn/.test(await p.locator('#hint').innerText()), await p.locator('#hint').innerText());
-      // khung nhỏ: nến đầu tiên của ngày, giờ Việt Nam, nằm bên trái
-      for (const [tf, lui, gio] of [['1h', 30, 0], ['25m', 6, 300], ['5m', 4, 0]]) {
-        await doi(tf); const g = nay - lui * DAY, q = new Date(g * 1000); await chon(q.getUTCFullYear(), q.getUTCMonth() + 1, q.getUTCDate()); v = await xem(); const j = await p.evaluate(g => __bd.panes()[0].getSeries().find(s => s.seriesType() === 'Candlestick').data().findIndex(b => b.time >= g), g);
-        dung(`khung ${tf}: tới nến đầu tiên của ngày đó, giờ Việt Nam, còn chỗ cho các nến trong ngày`, (await nhan(j)) === g + gio && gan((j - v.tu) / (v.den - v.tu), .2, .02) && (await vach(j)) === '3 nhãn', new Date((await nhan(j)) * 1000).toISOString().slice(0, 16)); if (tf === '5m') await chup(p, '64-khung-5p');
-        await lich(); await bam('#nNay'); await cho(500); if (!(await auto()) || (await vach()) !== '0') dung(`khung ${tf}: Hôm nay về nến mới nhất`, false);
-      }
-      const dauK = await p.evaluate(() => __bd.panes()[0].getSeries().find(s => s.seriesType() === 'Candlestick').data()[0].time), qd = new Date(ngay(dauK) * 1000); await chon(qd.getUTCFullYear(), qd.getUTCMonth() + 1, qd.getUTCDate()); dung('khung 5p: chọn đúng ngày của nến đầu tiên', (await vach(0)) === '3 nhãn' && (await p.getAttribute('[data-tf="5m"]', 'aria-pressed')) === 'true');
-      await chon(2026, 3, 5); v = await xem(); dung('khung 5p mà chọn ngày xa: tự qua khung ngày, có báo, đúng ngày ở giữa', (await p.getAttribute('[data-tf="1d"]', 'aria-pressed')) === 'true' && gan(v.giua, chi(ng(2026, 3, 5)), .6) && gan(v.den - v.tu, d0.den - d0.tu, .5) && (await vach(chi(ng(2026, 3, 5)))) === '3 nhãn' && /10 ngày gần đây, nên đã qua khung ngày/.test(await p.locator('#hint').innerText()), await p.locator('#hint').innerText());
+      await chon(2026, 3, 5);
       // hai mã riêng nhau
       await p.tap('[data-sym=xau]'); await cho(1200); const x1 = await vach(), x2 = await auto(); await chon(2024, 10, 30); const x3 = await dong(ng(2024, 10, 30), 'XAUUSDT') && (await vach(chi(ng(2024, 10, 30)))) === '3 nhãn'; await p.tap('[data-sym=btc]'); await cho(900); v = await xem(); dung('vàng có ngày riêng, về lại BTC thì vẫn ở ngày của BTC', x1 === '0' && x2 && x3 && gan(v.giua, chi(ng(2026, 3, 5)), 1) && (await vach(chi(ng(2026, 3, 5)))) === '3 nhãn', [x1, x2, x3].join(' '));
       // ẩn toàn bộ, xoay ngang, xoay dọc lại
@@ -1031,17 +961,16 @@ async function traLoi(C, cua, route) {
       // nam châm bám vào đường
       await bam('#bMag'); await bam('[data-tool=arrow]'); const kq = await p.evaluate(() => { const L = __bd.panes()[1].getSeries().find(s => s.seriesType() === 'Line'), r = __bd.panes()[1].getHTMLElement().getBoundingClientRect(), d = L.data(), H = __bd.panes()[1].getSeries().find(s => s.seriesType() === 'Histogram').data(); let i = d.length - 8; while (Math.abs(L.priceToCoordinate(d[i].value) - L.priceToCoordinate(H[i].value)) < 14 || Math.abs(L.priceToCoordinate(d[i].value) - L.priceToCoordinate(0)) < 14) i--; return { x: r.left + __bd.timeScale().logicalToCoordinate(i), y: r.top + L.priceToCoordinate(d[i].value), v: d[i].value }; }), keo = await keoVoi(c, p); await keo(kq.x, kq.y + 3, kq.x - 50, kq.y + 20); const h = await p.evaluate(() => JSON.parse(localStorage.getItem('btcusdt-binance-chart:v1:draw')).items[0]); dung('nam châm bám vào đường MACD', h && h.pane === 'm' && gan(h.a.p, kq.v, 1e-6), h && [h.a.p, kq.v].join(' ')); await bam('#bUndo'); await bam('#bMag');
       // bảng Thông số, bộ nhanh, vàng riêng, mở lại, khôi phục
-      await bam('#bSet'); await cho(250); const tich = await p.isChecked('#pSet [data-c=ml]'); await p.tap('#pSet [data-c=f]'); await cho(300); const co2 = (await o(1)).co && (await o(2)).co; await p.tap('#pSet [data-g=macd] summary'); await cho(150); const gs = await p.locator('#pSet [data-g=macd] .gs').innerText(); dung('bảng Thông số: có ô tích, mỗi bộ MACD có đường riêng, dòng tóm tắt ghi đủ', tich && co2 && gs === '12 26 9, 8 17 9, đường MACD', gs); await p.tap('#pSet [data-g=macd] summary'); await cho(150); await p.tap('#pSet [data-c=f]'); await cho(200); await p.tap('#pClose');
+      await bam('#bSet'); await cho(250); const tich = await p.isChecked('#pSet [data-c=ml]'); await p.tap('#pSet [data-g=macd] summary'); await cho(150); const gs = await p.locator('#pSet [data-g=macd] .gs').innerText(); dung('bảng Thông số: có ô tích, dòng tóm tắt ghi đủ', tich && gs === '12 26 9, đường MACD', gs); await p.tap('#pSet [data-g=macd] summary'); await cho(150); await p.tap('#pClose');
       await p.tap('[data-sym=xau]'); await cho(1100); const vg = (await o(1)).co; await p.tap('[data-sym=btc]'); await cho(700); await p.reload(); await xong(p); await cho(500); dung('chỉ bật bên BTC, vàng không đổi; mở lại app vẫn nhớ', !vg && (await o(1)).co && (await dangBat(p)) === 'atr dots e13 imp m ml pk rsi tp', await dangBat(p));
       const hai = []; await p.setViewportSize({ width: 360, height: 780 }); await cho(400);
-      for (const tf of ['1M', '1w', '1d', '1h', '5m']) { await doi(tf); if (!(await o(1)).co) dung('khung ' + tf + ': vẫn có đường', false); const h = await p.evaluate(() => document.querySelectorAll('.lg')[1].offsetHeight); if (h >= 20) hai.push(tf + ': ' + await ct(1) + ' cao ' + h); }
+      for (const tf of ['1M', '1w', '1d']) { await doi(tf); if (!(await o(1)).co) dung('khung ' + tf + ': vẫn có đường', false); const h = await p.evaluate(() => document.querySelectorAll('.lg')[1].offsetHeight); if (h >= 20) hai.push(tf + ': ' + await ct(1) + ' cao ' + h); }
       dung('máy hẹp 360px: khung nào chú thích MACD cũng vừa một dòng', !hai.length, hai.join('; ') || undefined); await p.setViewportSize({ width: 384, height: 832 }); await cho(400); await doi('1d');
       await p.tap('#bReplay'); await cho(200); await p.evaluate(() => { document.querySelector('#rDate').value = '2025-06-10'; }); await p.tap('#rGo'); await cho(400); const n = () => p.evaluate(() => __bd.panes()[1].getSeries().map(s => s.data().length).join(' ')), n1 = await n(); await p.tap('#rFwd'); await cho(200); const n2 = await n(); await p.tap('#rBack'); await p.tap('#rBack'); await cho(200); const n3 = await n(); await p.tap('#rExit'); await cho(300); const N = chi(ng(2025, 6, 10)) + 1; dung('phát lại: đường cũng ẩn phần sau, tiến lùi theo nến', n1 === `${N} ${N}` && n2 === `${N + 1} ${N + 1}` && n3 === `${N - 1} ${N - 1}`, [n1, n2, n3].join(' | '));
-      await bam('#bSet'); await cho(200); await p.tap('#pReset'); await cho(300); await p.tap('#pClose'); dung('Khôi phục mặc định: đường MACD tắt', !(await o(1)).co && (await dangBat(p)) === MAC); await chiBao(p, 'm'); await chiBao(p, 'ml'); await cho(200); dung('đang ẩn MACD mà bật Đường MACD: ô MACD trung bình hiện lại luôn', (await dangBat(p)) === 'atr dots e13 imp m ml pk rsi tp' && (await o(1)).co, await dangBat(p));
+      await bam('#bSet'); await cho(200); await p.tap('#pReset'); await cho(300); await p.tap('#pClose'); dung('Khôi phục mặc định: đường MACD tắt', !(await o(1)).co && (await dangBat(p)) === MAC); await chiBao(p, 'm'); await chiBao(p, 'ml'); await cho(200); dung('đang ẩn MACD mà bật Đường MACD: ô MACD hiện lại luôn', (await dangBat(p)) === 'atr dots e13 imp m ml pk rsi tp' && (await o(1)).co, await dangBat(p));
       sach('nhóm 14, đường MACD', p); await c.close();
     };
-    const nhom = { bang, chay, khung, dem, laptop, duong };
-    await Promise.all(Object.keys(nhom).filter(k => !process.env.PHAN || process.env.PHAN.split(',').includes(k)).map(k => nhom[k]().catch(e => dung('nhóm 14, ' + k + ' chạy hết', false, e.message.split('\n')[0]))));
+    await phan(14, { bang, chay, khung, dem, laptop, duong });
   };
 
   /* 15. từ bản 2.0: lệnh phân kỳ MACD tự đánh dấu ở BTC khung ngày (luật thầy chốt 29/12/2026), so với các lệnh đã đo bằng bộ tính riêng (sổ tay 11) */
@@ -1060,8 +989,8 @@ async function traLoi(C, cua, route) {
       ['2026-09-28', -1, 83461, 87963, '2026-11-08', [[78330, '2026-10-29'], [76043, '2026-11-04'], [73755, '2026-11-08']], '9,2']];
     const nm = (d, nam) => { const [a, b, g] = d.split('-').map(Number); return `${g}/${b}` + (nam ? '/' + a : ''); }, sg = so => new Intl.NumberFormat('vi-VN').format(so);
     // bảng ATR lúc đang giữ lệnh e, tính tới ngày d; lúc không giữ lệnh
-    const bangLenh = (e, d) => `ATR TP ${e[1] > 0 ? 'mua' : 'bán'} ${nm(e[0])} | ` + e[5].map((m, i) => `${e[1] > 0 ? '+' : '−'}${i + 1} ${sg(m[0])} ` + (m[1] && m[1] <= d ? '✓ mờ' : [20, 50, 30][i] + '%')).join(' | ');
-    const KENH = kenhDo(rows), bangKenh = d => { const [e, a] = KENH[rows.findIndex(r => r[0] === giay(d))]; return 'ATR TP mua TP bán | ' + [1, 2, 3].map(k => `±${k} ${sg(Math.round(e + k * a))} ${sg(Math.round(e - k * a))}`).join(' | '); };
+    const bangLenh = (e, d) => `ATR TP ${e[1] > 0 ? 'B' : 'S'} ${nm(e[0])} | ` + e[5].map((m, i) => `${e[1] > 0 ? '+' : '−'}${i + 1} ${sg(m[0])} ` + (m[1] && m[1] <= d ? '✓ mờ' : [20, 50, 30][i] + '%')).join(' | ');
+    const KENH = kenhDo(rows), bangKenh = d => { const [e, a] = KENH[rows.findIndex(r => r[0] === giay(d))]; return 'ATR TP B TP S | ' + [1, 2, 3].map(k => `±${k} ${sg(Math.round(e + k * a))} ${sg(Math.round(e - k * a))}`).join(' | '); };
     const ke = ([d, ch, E, S, x, tp, loi]) => `${ch > 0 ? 'Mua' : 'Bán'} ${nm(d, 1)} ở ${sg(E)}, SL ${sg(S)}. ${tp.filter(m => m[1]).map((m, i) => `TP${i + 1} ${nm(m[1])} ở ${sg(m[0])}`).join(', ')}.${tp[2][1] ? '' : ` Phần còn lại về giá vào ${nm(x)}.`} Cả lệnh lời ${loi}%.`;   // câu app kể khi bấm vào nhãn
     const mo = async (o = {}, { kho = {}, now = 0, thay = {} } = {}) => {
       const C = choGia(); C.thay = Object.fromEntries(Object.entries(thay).map(([d, r]) => [giay(d), [giay(d), ...r]])); if (now) C.now = now;
@@ -1079,15 +1008,15 @@ async function traLoi(C, cua, route) {
       await p.goto(URL0); await xong(p); await cho(700);
       const doi = async tf => { await bam(`[data-tf="${tf}"]`); await cho1(p, t => document.querySelector(`[data-tf="${t}"]`).getAttribute('aria-pressed') === 'true' && document.querySelector('#load').hidden, tf, 12000); await cho(600); };
       const dong = () => p.evaluate(() => { const r = [...document.querySelectorAll('.lg .lr')].find(x => x.firstChild.textContent === 'Lệnh'); return r && r.offsetHeight ? [...r.children].slice(2).map(x => x.innerText.replace(/\s+/g, ' ').trim()).filter(Boolean).join(' | ') || 'mờ' : ''; });   // chữ đang thấy ở dòng Lệnh
-      // các nhãn MUA, BÁN đang vẽ, dò trên ảnh chụp ô giá: mảng màu đặc dài từ 24 điểm trở lên; nhat: nhãn nhạt của nến chưa đóng. Trả về giữa nhãn, tính từ góc ô giá
+      // các nhãn B, S đang vẽ, dò trên ảnh chụp ô giá: mảng màu đặc dài từ 17 điểm trở lên (nhãn rộng chừng 20); nhat: nhãn nhạt của nến chưa đóng. Trả về giữa nhãn, tính từ góc ô giá
       const nhan = async nhat => { const anh = (await p.locator('#chart').screenshot()).toString('base64'); return p.evaluate(async ([anh, nhat]) => {
         const im = await createImageBitmap(await (await fetch('data:image/png;base64,' + anh)).blob()), cv = new OffscreenCanvas(im.width, im.height), g = cv.getContext('2d'); g.drawImage(im, 0, 0);
         const k = im.width / document.querySelector('#chart').getBoundingClientRect().width, W = Math.round(__bd.timeScale().width() * k), H = Math.round(__bd.paneSize(0).height * k), d = g.getImageData(0, 0, W, H).data, toi = matchMedia('(prefers-color-scheme: dark)').matches, nen = toi ? [19, 23, 34] : [255, 255, 255], out = [];
-        for (const [ten, goc] of [['MUA', toi ? [34, 171, 148] : [8, 153, 129]], ['BÁN', toi ? [247, 82, 95] : [242, 54, 69]]]) {
+        for (const [ten, goc] of [['B', toi ? [34, 171, 148] : [8, 153, 129]], ['S', toi ? [247, 82, 95] : [242, 54, 69]]]) {
           const m = goc.map((v, i) => nhat ? v * .6 + nen[i] * .4 : v), o = [];
           for (let y = 0; y < H; y++) for (let x = 0, dai = 0; x <= W; x++) {
             const q = (y * W + x) * 4; if (x < W && m.every((v, i) => Math.abs(d[q + i] - v) < (nhat ? 16 : 9))) { dai++; continue; }
-            if (dai >= 24 * k) { const X = x - dai / 2, c = o.find(c => Math.abs(c.x - X) < 16 * k && y - c.y1 < 20 * k); if (c) { c.y1 = y; c.x = (c.x * c.n + X) / (c.n + 1); c.n++; } else o.push({ x: X, y0: y, y1: y, n: 1 }); }
+            if (dai >= 17 * k) { const X = x - dai / 2, c = o.find(c => Math.abs(c.x - X) < 16 * k && y - c.y1 < 20 * k); if (c) { c.y1 = y; c.x = (c.x * c.n + X) / (c.n + 1); c.n++; } else o.push({ x: X, y0: y, y1: y, n: 1 }); }
             dai = 0;
           }
           for (const c of o) if (c.y1 - c.y0 > 8 * k) out.push({ ten, x: c.x / k, y: (c.y0 + c.y1) / 2 / k });
@@ -1098,7 +1027,7 @@ async function traLoi(C, cua, route) {
       const soNhan = async (ds, nhat) => {
         const N = await nhan(nhat), W = await p.evaluate(() => __bd.timeScale().width()), kieu = await p.evaluate(() => __bd.panes()[0].getSeries().some(s => s.seriesType() === 'Candlestick'));
         const mong = await p.evaluate(ds => { const s = __bd.panes()[0].getSeries().find(s => s.seriesType() === 'Candlestick') || __bd.panes()[0].getSeries().at(-1); return ds.map(([i, g]) => [__bd.timeScale().logicalToCoordinate(i), s.priceToCoordinate(g)]); }, ds.map(e => { const r = C.thay[giay(e[0])] || hang(e[0]); return [chi(e[0]), kieu ? e[1] > 0 ? r[3] : r[2] : r[4]]; }));
-        const M = ds.map((e, i) => ({ ten: e[1] > 0 ? 'MUA' : 'BÁN', x: mong[i][0], y: mong[i][1] + e[1] * 18.5 })), trong = M.filter(m => m.x >= 0 && m.x <= W), sai = trong.filter(m => !N.some(n => n.ten === m.ten && gan(n.x, m.x, m.x < 25 || m.x > W - 25 ? 26 : 2.5) && gan(n.y, m.y, 3))), thua = N.filter(n => !M.some(m => m.ten === n.ten && gan(n.x, m.x, 45)));
+        const M = ds.map((e, i) => ({ ten: e[1] > 0 ? 'B' : 'S', x: mong[i][0], y: mong[i][1] + e[1] * 18.5 })), trong = M.filter(m => m.x >= 0 && m.x <= W), sai = trong.filter(m => !N.some(n => n.ten === m.ten && gan(n.x, m.x, m.x < 25 || m.x > W - 25 ? 26 : 2.5) && gan(n.y, m.y, 3))), thua = N.filter(n => !M.some(m => m.ten === n.ten && gan(n.x, m.x, 45)));
         return { ok: !sai.length && !thua.length && N.length >= trong.length, thay: N.length, phai: trong.length, sai: [...sai.map(m => 'thiếu ' + m.ten + ' ' + m.x.toFixed(0) + ',' + m.y.toFixed(0)), ...thua.map(m => 'thừa ' + m.ten + ' ' + m.x.toFixed(0) + ',' + m.y.toFixed(0))].join(' ') }; };
       // từ bản 2.2: không còn số 1, 2, 3, chữ hòa vốn trên hình; đường phân kỳ chỉ có một màu. Trả về các chữ còn sót và các màu đã vẽ
       const veGi = () => p.evaluate(() => [['1', '2', '3', 'hòa vốn'].filter(t => __chu.has(t)).join(' '), [...__dut].join(' ')].join(';'));
@@ -1114,7 +1043,7 @@ async function traLoi(C, cua, route) {
     // laptop, sáng rồi tối: tám lệnh đúng chỗ, chấm TP, dòng Lệnh, bấm nhãn, khung khác, vàng
     const laptop = async () => {
       const { c, p, bam, doi, dong, soNhan, nhan, veGi, vetCam } = await mo(LAP); let q = await soNhan(DO); dung('laptop lúc mở app: nhãn đúng nến, đúng phía', q.ok && q.phai >= 1, JSON.stringify(q));
-      dung('laptop: dòng Lệnh ghi chưa có chỗ, và lệnh gần nhất', (await dong()) === 'chưa có chỗ đủ luật · gần nhất: bán 28/9/2026, lời 9,2%', await dong());
+      dung('laptop: dòng Lệnh ghi chưa có chỗ, và lệnh gần nhất', (await dong()) === 'chưa có chỗ đủ luật · gần nhất: S 28/9/2026, lời 9,2%', await dong());
       await bam('[data-range="all"]'); await cho(500); q = await soNhan(DO); await chup(p, '70-laptop-tat-ca'); dung('Tất cả: đủ tám nhãn từ 2024, khớp các lệnh đã đo, không thừa cái nào', q.ok && q.thay === 8, JSON.stringify(q));
       const vg = await veGi(); await bam('[data-range="6m"]'); await cho(500); const vt = [await vetCam(0, ['2026-08-27', hang('2026-08-27')[4]], ['2026-09-21', hang('2026-09-21')[4]]), await vetCam(1, ['2026-08-24', 1671], ['2026-09-22', 602])]; await chup(p, '70-laptop-duong-cam'); await bam('[data-range="all"]'); await cho(400);
       dung('trên hình không còn số 1, 2, 3, không còn chữ hòa vốn; đường phân kỳ của lệnh mua lẫn bán chỉ một màu cam', vg === ';#f57c00', vg); dung('đường màu cam nối đúng hai đỉnh ở ô giá và ô MACD', vt.every(v => v > .4 && v < .95), vt.map(v => v.toFixed(2)).join(' '));
@@ -1122,8 +1051,8 @@ async function traLoi(C, cua, route) {
       const R = await p.evaluate(() => { const r = document.querySelector('#chart').getBoundingClientRect(); return [r.left, r.top]; }), ds = await nhan(), loi = [];
       for (const [i, n] of ds.entries()) { await p.mouse.move(R[0] + n.x, R[1] + n.y); await cho(600); /* bấm sát nhau thì thư viện coi là bấm đúp */ const tay = await p.evaluate(() => getComputedStyle(document.querySelector('#chart table')).cursor); await p.mouse.click(R[0] + n.x, R[1] + n.y); await cho(80); const t = await p.locator('#hint').innerText(); if (tay !== 'pointer' || t !== ke(DO[i])) loi.push(tay + ' ' + t); }
       dung('bấm vào từng nhãn: kể đúng ngày vào, giá vào, SL, ngày chạm từng TP, lời bao nhiêu như bộ đo', !loi.length && ds.length === 8, loi.join(' ; ') || undefined); await p.mouse.click(R[0] + 1290, R[1] + 60); await cho(100);
-      const khac = []; for (const tf of ['1w', '1M', '1h']) { await doi(tf); if ((await nhan()).length || (await dong())) khac.push(tf); } await doi('1d'); await bam('[data-sym=xau]'); await cho(1100); const v = (await nhan()).length || await dong(); await bam('#bInd'); await cho(120); const mv = await p.locator('#pInd [data-show=pk]').isVisible(); await p.keyboard.press('Escape'); dung('khung khác và vàng: không có dấu; menu của vàng không có mục này', !khac.length && !v && !mv, [khac, v, mv].join(' '));
-      await bam('#bHelp'); await cho(150); const hd = await p.locator('#helpPk').textContent(), buoc = await p.locator('#pHelp details:first-of-type ol li').allTextContents(); await bam('#hClose'); dung('Hướng dẫn: sáu bước, ghi đúng ba mốc TP, ghi kết quả của BTC dù đang xem vàng', buoc.length === 6 && /TP2 thì dời SL về giá vào/.test(buoc[4]) && /TP1 là đường 1 ATR, chốt 20%; TP2 là đường 2 ATR, chốt 50%; TP3 là đường 3 ATR, chốt 30%/.test(buoc[5]) && /^Tính từ 1\/1\/2024 tới .*: \d+ lệnh đã xong, \d+ lời, \d+ lỗ.*giá cũ/.test(hd), hd); await bam('[data-sym=btc]'); await cho(900);
+      const khac = []; for (const tf of ['1w', '1M']) { await doi(tf); if ((await nhan()).length || (await dong())) khac.push(tf); } await doi('1d'); await bam('[data-sym=xau]'); await cho(1100); const v = (await nhan()).length || await dong(); await bam('#bInd'); await cho(120); const mv = await p.locator('#pInd [data-show=pk]').isVisible(); await p.keyboard.press('Escape'); dung('khung khác và vàng: không có dấu; menu của vàng không có mục này', !khac.length && !v && !mv, [khac, v, mv].join(' '));
+      await bam('#bHelp'); await cho(150); const hd = await p.locator('#helpPk').textContent(), buoc = await p.locator('#pHelp ol li').allTextContents(); await bam('#hClose'); dung('Hướng dẫn: sáu bước, ghi đúng ba mốc TP, ghi kết quả của BTC dù đang xem vàng', buoc.length === 6 && /TP2 thì dời SL về giá vào/.test(buoc[4]) && /20% ở TP1, 50% ở TP2, 30% ở TP3, là đường 1, 2, 3 ATR/.test(buoc[5]) && /^Tính từ 1\/1\/2024 tới .*: \d+ lệnh đã xong, \d+ lời, \d+ lỗ.*giá cũ/.test(hd), hd); await bam('[data-sym=btc]'); await cho(900);
       await bam('[data-range="all"]'); await cho(300); const mat = p.locator('.lg .lr:has-text("Lệnh") .lb').first(); await mat.click(); await cho(300); const n0 = (await nhan()).length, d0 = await dong(); await p.reload(); await xong(p); await cho(500); const n1 = (await nhan()).length; await p.locator('.lg .lr:has-text("Lệnh") .lb').first().click(); await cho(300); dung('bấm con mắt: ẩn hết dấu, còn dòng mờ; mở lại app vẫn nhớ; bấm nữa thì hiện', n0 === 0 && d0 === 'mờ' && n1 === 0 && (await nhan()).length >= 1, [n0, d0, n1].join(' '));
       await p.emulateMedia({ colorScheme: 'dark' }); await cho(700); await bam('[data-range="all"]'); await cho(500); q = await soNhan(DO); await chup(p, '71-laptop-toi'); dung('nền tối: đủ tám nhãn', q.ok && q.thay === 8, JSON.stringify(q)); dung('nền tối: đường phân kỳ cũng màu cam', (await veGi()) === ';#f57c00 #ffa726', await veGi()); sach('nhóm 15, laptop', p); await c.close();
     };
@@ -1135,16 +1064,16 @@ async function traLoi(C, cua, route) {
       const luuVe = () => p.evaluate(() => JSON.parse(localStorage.getItem('btcusdt-binance-chart:v1:draw')).items.map(d => d.id).join()), cao = () => p.locator('.lg').first().evaluate(e => e.getBoundingClientRect().height), hinh = (tu, den) => p.evaluate(([a, b]) => __bd.timeScale().setVisibleLogicalRange({ from: a, to: b }), [tu, den]).then(() => cho(300));
       dung('máy đang dùng bản 1.9 lên: có dấu ngay, các thứ khác như cũ', (await dangBat(p)) === MAC, await dangBat(p)); dung('chưa có lệnh nào đang chờ: màn hẹp không hiện dòng Lệnh, chú thích vẫn trong 5 dòng', (await dong()) === '' && (await cao()) <= 82, await cao());
       const kq = []; for (const r of ['3m', '6m', '1y', '2y', 'all']) { await bam(`[data-range="${r}"]`); await cho(450); const q = await soNhan(DO); if (!q.ok) kq.push(r + ' ' + q.sai); if (r === 'all') { await chup(p, '72-dien-thoai-tat-ca'); if (q.thay !== 8) kq.push('Tất cả chỉ thấy ' + q.thay); } } dung('điện thoại, 3 tháng tới Tất cả: nhãn nào cũng thấy trọn, không khuất dưới chú thích', !kq.length, kq.join(' ; ') || undefined);
-      await chiBao(p, 'vol'); await bam('[data-range="all"]'); await cho(400); let q = await soNhan(DO); await chiBao(p, 'vol'); await cho(300); dung('bật khối lượng, Tất cả: không nhãn nào lạc chỗ', q.thay >= 7 && !/thừa/.test(q.sai), JSON.stringify(q));   // ô thấp: hai nhãn BÁN của 2026 chạm góc nhau nên không đếm nhãn ở đây
+      await chiBao(p, 'vol'); await bam('[data-range="all"]'); await cho(400); let q = await soNhan(DO); await chiBao(p, 'vol'); await cho(300); dung('bật khối lượng, Tất cả: không nhãn nào lạc chỗ', q.thay >= 7 && !/thừa/.test(q.sai), JSON.stringify(q));   // ô thấp: hai nhãn S của 2026 chạm góc nhau nên không đếm nhãn ở đây
       await bam('#bLog'); await cho(400); q = await soNhan(DO); const lg = q.ok && q.thay === 8; await bam('#bLog'); await p.locator('[data-type=line]').tap(); await cho(400); q = await soNhan(DO); await p.locator('[data-type=candle]').tap(); await cho(400); dung('thang log, biểu đồ đường: cũng vậy', lg && q.ok && q.thay === 8, JSON.stringify(q));
-      await bam('[data-range="6m"]'); await cho(400); const n = (await nhan()).find(x => x.ten === 'BÁN'), R = await p.evaluate(() => { const r = document.querySelector('#chart').getBoundingClientRect(); return [r.left, r.top]; }); await p.touchscreen.tap(R[0] + n.x + 8, R[1] + n.y + 6); await cho(200); const t = await p.locator('#hint').innerText(), gon = await p.evaluate(() => { const r = document.querySelector('#hint').getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth; }); await chup(p, '73-bam-nhan'); dung('chạm vào nhãn: kể lại lệnh, chữ nằm gọn trong màn hình', t === ke(DO[7]) && t === 'Bán 28/9/2026 ở 83.461, SL 87.963. TP1 29/10 ở 78.330, TP2 4/11 ở 76.043, TP3 8/11 ở 73.755. Cả lệnh lời 9,2%.' && gon, t);
+      await bam('[data-range="6m"]'); await cho(400); const n = (await nhan()).find(x => x.ten === 'S'), R = await p.evaluate(() => { const r = document.querySelector('#chart').getBoundingClientRect(); return [r.left, r.top]; }); await p.touchscreen.tap(R[0] + n.x + 8, R[1] + n.y + 6); await cho(200); const t = await p.locator('#hint').innerText(), gon = await p.evaluate(() => { const r = document.querySelector('#hint').getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth; }); await chup(p, '73-bam-nhan'); dung('chạm vào nhãn: kể lại lệnh, chữ nằm gọn trong màn hình', t === ke(DO[7]) && t === 'Bán 28/9/2026 ở 83.461, SL 87.963. TP1 29/10 ở 78.330, TP2 4/11 ở 76.043, TP3 8/11 ở 73.755. Cả lệnh lời 9,2%.' && gon, t);
       await cho(7300); const het = await p.locator('#hint').isVisible(); await p.touchscreen.tap(R[0] + 150, R[1] + 330); await cho(150); dung('7 giây sau thì chữ tự mất; chạm chỗ khác thì không hiện gì', !het && !(await p.locator('#hint').isVisible()));
       // hình vẽ nằm trọn trong 2023: không vẽ ra nữa nhưng vẫn còn trong máy; hình của 2024 và đường ngang thì vẫn vẽ
       const cam = (x0, x1) => p.locator('#chart').screenshot().then(b => p.evaluate(async ([anh, x0, x1]) => { const im = await createImageBitmap(await (await fetch('data:image/png;base64,' + anh)).blob()), cv = new OffscreenCanvas(im.width, im.height), g = cv.getContext('2d'); g.drawImage(im, 0, 0); const k = im.width / document.querySelector('#chart').getBoundingClientRect().width, H = Math.round(__bd.paneSize(0).height * k), hang = new Set(), X0 = Math.round(x0 * k), d = g.getImageData(X0, 0, Math.round((x1 - x0) * k), H); for (let i = 0; i < d.data.length; i += 4) if (d.data[i] > 225 && d.data[i + 1] > 90 && d.data[i + 1] < 170 && d.data[i + 2] < 60) hang.add(Math.floor(i / 4 / d.width / k)); return hang.size; }, [b.toString('base64'), x0, x1]));
       await bam('#bAn'); await cho(400); await hinh(-330, 20); const m23 = await cam(5, 200); await hinh(200, 270); const m24 = await cam(5, 250); await bam('#bAn'); await cho(400); dung('mũi tên vẽ ở 2023 không còn vẽ ra (chỉ thấy đường ngang), mũi tên 2024 vẫn thấy', m23 <= 4 && m24 >= 6, m23 + ' ' + m24);
       await chiBao(p, 'pk'); await bam('[data-range="all"]'); await cho(400); const t0 = (await nhan()).length, h0 = await cao(); await chiBao(p, 'pk'); await cho(300); dung('tắt, bật trong menu Chỉ báo; lúc tắt màn hẹp không giữ dòng mờ', t0 === 0 && h0 <= 98 && (await nhan()).length === 8, [t0, h0].join(' ')); dung('hình vẽ cũ còn đủ trong máy, kể cả hình của 2023', (await luuVe()) === 'a1,a2,a3', await luuVe());
-      const N9 = (await nhan()).filter(x => x.ten === 'MUA')[0]; await p.evaluate(g => { const s = __bd.panes()[0].getSeries().find(s => s.seriesType() === 'Candlestick'), o = JSON.parse(localStorage.getItem('btcusdt-binance-chart:v1:draw')); o.items.push({ ...o.items[1], id: 'a4', a: { t: g[0], p: s.coordinateToPrice(g[2]) }, b: { t: g[1], p: s.coordinateToPrice(g[2]) } }); localStorage.setItem('btcusdt-binance-chart:v1:draw', JSON.stringify(o)); }, [giay('2024-07-01'), giay('2025-01-01'), N9.y]);
-      await p.reload(); await xong(p); await cho(600); await bam('[data-range="all"]'); await cho(500); q = await soNhan(DO); const N10 = (await nhan()).filter(x => x.ten === 'MUA')[0]; await p.touchscreen.tap(R[0] + N10.x, R[1] + N10.y); await cho(250); dung('mũi tên vẽ ngang qua nhãn: nhãn nằm trên, bấm vào thì kể lệnh chứ không chọn mũi tên', q.ok && q.thay === 8 && (await p.locator('#hint').innerText()).startsWith('Mua 9/9/2024 ở 57.010') && !(await p.locator('.selbar').isVisible()), JSON.stringify(q));
+      const N9 = (await nhan()).filter(x => x.ten === 'B')[0]; await p.evaluate(g => { const s = __bd.panes()[0].getSeries().find(s => s.seriesType() === 'Candlestick'), o = JSON.parse(localStorage.getItem('btcusdt-binance-chart:v1:draw')); o.items.push({ ...o.items[1], id: 'a4', a: { t: g[0], p: s.coordinateToPrice(g[2]) }, b: { t: g[1], p: s.coordinateToPrice(g[2]) } }); localStorage.setItem('btcusdt-binance-chart:v1:draw', JSON.stringify(o)); }, [giay('2024-07-01'), giay('2025-01-01'), N9.y]);
+      await p.reload(); await xong(p); await cho(600); await bam('[data-range="all"]'); await cho(500); q = await soNhan(DO); const N10 = (await nhan()).filter(x => x.ten === 'B')[0]; await p.touchscreen.tap(R[0] + N10.x, R[1] + N10.y); await cho(250); dung('mũi tên vẽ ngang qua nhãn: nhãn nằm trên, bấm vào thì kể lệnh chứ không chọn mũi tên', q.ok && q.thay === 8 && (await p.locator('#hint').innerText()).startsWith('Mua 9/9/2024 ở 57.010') && !(await p.locator('.selbar').isVisible()), JSON.stringify(q));
       await bam('#bAn'); await cho(500); q = await soNhan(DO); await chup(p, '74-an-toan-bo'); dung('ẩn toàn bộ: vẫn thấy đủ nhãn', q.ok && q.thay === 8, JSON.stringify(q)); await bam('#bAn'); await cho(300);
       await p.setViewportSize({ width: 832, height: 384 }); await cho(900); await bam('[data-range="1y"]'); await cho(500); q = await soNhan(DO); await chup(p, '75-nam-ngang'); dung('điện thoại nằm ngang: nhãn vẫn đúng chỗ', q.ok && q.thay >= 3, JSON.stringify(q)); sach('nhóm 15, điện thoại', p); await c.close();
     };
@@ -1152,10 +1081,10 @@ async function traLoi(C, cua, route) {
     // phát lại: dòng Lệnh, bảng ATR và nhãn ở từng ngày, không lộ nến sau
     const phatLai = async () => {
       const { c, p, bam, dong, soNhan, nhan, phat, veGi } = await mo(), sai = [], keLai = [], saiB = [], MONG = {
-        '2024-01-10': '', '2024-01-11': '▼ Chờ bán | tuần còn xanh lá, chờ thêm 10 nến', '2024-01-12': '▼ Bán 42.789 | SL 46.841', '2024-01-13': '▼ Giữ bán 42.789 | SL 46.841',
-        '2024-01-18': '▼ Chạm TP1, chốt 20% | SL 46.841', '2024-01-22': '▼ Giữ bán 42.789 | SL 46.841', '2024-01-23': '▼ Chạm TP2, chốt 50% | dời SL về 42.789', '2024-01-24': '▼ Giữ bán 42.789 | SL 42.789', '2024-01-28': '▼ Bán về giá vào 42.789 | lời 5,3%', '2024-01-29': '',
-        '2024-09-08': '▲ Chờ mua | tuần còn đỏ, chờ thêm 10 nến', '2024-09-09': '▲ Mua 57.010 | SL 51.655', '2024-09-27': '▲ Chạm TP3, xong lệnh mua | lời 12,1%', '2025-01-13': '▼ Chạm TP2, chốt 50% | dời SL về 100.181', '2025-05-20': '▼ Chờ bán | tuần còn xanh lá, chờ thêm 9 nến', '2025-05-29': '▼ Thôi chờ bán | tuần còn xanh lá, đã đủ 10 nến', '2025-05-30': '',
-        '2026-07-03': '▲ Chờ mua | tuần còn đỏ, chờ thêm 6 nến', '2026-07-04': '▲ Mua 63.115 | SL 58.600', '2026-08-19': '▲ Chạm TP3, xong lệnh mua | lời 7,2%', '2026-09-27': '▼ Chờ bán | tuần còn xanh lá, chờ thêm 6 nến', '2026-09-28': '▼ Bán 83.461 | SL 87.963', '2026-10-29': '▼ Chạm TP1, chốt 20% | SL 87.963', '2026-11-08': '▼ Chạm TP3, xong lệnh bán | lời 9,2%' };
+        '2024-01-10': '', '2024-01-11': '▼ Chờ S | tuần còn xanh lá, chờ thêm 10 nến', '2024-01-12': '▼ S 42.789 | SL 46.841', '2024-01-13': '▼ Giữ S 42.789 | SL 46.841',
+        '2024-01-18': '▼ Chạm TP1, chốt 20% | SL 46.841', '2024-01-22': '▼ Giữ S 42.789 | SL 46.841', '2024-01-23': '▼ Chạm TP2, chốt 50% | dời SL về 42.789', '2024-01-24': '▼ Giữ S 42.789 | SL 42.789', '2024-01-28': '▼ S về giá vào 42.789 | lời 5,3%', '2024-01-29': '',
+        '2024-09-08': '▲ Chờ B | tuần còn đỏ, chờ thêm 10 nến', '2024-09-09': '▲ B 57.010 | SL 51.655', '2024-09-27': '▲ Chạm TP3, xong lệnh B | lời 12,1%', '2025-01-13': '▼ Chạm TP2, chốt 50% | dời SL về 100.181', '2025-05-20': '▼ Chờ S | tuần còn xanh lá, chờ thêm 9 nến', '2025-05-29': '▼ Thôi chờ S | tuần còn xanh lá, đã đủ 10 nến', '2025-05-30': '',
+        '2026-07-03': '▲ Chờ B | tuần còn đỏ, chờ thêm 6 nến', '2026-07-04': '▲ B 63.115 | SL 58.600', '2026-08-19': '▲ Chạm TP3, xong lệnh B | lời 7,2%', '2026-09-27': '▼ Chờ S | tuần còn xanh lá, chờ thêm 6 nến', '2026-09-28': '▼ S 83.461 | SL 87.963', '2026-10-29': '▼ Chạm TP1, chốt 20% | SL 87.963', '2026-11-08': '▼ Chạm TP3, xong lệnh S | lời 9,2%' };
       for (const d in MONG) { await phat(d); const t = await dong(), h = await p.evaluate(() => document.querySelector('.lg').offsetHeight), q = await soNhan(DO.filter(e => e[0] <= d)); if (t !== MONG[d] || !q.ok || h > 114) sai.push([d, t, h, q.sai].join(' ')); if (d === '2024-09-09') await chup(p, '76-phat-lai');
         const e = DO.find(e => e[0] <= d && d <= e[4]), b = await bangATR(p), mb = e ? bangLenh(e, d) : bangKenh(d); if (b !== mb) saiB.push(`${d}: ${b} (đúng ra ${mb})`);
         if (d === '2024-01-22' || d === '2024-01-24') { const n = (await nhan())[0], R = await p.evaluate(() => { const r = document.querySelector('#chart').getBoundingClientRect(); return [r.left, r.top]; }); await p.touchscreen.tap(R[0] + n.x, R[1] + n.y); await cho(150); keLai.push(await p.locator('#hint').innerText()); } }
@@ -1164,7 +1093,7 @@ async function traLoi(C, cua, route) {
       dung('bảng ATR ở 24 ngày đó: đang giữ lệnh thì ghi đúng ba giá TP đã lấy ở nến vào lệnh, mốc chạm rồi có ✓ và mờ; không giữ lệnh thì ghi ±1, ±2, ±3 ATR của nến đang phát', !saiB.length && Object.keys(MONG).length === 24, saiB.join(' ; ') || undefined);
       dung('phát lại: trên hình không có số 1, 2, 3, không có chữ hòa vốn', (await veGi()) === ';#f57c00', await veGi());
       // tắt bảng ATR: các mốc TP còn chờ về lại ở dòng Lệnh
-      await chiBao(p, 'tp'); const cu = []; for (const [d, t] of [['2024-01-12', '▼ Bán 42.789 | SL 46.841 | TP1 41.323 TP2 38.846 TP3 36.369'], ['2024-01-18', '▼ Chạm TP1, chốt 20% | SL 46.841 | TP2 38.846 TP3 36.369'], ['2024-01-23', '▼ Chạm TP2, chốt 50% | dời SL về 42.789 | TP3 36.369'], ['2024-01-28', '▼ Bán về giá vào 42.789 | lời 5,3%']]) { await phat(d); const x = await dong(); if (x !== t || await bangATR(p)) cu.push(d + ' ' + x); }
+      await chiBao(p, 'tp'); const cu = []; for (const [d, t] of [['2024-01-12', '▼ S 42.789 | SL 46.841 | TP1 41.323 TP2 38.846 TP3 36.369'], ['2024-01-18', '▼ Chạm TP1, chốt 20% | SL 46.841 | TP2 38.846 TP3 36.369'], ['2024-01-23', '▼ Chạm TP2, chốt 50% | dời SL về 42.789 | TP3 36.369'], ['2024-01-28', '▼ S về giá vào 42.789 | lời 5,3%']]) { await phat(d); const x = await dong(); if (x !== t || await bangATR(p)) cu.push(d + ' ' + x); }
       dung('tắt bảng ATR: các mốc TP còn chờ ghi lại ở dòng Lệnh', !cu.length, cu.join(' ; ') || undefined); await bam('#rExit'); await cho(300); sach('nhóm 15, phát lại', p); await c.close();
     };
 
@@ -1172,27 +1101,26 @@ async function traLoi(C, cua, route) {
     const chay = async () => {
       const r9 = hang('2025-04-09').slice(1), LA = { ...LAP }, L9 = [['2025-04-09', 1]];
       { const { C, c, p, dong, soNhan, nhan } = await mo(LA, { now: giay('2025-04-09T12:00:00Z') }); let q = await soNhan(DO.slice(0, 3)), n = await nhan(true), t = await dong(); await chup(p, '77-nen-dang-chay'); const X = await p.evaluate(i => __bd.timeScale().logicalToCoordinate(i), chi('2025-04-09'));
-        dung('nến hôm nay đủ luật mà chưa đóng: nhãn nhạt MUA?, dòng Lệnh ghi còn chờ đóng nến', q.ok && n.length === 1 && n[0].ten === 'MUA' && gan(n[0].x, X, 3) && t === '▲ Mua nếu đóng nến như lúc này | SL 74.449', JSON.stringify([q, n, t]));
+        dung('nến hôm nay đủ luật mà chưa đóng: nhãn nhạt B?, dòng Lệnh ghi còn chờ đóng nến', q.ok && n.length === 1 && n[0].ten === 'B' && gan(n[0].x, X, 3) && t === '▲ B nếu đóng nến như lúc này | SL 74.449', JSON.stringify([q, n, t]));
         C.thay[giay('2025-04-09')] = [giay('2025-04-09'), r9[0], r9[1], r9[2], 75000, 1]; await cho(4200); n = await nhan(true); t = await dong(); dung('giá rớt lại, cột dài ra: nhãn mất ngay', !n.length && /^chưa có chỗ đủ luật/.test(t), t);
         C.thay[giay('2025-04-09')] = [giay('2025-04-09'), ...r9]; await cho(4200); dung('giá lên lại: nhãn hiện lại', (await nhan(true)).length === 1); sach('nhóm 15, nến đang chạy', p); await c.close(); }
-      { const { c, p, dong, soNhan } = await mo(LA, { now: giay('2025-04-10T00:05:00Z'), thay: { '2025-04-10': [82588, 82700, 82400, 82500, 5] } }), q = await soNhan(DO.slice(0, 4)), t = await dong(); dung('7 giờ 5 sáng, nến vừa đóng: nhãn đậm, đang giữ lệnh, có SL và ba mốc TP', q.ok && t === '▲ Giữ mua 82.588 | SL 74.449' && (await bangATR(p)) === 'ATR TP mua 9/4 | +1 87.618 20% | +2 91.856 50% | +3 96.094 30%', JSON.stringify([q, t, await bangATR(p)])); await p.close(); await c.close(); }
-      const xau = async (ten, nen, mongT) => { const { c, p, dong, soNhan, mau, toa } = await mo(LA, { now: giay('2025-04-11T06:00:00Z'), thay: { '2025-04-10': nen, '2025-04-11': [nen[3], nen[3] + 300, nen[3] - 300, nen[3], 5] } }), q = await soNhan(DO.slice(0, 4)); await p.mouse.move(900, 300); const [x] = await toa('2025-04-10', nen[2]), y = (await toa('2025-04-09', r9[2]))[1] + 18.5 + 9.5, R = await p.evaluate(() => { const r = document.querySelector('#chart').getBoundingClientRect(); return [r.left, r.top]; }); const [m] = await mau([x], [y + 7]); await p.mouse.move(R[0] + x, R[1] + 300); await cho(150); const t = await dong(); await p.mouse.move(700, 15); await cho(150); const t2 = await dong(); await chup(p, '78-cham-sl'); dung(ten, q.ok && t === mongT && [242, 54, 69].every((v, i) => Math.abs(v - m[i]) < 14) && t2.includes('gần nhất: mua 9/4/2025, lỗ'), [t, t2, m.join(), q.sai].join(' ; ')); await c.close(); };
-      await Promise.all([xau('hôm sau giá quét SL: chấm SL đỏ, ghi lỗ', [82588, 83000, 74000, 75000, 1000], '▲ Mua chạm SL 74.449 | lỗ 9,9%'), xau('mở cửa đã thủng SL: tính ra ở giá mở cửa', [73000, 73500, 71000, 72000, 1000], '▲ Mua chạm SL 73.000 | lỗ 11,6%')]);
+      { const { c, p, dong, soNhan } = await mo(LA, { now: giay('2025-04-10T00:05:00Z'), thay: { '2025-04-10': [82588, 82700, 82400, 82500, 5] } }), q = await soNhan(DO.slice(0, 4)), t = await dong(); dung('7 giờ 5 sáng, nến vừa đóng: nhãn đậm, đang giữ lệnh, có SL và ba mốc TP', q.ok && t === '▲ Giữ B 82.588 | SL 74.449' && (await bangATR(p)) === 'ATR TP B 9/4 | +1 87.618 20% | +2 91.856 50% | +3 96.094 30%', JSON.stringify([q, t, await bangATR(p)])); await p.close(); await c.close(); }
+      const xau = async (ten, nen, mongT) => { const { c, p, dong, soNhan, mau, toa } = await mo(LA, { now: giay('2025-04-11T06:00:00Z'), thay: { '2025-04-10': nen, '2025-04-11': [nen[3], nen[3] + 300, nen[3] - 300, nen[3], 5] } }), q = await soNhan(DO.slice(0, 4)); await p.mouse.move(900, 300); const [x] = await toa('2025-04-10', nen[2]), y = (await toa('2025-04-09', r9[2]))[1] + 18.5 + 9.5, R = await p.evaluate(() => { const r = document.querySelector('#chart').getBoundingClientRect(); return [r.left, r.top]; }); const [m] = await mau([x], [y + 7]); await p.mouse.move(R[0] + x, R[1] + 300); await cho(150); const t = await dong(); await p.mouse.move(700, 15); await cho(150); const t2 = await dong(); await chup(p, '78-cham-sl'); dung(ten, q.ok && t === mongT && [242, 54, 69].every((v, i) => Math.abs(v - m[i]) < 14) && t2.includes('gần nhất: B 9/4/2025, lỗ'), [t, t2, m.join(), q.sai].join(' ; ')); await c.close(); };
+      await Promise.all([xau('hôm sau giá quét SL: chấm SL đỏ, ghi lỗ', [82588, 83000, 74000, 75000, 1000], '▲ B chạm SL 74.449 | lỗ 9,9%'), xau('mở cửa đã thủng SL: tính ra ở giá mở cửa', [73000, 73500, 71000, 72000, 1000], '▲ B chạm SL 73.000 | lỗ 11,6%')]);
       // giá chạm TP rồi mới quay đầu (nến đặt ra): e là lệnh thật ở DO, n1 n2 là hai nến sau ngày vào, tp là ngày chạm từng mốc, xong là lệnh xong ở nến thứ mấy; chữ ở dòng Lệnh của hai nến đó
       const quay = async (ten, i, n1, n2, tp, xong2, t1, t2) => {
         const e = DO[i], sau = k => new Date((giay(e[0]) + k * DAY) * 1000).toISOString().slice(0, 10), sai = [], { c, p, dong, soNhan, toa, veGi } = await mo(LA, { now: giay(e[0]) + 3.25 * DAY, thay: { [sau(1)]: n1, [sau(2)]: n2, [sau(3)]: [n2[3], n2[3] + 300, n2[3] - 300, n2[3], 5] } }), E = [...e.slice(0, 5), e[5].map((m, k) => [m[0], tp[k] && sau(tp[k])])];
         const q = await soNhan(DO.slice(0, i + 1)), R = await p.evaluate(() => { const r = document.querySelector('#chart').getBoundingClientRect(); return [r.left, r.top]; }); if (!q.ok) sai.push(q.sai); await chup(p, '80-quay-dau-' + ten.length);
-        for (const [k, t] of [[1, t1], [2, t2]]) { const [x] = await toa(sau(k), e[2]); await p.mouse.move(R[0] + x, R[1] + 300); await cho(150); const d = await dong(), b = await bangATR(p); if (d !== t) sai.push(d); if (k <= xong2 ? b !== bangLenh(E, sau(k)) : !b.startsWith('ATR TP mua TP bán | ±1 ')) sai.push(b); }
+        for (const [k, t] of [[1, t1], [2, t2]]) { const [x] = await toa(sau(k), e[2]); await p.mouse.move(R[0] + x, R[1] + 300); await cho(150); const d = await dong(), b = await bangATR(p); if (d !== t) sai.push(d); if (k <= xong2 ? b !== bangLenh(E, sau(k)) : !b.startsWith('ATR TP B TP S | ±1 ')) sai.push(b); }
         if ((await veGi()) !== ';#f57c00') sai.push(await veGi()); dung(ten, !sai.length, sai.join(' ; ') || undefined); sach('nhóm 15, quay đầu', p); await c.close(); };
       await Promise.all([
-        quay('chạm TP1 rồi chạm SL: trừ phần đã chốt ra, bảng có một dấu ✓', 3, [82588, 88000, 82000, 87000, 1000], [87000, 87500, 74000, 75000, 1000], [1], 2, '▲ Chạm TP1, chốt 20% | SL 74.449', '▲ Mua chạm SL 74.449 | lỗ 6,7%'),
-        quay('một nến chạm luôn TP1, TP2 rồi về giá vào: bảng có hai dấu ✓, chốt 70%, phần còn lại hòa vốn', 3, [82588, 92000, 82000, 91000, 1000], [91000, 91200, 82000, 83000, 1000], [1, 1], 2, '▲ Chạm TP2, chốt 70% | dời SL về 82.588', '▲ Mua về giá vào 82.588 | lời 6,8%'),
-        quay('một nến vừa chạm TP vừa chạm SL: tính là SL', 3, [82588, 88000, 74000, 80000, 1000], [80000, 80300, 79700, 80000, 1000], [], 1, '▲ Mua chạm SL 74.449 | lỗ 9,9%', 'chưa có chỗ đủ luật · gần nhất: mua 9/4/2025, lỗ 9,9%'),
-        quay('lệnh bán về giá vào sát ngày vào lệnh', 7, [83461, 83600, 75900, 76500, 1000], [76500, 84000, 76000, 83000, 1000], [1, 1], 2, '▼ Chạm TP2, chốt 70% | dời SL về 83.461', '▼ Bán về giá vào 83.461 | lời 5,7%')]);
-      { const { c, p, dong, nhan } = await mo(LA, { now: giay('2026-05-07T12:00:00Z') }), t = await dong(), n = (await nhan(true)).length; await c.close(); const b = await mo(LA, { now: giay('2026-05-08T12:00:00Z') }), t2 = await b.dong(); await chup(b.p, '79-dang-cho'); dung('đủ luật mà nến tuần còn cấm: ghi đang chờ, chưa gắn nhãn', t === '▼ Chờ bán | nếu đóng nến như lúc này; nến tuần còn xanh lá' && !n && t2 === '▼ Chờ bán | nến tuần còn xanh lá, chờ thêm 10 nến', t + ' ; ' + t2); await b.c.close(); }
+        quay('chạm TP1 rồi chạm SL: trừ phần đã chốt ra, bảng có một dấu ✓', 3, [82588, 88000, 82000, 87000, 1000], [87000, 87500, 74000, 75000, 1000], [1], 2, '▲ Chạm TP1, chốt 20% | SL 74.449', '▲ B chạm SL 74.449 | lỗ 6,7%'),
+        quay('một nến chạm luôn TP1, TP2 rồi về giá vào: bảng có hai dấu ✓, chốt 70%, phần còn lại hòa vốn', 3, [82588, 92000, 82000, 91000, 1000], [91000, 91200, 82000, 83000, 1000], [1, 1], 2, '▲ Chạm TP2, chốt 70% | dời SL về 82.588', '▲ B về giá vào 82.588 | lời 6,8%'),
+        quay('một nến vừa chạm TP vừa chạm SL: tính là SL', 3, [82588, 88000, 74000, 80000, 1000], [80000, 80300, 79700, 80000, 1000], [], 1, '▲ B chạm SL 74.449 | lỗ 9,9%', 'chưa có chỗ đủ luật · gần nhất: B 9/4/2025, lỗ 9,9%'),
+        quay('lệnh bán về giá vào sát ngày vào lệnh', 7, [83461, 83600, 75900, 76500, 1000], [76500, 84000, 76000, 83000, 1000], [1, 1], 2, '▼ Chạm TP2, chốt 70% | dời SL về 83.461', '▼ S về giá vào 83.461 | lời 5,7%')]);
+      { const { c, p, dong, nhan } = await mo(LA, { now: giay('2026-05-07T12:00:00Z') }), t = await dong(), n = (await nhan(true)).length; await c.close(); const b = await mo(LA, { now: giay('2026-05-08T12:00:00Z') }), t2 = await b.dong(); await chup(b.p, '79-dang-cho'); dung('đủ luật mà nến tuần còn cấm: ghi đang chờ, chưa gắn nhãn', t === '▼ Chờ S | nếu đóng nến như lúc này; nến tuần còn xanh lá' && !n && t2 === '▼ Chờ S | nến tuần còn xanh lá, chờ thêm 10 nến', t + ' ; ' + t2); await b.c.close(); }
     };
-    const nhom = { laptop, dienThoai, phatLai, chay };
-    await Promise.all(Object.keys(nhom).filter(k => !process.env.PHAN || process.env.PHAN.split(',').includes(k)).map(k => nhom[k]().catch(e => dung('nhóm 15, ' + k + ' chạy hết', false, e.message.split('\n')[0]))));
+    await phan(15, { laptop, dienThoai, phatLai, chay });
   };
 
   /* 16. từ bản 2.2: bảng ATR ở góc trên bên phải ô giá (thầy nhờ 29/12/2026). Số trong bảng đã soát ở nhóm 11, 15; ở đây soát chỗ nằm, bật tắt, nhớ theo mã, thông số, nến đang chạy */
@@ -1229,7 +1157,7 @@ async function traLoi(C, cua, route) {
       const { c, p, bam, doi, phat } = await mo(o), sai = [], co = new Set(), soat = async (luc, h) => { const x = await xem(p); if (x.sai.length || x.cao > h) sai.push(luc + ': ' + x.sai.join(', ') + ' cao ' + x.cao); co.add(x.co); return x; };
       const a = await soat('mở app', cao[0]); await chup(p, '81-bang-' + ten.replace(/ .*/, '')); if (!a.n) sai.push('không có nến nào sau bảng để soát');
       await bam('#bLog'); await cho(400); await soat('thang log', cao[0]); await bam('#bLog'); await bam('[data-type=line]'); await cho(400); await soat('kiểu đường', cao[0]); await bam('[data-type=candle]'); await cho(300);
-      for (const [sym, tf] of [['btc', '1w'], ['btc', '1h'], ['btc', '5m'], ['xau', '1d'], ['btc', '1d']]) { await doi(sym, tf); await soat(sym + ' ' + tf, cao[0]); }
+      for (const [sym, tf] of [['btc', '1w'], ['btc', '1M'], ['xau', '1w'], ['xau', '1d'], ['btc', '1d']]) { await doi(sym, tf); await soat(sym + ' ' + tf, cao[0]); }
       for (const r of ['1y', 'all', '3m']) if (await p.locator(`[data-range="${r}"]`).isVisible()) { await bam(`[data-range="${r}"]`); await cho(500); await soat('khoảng ' + r, cao[0]); }
       for (const d of ['2026-10-31', '2025-08-20', '2024-09-15', '2025-05-29', '2026-07-03']) { await phat(d); await soat('phát lại ' + d, cao[1]); if (d === '2025-08-20') await chup(p, '82-bang-giu-lenh-' + ten.replace(/ .*/, '')); }
       dung(`bảng ATR trên màn ${ten}: nằm góc trên bên phải, không đè chữ, không che nến, chú thích không cao quá`, !sai.length, sai.join(' ; ') || [...co].join(' ')); sach('nhóm 16, ' + ten, p); await c.close();
@@ -1239,12 +1167,12 @@ async function traLoi(C, cua, route) {
     const batTat = async () => {
       const cu = JSON.stringify({ v: 2, def: 2, sym: 'btc', magnet: false, per: { btc: { tf: '1d', type: 'candle', show: { m: true, f: false, s: false, ml: false, rsi: true, atr: true, dots: true, e13: true, imp: true, en: false, sma: false, vol: false, pk: true } } } });
       const { C, c, p, doi } = await mo({}, { 'btcusdt-binance-chart:v2': cu }), kenh = () => p.evaluate(() => { const r = [...document.querySelectorAll('.lg .lr')].find(r => r.firstChild.textContent === 'Kênh ATR'); return r && r.offsetHeight ? r.innerText.replace(/\s+/g, ' ').trim() : ''; });
-      dung('máy đang dùng bản 2.1 lên: có bảng ngay, thứ khác như cũ', (await dangBat(p)) === MAC && /^ATR TP mua TP bán \| ±1 /.test(await bangATR(p)), await dangBat(p)); dung('điện thoại đứng: số của kênh ghi ở bảng nên không còn dòng Kênh', (await kenh()) === '', await kenh());
+      dung('máy đang dùng bản 2.1 lên: có bảng ngay, thứ khác như cũ', (await dangBat(p)) === MAC && /^ATR TP B TP S \| ±1 /.test(await bangATR(p)), await dangBat(p)); dung('điện thoại đứng: số của kênh ghi ở bảng nên không còn dòng Kênh', (await kenh()) === '', await kenh());
       const b0 = await bangATR(p), so3 = b0.match(/±3 (\S+) (\S+)/); await chiBao(p, 'tp'); const k0 = await kenh(); dung('tắt trong menu Chỉ báo: hết bảng, dòng Kênh về lại, cùng những số đó', (await bangATR(p)) === '' && k0.includes('+3 ' + so3[1]) && k0.includes('−3 ' + so3[2]), k0); await chup(p, '83-tat-bang');
-      await p.reload(); await xong(p); await cho(500); const r1 = await bangATR(p); await doi('xau', '1d'); const r2 = await bangATR(p); await doi('btc', '1d'); dung('mở lại app vẫn tắt; bên vàng vẫn có bảng riêng', r1 === '' && /^ATR TP mua TP bán \| ±1 [\d.]+,\d /.test(r2) && (await bangATR(p)) === '', r2); await chiBao(p, 'tp'); dung('bật lại thì bảng về đúng chỗ', (await bangATR(p)) === b0 && !(await xem(p)).sai.length, await bangATR(p));
+      await p.reload(); await xong(p); await cho(500); const r1 = await bangATR(p); await doi('xau', '1d'); const r2 = await bangATR(p); await doi('btc', '1d'); dung('mở lại app vẫn tắt; bên vàng vẫn có bảng riêng', r1 === '' && /^ATR TP B TP S \| ±1 [\d.]+,\d /.test(r2) && (await bangATR(p)) === '', r2); await chiBao(p, 'tp'); dung('bật lại thì bảng về đúng chỗ', (await bangATR(p)) === b0 && !(await xem(p)).sai.length, await bangATR(p));
       // ẩn kênh ATR, chỉ còn bảng: số của kênh vẫn chỉnh được, bảng chạy theo
       await chiBao(p, 'atr'); const b1 = await bangATR(p); await p.tap('#bSet'); await cho(250); if (!(await p.locator('#p_c0').isVisible())) await p.tap('#pSet [data-g=atr] summary'); await cho(200); await p.locator('#p_c0').scrollIntoViewIfNeeded(); await chup(p, '86-thong-so-bang'); const chinh = await p.locator('#p_c1').isVisible() && await p.isChecked('#pSet [data-c=tp]') && !(await p.isChecked('#pSet [data-c=atr]')), gs = await p.locator('#pSet [data-g=atr] .gs').textContent(); await p.fill('#p_c1', '26'); await p.locator('#p_c1').blur(); await cho(700); const b2 = await bangATR(p); await p.tap('#pSet [data-c=tp]'); await cho(300); const tatO = await bangATR(p); await p.tap('#pReset'); await cho(400); await p.tap('#pClose'); await cho(200);
-      dung('ẩn kênh ATR thì bảng vẫn còn, ô số của kênh vẫn chỉnh được và bảng đổi theo; bỏ tích trong Thông số thì mất bảng; Khôi phục mặc định thì về như cũ', b1 === b0 && chinh && tatO === '' && b2 !== b0 && /^ATR TP mua TP bán \| ±1 /.test(b2) && (await bangATR(p)) === b0 && (await dangBat(p)) === MAC, [chinh, gs, b2].join(' ; '));
+      dung('ẩn kênh ATR thì bảng vẫn còn, ô số của kênh vẫn chỉnh được và bảng đổi theo; bỏ tích trong Thông số thì mất bảng; Khôi phục mặc định thì về như cũ', b1 === b0 && chinh && tatO === '' && b2 !== b0 && /^ATR TP B TP S \| ±1 /.test(b2) && (await bangATR(p)) === b0 && (await dangBat(p)) === MAC, [chinh, gs, b2].join(' ; '));
       // chú thích thu gọn; giá đang chạy
       await p.locator('.lg .lr .lb').first().tap(); await cho(300); const g = await xem(p), dg = await p.evaluate(() => [...document.querySelector('.lg').querySelectorAll('.lr')].filter(r => r.offsetHeight).map(r => r.firstChild.textContent).join(' | ')); dung('thu gọn chú thích: còn dòng giá, Impulse và bảng', !g.sai.length && dg === 'BTCUSDT.P · 1D · Binance | Impulse', dg + ' ; ' + g.sai); await chup(p, '84-thu-gon-co-bang'); await p.locator('.lg .lr .lb').first().tap(); await cho(300);
       await danh(p); C.buoc = 900; await cho1(p, b => [...document.querySelectorAll('.bt td')].map(x => x.textContent).join() !== b, await p.evaluate(() => [...document.querySelectorAll('.bt td')].map(x => x.textContent).join()), 8000); const b3 = await bangATR(p); dung('giá chạy thì số trong bảng chạy theo, biểu đồ không dựng lại', b3 !== b0 && await conCu(p), b0 + ' → ' + b3);
@@ -1258,7 +1186,7 @@ async function traLoi(C, cua, route) {
       lap: () => viTri([['1440x860 laptop', { ...LAP, viewport: { width: 1440, height: 860 } }, [140, 140]], ['760x640 cửa sổ hẹp', { ...LAP, viewport: { width: 760, height: 640 } }, [140, 156]]]),
       batTat
     };
-    await Promise.all(Object.keys(nhom).filter(k => !process.env.PHAN || process.env.PHAN.split(',').includes(k)).map(k => nhom[k]().catch(e => dung('nhóm 16, ' + k + ' chạy hết', false, e.message.split('\n')[0]))));
+    await phan(16, nhom);
   };
 
   await Promise.all([nhom1, nhom2, nhom3, nhom4, nhom5, nhom6, nhom7, nhom8, nhom9, nhom10, nhom11, nhom12, nhom13, nhom14, nhom15, nhom16].filter(f => !CHI.length || CHI.includes(f.name.slice(4))).map(f => f().catch(e => dung(f.name + ' chạy hết', false, e.message.split('\n')[0]))));
