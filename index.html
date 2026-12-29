@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <title>Trading BTC và vàng</title>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="description" content="Biểu đồ BTC và vàng: nến ngày, tuần, tháng, MACD, RSI, EMA 13, Impulse, kênh ATR. Giá chạy liên tục theo Binance.">
+<meta name="description" content="Biểu đồ BTC và vàng: nến ngày, tuần, tháng, MACD, RSI, EMA 13, Impulse, kênh ATR. Giá chạy liên tục.">
 <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff">
 <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#131722">
 <meta name="robots" content="noindex">
@@ -22,7 +22,7 @@
 <div class="hdr">
 <div class="head">
   <button class="st" data-sym="btc" aria-pressed="true" title="Bitcoin / Tether, hợp đồng vĩnh cửu USDⓈ-M trên Binance Futures (BTCUSDT.P)"><span class="coin" aria-hidden="true">₿</span><span>BTC</span><small>BTCUSDT.P</small></button>
-  <button class="st" data-sym="xau" aria-pressed="false" title="Vàng / Tether, hợp đồng vĩnh cửu USDⓈ-M trên Binance Futures (XAUUSDT.P, 1 XAU = 1 ounce vàng)"><span class="coin au" aria-hidden="true">Au</span><span>Vàng</span><small>XAUUSDT.P</small></button>
+  <button class="st" data-sym="xau" aria-pressed="false" title="Vàng / Đô la Mỹ, giá giao ngay của một ounce vàng (XAUUSD)"><span class="coin au" aria-hidden="true">Au</span><span>Vàng</span><small>XAUUSD</small></button>
   <span class="sep"></span>
 </div>
 <header class="top" role="toolbar" aria-label="Thanh công cụ biểu đồ">
@@ -194,7 +194,7 @@
     <div class="gb">
       <div class="pchk">
         <label><input type="checkbox" data-c="vol">Khối lượng</label>
-        <label><input type="checkbox" data-o="year">Dải màu đánh dấu đầu năm (nến ngày 1/1)</label>
+        <label><input type="checkbox" data-o="year">Dải màu đánh dấu đầu năm</label>
       </div>
     </div>
   </details>
@@ -278,8 +278,8 @@
     </ul>
     <h5>Biểu đồ giá</h5>
     <ul>
-      <li><b>Khối lượng</b>: cột ở đáy ô giá, cho biết trong nến đó mua bán bao nhiêu BTC (hoặc vàng).</li>
-      <li><b>Dải màu đánh dấu đầu năm</b>: vệt vàng nhạt ở nến có ngày 1/1.</li>
+      <li><b>Khối lượng</b>: cột ở đáy ô giá, cho biết trong nến đó mua bán bao nhiêu BTC. Vàng giao ngay không có số này.</li>
+      <li><b>Dải màu đánh dấu đầu năm</b>: vệt vàng nhạt ở nến đầu năm.</li>
     </ul>
     <h5>EMA 13, Impulse</h5>
     <ul>
@@ -297,7 +297,7 @@
     <p><b>Khôi phục mặc định</b> đưa mọi số của mã đang xem về như ban đầu. BTC và vàng có thông số riêng, chỉnh bên này thì bên kia không đổi.</p>
     </div>
   </details>
-  <p class="src">Giá lấy từ Binance Futures lúc <span id="helpAsOf">…</span> giờ Việt Nam; vàng trước 1/1/2026 lấy từ PAXGUSDT. Biểu đồ vẽ bằng Lightweight Charts™ của <a href="https://www.tradingview.com/" target="_blank" rel="noopener">TradingView</a>. Phiên bản 2.3.</p>
+  <p class="src">Giá lúc <span id="helpAsOf">…</span> giờ Việt Nam: BTC lấy từ Binance Futures; vàng là giá giao ngay XAUUSD, nến mới lấy từ OKX, nến cũ từ Dukascopy, mỗi tuần nghỉ thứ Bảy, Chủ nhật. Biểu đồ vẽ bằng Lightweight Charts™ của <a href="https://www.tradingview.com/" target="_blank" rel="noopener">TradingView</a>. Phiên bản 2.4.</p>
 </div>
 
 <script src="lib/lightweight-charts-5.2.1.js"></script>
