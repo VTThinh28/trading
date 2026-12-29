@@ -278,16 +278,16 @@
   <details class="gm">
     <summary><h4>Lệnh phân kỳ MACD</h4><svg class="i mt" viewBox="0 0 20 20" aria-hidden="true"><path d="M5.5 8L10 12.5 14.5 8"/></svg></summary>
     <div class="gb">
-    <p>BTC khung <b>1D</b>: chỗ nào đủ luật thì app tự gắn nhãn <b>MUA</b>, <b>BÁN</b> ở nến vào lệnh, chấm <b>chốt</b> hoặc <b>SL</b> ở nến kết thúc, nét đứt nối hai đỉnh (hai đáy) ở ô giá và ô MACD. Bấm vào nhãn thì hiện giá vào, SL, chỗ chốt, giá đi được bao nhiêu phần trăm (chưa trừ phí).</p>
+    <p>BTC khung <b>1D</b>: chỗ nào đủ luật thì app tự gắn nhãn <b>MUA</b>, <b>BÁN</b> ở nến vào lệnh, chấm <b>1</b>, <b>2</b>, <b>3</b> ở nến chạm TP1, TP2, TP3, chấm <b>SL</b> hoặc <b>hòa vốn</b> nếu lệnh kết thúc ở đó, nét đứt nối hai đỉnh (hai đáy) ở ô giá và ô MACD. Bấm vào nhãn thì hiện giá vào, SL, ngày chạm từng TP, cả lệnh lời hay lỗ bao nhiêu phần trăm (chưa trừ phí).</p>
     <ol>
       <li>Cột MACD 12·26·9 phân kỳ với giá đóng cửa: hai đỉnh (hai đáy) cột cách nhau 20 tới 40 nến, ở giữa cột có qua mức 0.</li>
       <li>Cột sau không quá nửa cột trước.</li>
       <li>Đường MACD cũng phân kỳ.</li>
       <li>Nến ngày đóng cửa mà cột vừa ngắn lại thì vào. Nến tuần này đang đỏ thì chưa mua, đang xanh lá thì chưa bán: chờ hết màu đó, tối đa 10 nến.</li>
-      <li>SL ở chấm SL, cách giá vào 2 lần ATR 26, đặt ngay lúc vào, không nới.</li>
-      <li>Chốt hết khi giá chạm đường 2 ATR của kênh ở phía bên kia.</li>
+      <li>SL ở chấm SL, cách giá vào 2 lần ATR 26, đặt ngay lúc vào, không nới. Giá chạm TP2 thì dời SL về giá vào.</li>
+      <li>Chốt lời làm ba phần, ở kênh ATR phía bên kia: TP1 là đường 1 ATR, chốt 20%; TP2 là đường 2 ATR, chốt 50%; TP3 là đường 3 ATR, chốt 30%. Ba giá này lấy một lần ở nến vào lệnh rồi để yên.</li>
     </ol>
-    <p>Dòng <b>Lệnh</b> ở chú thích ghi đang chờ, đang giữ lệnh nào, SL và mức chốt của hôm nay. Nhãn nhạt có dấu hỏi là nến hôm nay chưa đóng, còn đổi theo giá; 7 giờ sáng đóng nến mới chắc. Nến tuần ở đây là nến đang chạy, còn dải màu ở đáy ô giá là nến tuần đã đóng, nên hai màu có khi khác nhau. Ẩn, hiện ở menu <b>Chỉ báo</b>.</p>
+    <p>Dòng <b>Lệnh</b> ở chú thích ghi đang chờ, đang giữ lệnh nào, SL và các mốc TP còn chờ. Nhãn nhạt có dấu hỏi là nến hôm nay chưa đóng, còn đổi theo giá; 7 giờ sáng đóng nến mới chắc. Nến tuần ở đây là nến đang chạy, còn dải màu ở đáy ô giá là nến tuần đã đóng, nên hai màu có khi khác nhau. Ẩn, hiện ở menu <b>Chỉ báo</b>.</p>
     <p id="helpPk" hidden></p>
     </div>
   </details>
@@ -417,7 +417,7 @@
     <p>Chọn Đường thẳng, Mũi tên hoặc Đường ngang ở cột trái, rồi bấm điểm đầu và điểm cuối (hoặc kéo) trên ô giá, ô MACD hay ô RSI. Mũi tên ghi số nến giữa hai đầu, nhãn đặt ở đuôi mũi tên. Cầm nút vẽ lên thì lúc nào cũng là nét mảnh nhất, màu cam. Muốn nét to hơn thì bấm một trong bốn nút ở cuối cột trái, trước hoặc sau khi vẽ; chỉ hình đó đổi, lần vẽ sau lại về nét mảnh. Lúc đang vẽ hoặc kéo, mỗi đầu mũi tên có một đường nét đứt dọc chạy qua mọi ô để so với nến, MACD, RSI cùng ngày: ngày của nến ghi ở trục thời gian, các số của nến đó ghi ở chú thích. Chạm vào hình để chọn: thanh nhỏ phía trên cho đổi màu hoặc xóa, bốn nút ở cột trái đổi nét; hình đang chọn thì kéo được. Lỡ tay thì bấm <b>Hoàn tác</b> ở cột trái. Nút nam châm làm điểm vẽ bám vào giá mở, cao, thấp, đóng; trên MACD và RSI thì bám vào giá trị chỉ báo. Hình vẽ, lệnh và thông số lưu ngay trong điện thoại này, không chung với bản trên máy tính.</p>
     </div>
   </details>
-  <p class="src">Dữ liệu: Binance Futures, hợp đồng vĩnh cửu BTCUSDT và XAUUSDT (trên TradingView là BTCUSDT.P, XAUUSDT.P); riêng vàng trước 1/1/2026 là PAXGUSDT giao ngay của Binance. Khi máy không vào được Binance Futures, app tạm lấy nến đã đóng từ kho dữ liệu công khai của Binance (data.binance.vision) và giá giao ngay BTCUSDT, XAUTUSDT cho các nến kho chưa có. Giá của mã đang xem lấy lúc: <span id="helpAsOf">…</span> (giờ Việt Nam). Nến tính theo giờ UTC, nên nến ngày mở lúc 7:00 sáng giờ Việt Nam; nến tuần mở thứ Hai, nến tháng mở ngày 1, như trên Binance; nến 5 phút, 25 phút, 1 giờ thì ghi giờ Việt Nam. Biểu đồ vẽ bằng thư viện Lightweight Charts™ của <a href="https://www.tradingview.com/" target="_blank" rel="noopener">TradingView</a>. Phiên bản 2.0.1.</p>
+  <p class="src">Dữ liệu: Binance Futures, hợp đồng vĩnh cửu BTCUSDT và XAUUSDT (trên TradingView là BTCUSDT.P, XAUUSDT.P); riêng vàng trước 1/1/2026 là PAXGUSDT giao ngay của Binance. Khi máy không vào được Binance Futures, app tạm lấy nến đã đóng từ kho dữ liệu công khai của Binance (data.binance.vision) và giá giao ngay BTCUSDT, XAUTUSDT cho các nến kho chưa có. Giá của mã đang xem lấy lúc: <span id="helpAsOf">…</span> (giờ Việt Nam). Nến tính theo giờ UTC, nên nến ngày mở lúc 7:00 sáng giờ Việt Nam; nến tuần mở thứ Hai, nến tháng mở ngày 1, như trên Binance; nến 5 phút, 25 phút, 1 giờ thì ghi giờ Việt Nam. Biểu đồ vẽ bằng thư viện Lightweight Charts™ của <a href="https://www.tradingview.com/" target="_blank" rel="noopener">TradingView</a>. Phiên bản 2.1.</p>
 </div>
 
 <script src="lib/lightweight-charts-5.2.1.js"></script>

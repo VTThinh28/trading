@@ -106,6 +106,7 @@ svg.i{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-widt
 .lg .tt{font-size:12px;font-weight:600}
 .lg .k,.lg .pv{color:var(--mute)}
 .lg em{font-style:normal}
+.lg .pk>span:empty{display:none}
 .lr.off>span{opacity:.5}
 .lg.min .lr+.lr:not(.keep){display:none}
 .lg .lb{pointer-events:auto;width:18px;height:16px;border:0;border-radius:3px;background:transparent;color:var(--mute);display:inline-grid;place-items:center;cursor:pointer;padding:0;margin-left:-2px}

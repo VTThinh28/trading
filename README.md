@@ -6,7 +6,7 @@ Nến 5 phút, 25 phút, 1 giờ, ngày, tuần, tháng (những khung Dr. Elder
 
 Khung ngày, tuần, tháng hiện từ 1/1/2024 (`START` trong `app.js`); nến cũ hơn vẫn nằm trong dữ liệu để chỉ báo khởi động, hình vẽ nằm trọn trước mốc đó vẫn được giữ, chỉ không vẽ ra.
 
-**Lệnh phân kỳ MACD** (chỉ BTC khung ngày): hàm `phanKy` tìm chỗ đủ luật, app gắn nhãn MUA, BÁN ở nến vào lệnh, chấm chốt hoặc SL ở nến kết thúc, nét đứt nối hai đỉnh (hai đáy) ở ô giá và ô MACD; dòng Lệnh ở chú thích ghi đang chờ, đang giữ, SL, mức chốt. Bấm vào nhãn thì kể lại lệnh đó. Nhãn nhạt có dấu hỏi là nến hôm nay chưa đóng. Sáu bước của luật ghi ở mục 1 bảng Hướng dẫn và ở chú thích đầu hàm `phanKy`; thông số nằm ở hằng `PK`, không theo bảng Thông số.
+**Lệnh phân kỳ MACD** (chỉ BTC khung ngày): hàm `phanKy` tìm chỗ đủ luật, app gắn nhãn MUA, BÁN ở nến vào lệnh, chấm số 1, 2, 3 ở nến chạm TP1, TP2, TP3, chấm SL hoặc hòa vốn nếu lệnh kết thúc ở đó, nét đứt nối hai đỉnh (hai đáy) ở ô giá và ô MACD; dòng Lệnh ở chú thích ghi đang chờ, đang giữ, SL, các mốc TP còn chờ, và nhắc dời SL về giá vào khi chạm TP2. Phần trăm chốt ở mỗi mốc nằm ở `PK.tp`. Bấm vào nhãn thì kể lại lệnh đó. Nhãn nhạt có dấu hỏi là nến hôm nay chưa đóng. Sáu bước của luật ghi ở mục 1 bảng Hướng dẫn và ở chú thích đầu hàm `phanKy`; thông số nằm ở hằng `PK`, không theo bảng Thông số.
 
 ## Giá mới lấy ở đâu
 
