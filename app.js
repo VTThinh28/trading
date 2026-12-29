@@ -251,27 +251,29 @@ function impulseUp(D, tf) {
   }
   return out;
 }
-/* Lệnh phân kỳ MACD (luật thầy chốt ngày 29/12/2026), tính trên mọi nến ngày đang có; ch: 1 mua, −1 bán. Ở nến t chỉ dùng số liệu tới nến t.
+/* Lệnh phân kỳ MACD (luật thầy chốt ngày 29/12/2026, bước 5 thêm ngày 30/12/2026), tính trên mọi nến ngày đang có; ch: 1 mua, −1 bán. Ở nến t chỉ dùng số liệu tới nến t.
    1. Cột MACD 12·26·9: đáy hC của đợt đang chạy nông hơn đáy hA của một đợt cùng phía trước đó, cách 20 tới 40 nến (hai đợt khác nhau nên ở giữa cột
       đã qua mức 0), mà giá đóng cửa C thấp nhất kể từ đợt trước (bán thì lấy đối xứng). Đáy hA sâu ít nhất 9 phần 10 đáy sâu nhất của đợt đó.
    2. Cột hC không quá nửa cột hA. 3. Đường MACD ở đợt sau cũng nông hơn đợt trước.
    4. Nến t đóng cửa mà cột vừa ngắn lại (đáy cột, đáy giá không quá 4 nến trước) thì đủ phân kỳ. Impulse của nến TUẦN ĐANG CHẠY, tính với giá đóng cửa của
       nến đó, đỏ thì chưa mua, xanh lá thì chưa bán: chờ, tối đa 10 nến; trong lúc chờ mà cột dài hơn cả cột trước thì bỏ. Vào ở giá đóng cửa nến i.
-   5. SL cách giá vào 2 ATR 26 (đúng chỗ chấm SL của nến kế tiếp). 6. Chốt 20%, 50%, 30% ở EMA 26 ± 1, 2, 3 ATR 13, ba giá lấy một lần ở nến vào lệnh
+   5. Lúc nến tuần hết cấm mà cột MACD của chính nến tuần đó đã sang phía kia mức 0 (mua: từ 0 trở lên, bán: từ 0 trở xuống) thì bỏ, không vào: bốn mùa của
+      Elder (The New Trading for a Living tr. 138–140), mua ở mùa xuân, bán ở mùa thu.
+   6. SL cách giá vào 2 ATR 26 (đúng chỗ chấm SL của nến kế tiếp). 7. Chốt 20%, 50%, 30% ở EMA 26 ± 1, 2, 3 ATR 13, ba giá lấy một lần ở nến vào lệnh
       rồi để yên. Chạm TP2 thì từ nến sau SL về giá vào. Nến chạm cả SL lẫn mốc chốt thì tính là SL. Mốc nằm sai phía giá vào thì bỏ, phần của nó dồn cho mốc sau.
    ds: từng chỗ đủ phân kỳ từ START { ch, A, C (nến của giá), hA, hC (nến của cột), t, i vào, E, S, tp: [{ k đường kênh, p phần trăm, g giá, j nến chạm }],
-   x kết thúc, X giá ra của phần cuối, out (TP, SL, hòa vốn), bo nến thôi chờ }, −1 là chưa có;
-   lv[j]: ở nến j đang nói tới chỗ thứ mấy (−1: không có); tu[j]: Impulse của nến tuần đang chạy. */
+   x kết thúc, X giá ra của phần cuối, out (TP, SL, hòa vốn), bo nến thôi chờ, nguoc: thôi vì bước 5 }, −1 là chưa có;
+   lv[j]: ở nến j đang nói tới chỗ thứ mấy (−1: không có); tu[j], hw[j]: Impulse, cột MACD của nến tuần đang chạy. */
 function phanKy(D) {   // D: nến ngày của BTC
   const N = D.N, c = D.c, M = macd(c, EL.mp), e26 = ema(c, EL.s), aK = atrW(D, PK.atr), aS = atrW(D, PK.atrSl), ds = [];
   const thap = (f, a, b) => { let k = Math.max(0, a); for (let q = k + 1; q <= b; q++) if (f(q) < f(k)) k = q; return k; };   // nến có số thấp nhất, bằng nhau thì lấy nến trước
-  const W = getD('btc', '1w'), w13 = ema(W.c, EL.f), wa = ema(W.c, EL.mp[0]), wb = ema(W.c, EL.mp[1]), wm = macd(W.c, EL.mp), tu = new Int8Array(N).fill(2), tiep = (e, x, n) => e + 2 / (n + 1) * (x - e);
+  const W = getD('btc', '1w'), w13 = ema(W.c, EL.f), wa = ema(W.c, EL.mp[0]), wb = ema(W.c, EL.mp[1]), wm = macd(W.c, EL.mp), tu = new Int8Array(N).fill(2), hw = new Float64Array(N).fill(NaN), tiep = (e, x, n) => e + 2 / (n + 1) * (x - e);
   for (let j = 0, p = -1; j < N; j++) {   // p: nến tuần đã đóng gần nhất trước tuần chứa nến j
     const s0 = weekStart(D.t[j]);
     while (p + 1 < W.N && W.t[p + 1] < s0) p++;
     if (p < 0 || wm.h[p] !== wm.h[p] || w13[p] !== w13[p]) continue;
     const m = tiep(wa[p], c[j], EL.mp[0]) - tiep(wb[p], c[j], EL.mp[1]), h = m - tiep(wm.s[p], m, EL.mp[2]), de = c[j] - w13[p], dh = h - wm.h[p];
-    tu[j] = de > 0 && dh > 0 ? 1 : de < 0 && dh < 0 ? -1 : 0;
+    tu[j] = de > 0 && dh > 0 ? 1 : de < 0 && dh < 0 ? -1 : 0; hw[j] = h;
   }
   for (const ch of [1, -1]) {
     const h = j => ch * M.h[j], g = j => ch * c[j], m = j => ch * M.m[j], dot = [];   // bán thì đổi dấu, đỉnh thành đáy; dot: các đợt cột dưới 0 đã xong
@@ -302,7 +304,7 @@ function phanKy(D) {   // D: nến ngày của BTC
     const { ch, t } = e;
     for (let j = t; j < N && e.i < 0 && e.bo < 0; j++) {
       if (j > t + PK.cho || (j > t && ch * M.h[j] < ch * M.h[e.hA])) e.bo = j;
-      else if (tu[j] !== -ch && tu[j] !== 2) e.i = j;
+      else if (tu[j] !== -ch && tu[j] !== 2) { if (ch * hw[j] < 0) e.i = j; else { e.bo = j; e.nguoc = true; } }   // bước 5
     }
     if (e.i >= 0) {
       const { i } = e, E = e.E = c[i];
@@ -314,7 +316,7 @@ function phanKy(D) {   // D: nến ngày của BTC
         if (z && z === e.tp.length) { e.x = j; e.out = 'TP'; e.X = e.tp[z - 1].g; }
       }
     }
-    for (let j = t, z = e.x >= 0 ? e.x : e.bo >= 0 ? e.bo - 1 : N - 1; j <= z; j++) lv[j] = k;
+    for (let j = t, z = e.x >= 0 ? e.x : e.nguoc ? e.bo : e.bo >= 0 ? e.bo - 1 : N - 1; j <= z; j++) lv[j] = k;
   });
   return { ds, lv, tu };
 }
@@ -840,6 +842,13 @@ function pkNoi(j, b, s, t) {   // dòng Lệnh ở nến j: vào, đang giữ, v
     return;
   }
   const mui = e.ch > 0 ? '▲ ' : '▼ ', ten = pkBS(e);
+  if (e.nguoc && j === e.bo) {   // bỏ vì bước 5: nói lý do ở đúng nến đó rồi thôi
+    const k = mk('span', 'k');
+    b.textContent = mui + 'Bỏ ' + ten + (chay ? '?' : '');   // dấu hỏi như ở nhãn: nến chưa đóng, chưa chắc
+    k.append('cột ', mk('span', 'x', 'MACD '), 'tuần ', mk('span', 'x', 'đã '), `${e.ch > 0 ? 'trên' : 'dưới'} 0`, mk('span', 'x', chay ? ', nếu đóng nến như lúc này' : ''));
+    s.replaceChildren(k);
+    return;
+  }
   if (e.i < 0 || j < e.i) {
     const con = e.t + PK.cho - j + (chay ? 1 : 0);   // nến đang chạy thì còn tính cả nó
     b.textContent = con ? mui + 'Chờ ' + ten : mui + 'Thôi chờ ' + ten;
