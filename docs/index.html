@@ -141,6 +141,7 @@
 <div class="pop menu" id="pInd" hidden role="menu" aria-label="Chỉ báo">
   <div class="mh" id="indHd">Chỉ báo</div>
   <div role="group" id="indOn">
+  <button class="mi" role="menuitemcheckbox" aria-checked="true" data-show="pk"><span class="ck"><svg viewBox="0 0 12 12"><path d="M2.5 6.2l2.3 2.3 4.7-5"/></svg></span>Lệnh phân kỳ MACD<span class="pv">khung 1D</span></button>
   <button class="mi" role="menuitemcheckbox" aria-checked="true" data-show="m"><span class="ck"><svg viewBox="0 0 12 12"><path d="M2.5 6.2l2.3 2.3 4.7-5"/></svg></span>MACD trung bình<span class="pv" data-pv="m"></span></button>
   <button class="mi" role="menuitemcheckbox" aria-checked="false" data-show="f"><span class="ck"><svg viewBox="0 0 12 12"><path d="M2.5 6.2l2.3 2.3 4.7-5"/></svg></span>MACD nhanh<span class="pv" data-pv="f"></span></button>
   <button class="mi" role="menuitemcheckbox" aria-checked="false" data-show="s"><span class="ck"><svg viewBox="0 0 12 12"><path d="M2.5 6.2l2.3 2.3 4.7-5"/></svg></span>MACD chậm<span class="pv" data-pv="s"></span></button>
@@ -275,6 +276,22 @@
 <div class="pop help" id="pHelp" hidden role="dialog" aria-label="Hướng dẫn">
   <div class="hhead"><h3>Hướng dẫn</h3><button class="tb gaph" type="button">Mở hết</button><button class="tb" id="hClose" title="Đóng (Esc)" aria-label="Đóng hướng dẫn"><svg class="i" viewBox="0 0 20 20"><path d="M5.5 5.5l9 9M14.5 5.5l-9 9"/></svg></button></div>
   <details class="gm">
+    <summary><h4>Lệnh phân kỳ MACD</h4><svg class="i mt" viewBox="0 0 20 20" aria-hidden="true"><path d="M5.5 8L10 12.5 14.5 8"/></svg></summary>
+    <div class="gb">
+    <p>BTC khung <b>1D</b>: chỗ nào đủ luật thì app tự gắn nhãn <b>MUA</b>, <b>BÁN</b> ở nến vào lệnh, chấm <b>chốt</b> hoặc <b>SL</b> ở nến kết thúc, nét đứt nối hai đỉnh (hai đáy) ở ô giá và ô MACD. Bấm vào nhãn thì hiện giá vào, SL, chỗ chốt, giá đi được bao nhiêu phần trăm (chưa trừ phí).</p>
+    <ol>
+      <li>Cột MACD 12·26·9 phân kỳ với giá đóng cửa: hai đỉnh (hai đáy) cột cách nhau 20 tới 40 nến, ở giữa cột có qua mức 0.</li>
+      <li>Cột sau không quá nửa cột trước.</li>
+      <li>Đường MACD cũng phân kỳ.</li>
+      <li>Nến ngày đóng cửa mà cột vừa ngắn lại thì vào. Nến tuần này đang đỏ thì chưa mua, đang xanh lá thì chưa bán: chờ hết màu đó, tối đa 10 nến.</li>
+      <li>SL ở chấm SL, cách giá vào 2 lần ATR 26, đặt ngay lúc vào, không nới.</li>
+      <li>Chốt hết khi giá chạm đường 2 ATR của kênh ở phía bên kia.</li>
+    </ol>
+    <p>Dòng <b>Lệnh</b> ở chú thích ghi đang chờ, đang giữ lệnh nào, SL và mức chốt của hôm nay. Nhãn nhạt có dấu hỏi là nến hôm nay chưa đóng, còn đổi theo giá; 7 giờ sáng đóng nến mới chắc. Nến tuần ở đây là nến đang chạy, còn dải màu ở đáy ô giá là nến tuần đã đóng, nên hai màu có khi khác nhau. Ẩn, hiện ở menu <b>Chỉ báo</b>.</p>
+    <p id="helpPk" hidden></p>
+    </div>
+  </details>
+  <details class="gm">
     <summary><h4>Nút về hiện tại, Ẩn toàn bộ</h4><svg class="i mt" viewBox="0 0 20 20" aria-hidden="true"><path d="M5.5 8L10 12.5 14.5 8"/></svg></summary>
     <div class="gb">
       <p>Kéo biểu đồ về đoạn cũ, phóng to hay thu nhỏ thì trong khung nến, góc dưới bên phải, hiện nút vuông có ký hiệu <b>»</b> như trên TradingView. Bấm vào là về ngay nến mới nhất, y như lúc mở app. Lúc đang vẽ hay kéo hình vẽ thì nút này tạm ẩn cho khỏi che nến.</p>
@@ -285,7 +302,7 @@
     <summary><h4>Chọn ngày</h4><svg class="i mt" viewBox="0 0 20 20" aria-hidden="true"><path d="M5.5 8L10 12.5 14.5 8"/></svg></summary>
     <div class="gb">
       <p>Nút hình tờ lịch ở thanh dưới, cạnh <b>Tất cả</b>: bấm vào, chọn năm, tháng rồi bấm ngày, biểu đồ chạy ngay tới nến của ngày đó. Nến đó có một vạch đứt dọc chạy qua mọi ô, ngày ghi ở trục thời gian, các số ở chú thích là của nến đó. Chạm vào biểu đồ một cái thì vạch mất.</p>
-      <p>Chọn được từ 1/1/2023 tới hôm nay (khung 1M thì từ tháng đầu tiên có nến). Đang xem tuần, tháng thì tới nến tuần, nến tháng chứa ngày đó. Khung 5p, 25p, 1H thì tới nến đầu tiên của ngày, giờ Việt Nam; ngày xa quá khung đó không có nến thì app tự chuyển qua 1D. Đang có vạch mà đổi khung thì khung mới cũng đứng ở ngày đó. <b>Hôm nay</b> đưa về nến mới nhất. Trên máy tính bấm Alt+G cũng mở được lịch.</p>
+      <p>Chọn được từ 1/1/2024 tới hôm nay. Đang xem tuần, tháng thì tới nến tuần, nến tháng chứa ngày đó. Khung 5p, 25p, 1H thì tới nến đầu tiên của ngày, giờ Việt Nam; ngày xa quá khung đó không có nến thì app tự chuyển qua 1D. Đang có vạch mà đổi khung thì khung mới cũng đứng ở ngày đó. <b>Hôm nay</b> đưa về nến mới nhất. Trên máy tính bấm Alt+G cũng mở được lịch.</p>
     </div>
   </details>
   <details class="gm">
@@ -306,7 +323,7 @@
   <details class="gm">
     <summary><h4>Chỉ báo hiện sẵn</h4><svg class="i mt" viewBox="0 0 20 20" aria-hidden="true"><path d="M5.5 8L10 12.5 14.5 8"/></svg></summary>
     <div class="gb">
-    <p>Mặc định app chỉ hiện <b>RSI</b>, <b>MACD</b> trung bình, <b>kênh ATR</b>, <b>chấm SL</b> (stop loss), <b>EMA 13</b> và <b>Impulse</b>. Entry theo Elder, SMA, khối lượng, MACD nhanh và chậm, đường MACD ẩn sẵn; cần cái nào thì bật trong menu <b>Chỉ báo</b>, ở nhóm <b>Các chỉ báo đang tắt</b>, app nhớ cho lần mở sau.</p>
+    <p>Mặc định app chỉ hiện <b>RSI</b>, <b>MACD</b> trung bình, <b>kênh ATR</b>, <b>chấm SL</b> (stop loss), <b>EMA 13</b>, <b>Impulse</b>, và ở BTC khung 1D thêm <b>lệnh phân kỳ MACD</b>. Entry theo Elder, SMA, khối lượng, MACD nhanh và chậm, đường MACD ẩn sẵn; cần cái nào thì bật trong menu <b>Chỉ báo</b>, ở nhóm <b>Các chỉ báo đang tắt</b>, app nhớ cho lần mở sau.</p>
       <p>Bảng <b>Thông số</b> chia thành từng mục, bấm vào dòng đầu của mục để mở ra hay thu gọn. Mục không có gì đang tích thì chỉ còn một dòng; thứ không tích thì các ô số của nó cũng cất đi. Mục đã thu gọn thì lần sau mở bảng vẫn thu gọn. Nút <b>Thu gọn hết</b>, <b>Mở hết</b> ở đầu bảng làm cho mọi mục một lượt.</p>
     </div>
   </details>
@@ -329,14 +346,14 @@
   <details class="gm">
     <summary><h4>Nến và đường</h4><svg class="i mt" viewBox="0 0 20 20" aria-hidden="true"><path d="M5.5 8L10 12.5 14.5 8"/></svg></summary>
     <div class="gb">
-    <p>Nến tăng (đóng cửa cao hơn mở cửa) lõi rỗng, nến giảm lõi đặc; màu là Impulse, tắt Impulse thì nến về đen trắng. Nút <b>Đường</b> ở thanh trên đổi sang biểu đồ đường nối các giá đóng cửa; trên điện thoại hai nút nến, đường gộp làm một, bấm là đổi qua lại. Nến tuần và tháng gộp từ nến ngày. Khung ngày và tuần hiện từ 1/1/2023, khung tháng hiện toàn bộ lịch sử (BTC từ 9/2019, vàng từ 8/2020). Chụm hai ngón tay để phóng to, thu nhỏ, vuốt ngang để cuộn; chạm giữ vào một nến để xem số của nến đó; các nút ở thanh dưới chọn nhanh 3 tháng, 6 tháng, 1 năm, 2 năm hoặc tất cả (khung nhỏ thì từ 1 ngày tới 3 tháng), nút hình tờ lịch thì tới đúng một ngày.</p>
+    <p>Nến tăng (đóng cửa cao hơn mở cửa) lõi rỗng, nến giảm lõi đặc; màu là Impulse, tắt Impulse thì nến về đen trắng. Nút <b>Đường</b> ở thanh trên đổi sang biểu đồ đường nối các giá đóng cửa; trên điện thoại hai nút nến, đường gộp làm một, bấm là đổi qua lại. Nến tuần và tháng gộp từ nến ngày. Khung ngày, tuần, tháng hiện từ 1/1/2024. Chụm hai ngón tay để phóng to, thu nhỏ, vuốt ngang để cuộn; chạm giữ vào một nến để xem số của nến đó; các nút ở thanh dưới chọn nhanh 3 tháng, 6 tháng, 1 năm, 2 năm hoặc tất cả (khung nhỏ thì từ 1 ngày tới 3 tháng), nút hình tờ lịch thì tới đúng một ngày.</p>
     </div>
   </details>
   <details class="gm">
     <summary><h4>Nút auto</h4><svg class="i mt" viewBox="0 0 20 20" aria-hidden="true"><path d="M5.5 8L10 12.5 14.5 8"/></svg></summary>
     <div class="gb">
       <p>Nút <b>auto</b> ở thanh dưới cũng đưa biểu đồ về nến mới nhất, nhưng giữ khoảng thời gian vừa bấm (3 tháng, 1 năm, Tất cả…); chưa bấm khoảng nào thì như lúc mở app. Trục giá của mọi ô tự co giãn vừa khung. Chữ auto sáng màu khi biểu đồ đang ở dạng mặc định; khi phóng to, thu nhỏ, kéo biểu đồ hay kéo trục giá thì chữ tắt. Chạm hai lần vào trục giá đưa riêng trục đó về tự co giãn; chạm hai lần vào trục thời gian đưa riêng khung thời gian về mặc định.</p>
-      <p>Phóng to, thu nhỏ quá thì góc dưới trục giá hiện một nút <b>auto</b> nhỏ: bấm vào là biểu đồ lấy lại hình dạng như cũ mà vẫn ở đoạn đang xem (ví dụ đang xem năm 2023 thì vẫn ở năm 2023). Kéo giãn trục giá của ô nào thì ô đó cũng hiện nút này, bấm thì riêng ô đó tự co giãn lại.</p>
+      <p>Phóng to, thu nhỏ quá thì góc dưới trục giá hiện một nút <b>auto</b> nhỏ: bấm vào là biểu đồ lấy lại hình dạng như cũ mà vẫn ở đoạn đang xem (ví dụ đang xem năm 2024 thì vẫn ở năm 2024). Kéo giãn trục giá của ô nào thì ô đó cũng hiện nút này, bấm thì riêng ô đó tự co giãn lại.</p>
     </div>
   </details>
   <details class="gm">
@@ -400,7 +417,7 @@
     <p>Chọn Đường thẳng, Mũi tên hoặc Đường ngang ở cột trái, rồi bấm điểm đầu và điểm cuối (hoặc kéo) trên ô giá, ô MACD hay ô RSI. Mũi tên ghi số nến giữa hai đầu, nhãn đặt ở đuôi mũi tên. Cầm nút vẽ lên thì lúc nào cũng là nét mảnh nhất, màu cam. Muốn nét to hơn thì bấm một trong bốn nút ở cuối cột trái, trước hoặc sau khi vẽ; chỉ hình đó đổi, lần vẽ sau lại về nét mảnh. Lúc đang vẽ hoặc kéo, mỗi đầu mũi tên có một đường nét đứt dọc chạy qua mọi ô để so với nến, MACD, RSI cùng ngày: ngày của nến ghi ở trục thời gian, các số của nến đó ghi ở chú thích. Chạm vào hình để chọn: thanh nhỏ phía trên cho đổi màu hoặc xóa, bốn nút ở cột trái đổi nét; hình đang chọn thì kéo được. Lỡ tay thì bấm <b>Hoàn tác</b> ở cột trái. Nút nam châm làm điểm vẽ bám vào giá mở, cao, thấp, đóng; trên MACD và RSI thì bám vào giá trị chỉ báo. Hình vẽ, lệnh và thông số lưu ngay trong điện thoại này, không chung với bản trên máy tính.</p>
     </div>
   </details>
-  <p class="src">Dữ liệu: Binance Futures, hợp đồng vĩnh cửu BTCUSDT và XAUUSDT (trên TradingView là BTCUSDT.P, XAUUSDT.P); riêng vàng trước 1/1/2026 là PAXGUSDT giao ngay của Binance. Khi máy không vào được Binance Futures, app tạm lấy nến đã đóng từ kho dữ liệu công khai của Binance (data.binance.vision) và giá giao ngay BTCUSDT, XAUTUSDT cho các nến kho chưa có. Giá của mã đang xem lấy lúc: <span id="helpAsOf">…</span> (giờ Việt Nam). Nến tính theo giờ UTC, nên nến ngày mở lúc 7:00 sáng giờ Việt Nam; nến tuần mở thứ Hai, nến tháng mở ngày 1, như trên Binance; nến 5 phút, 25 phút, 1 giờ thì ghi giờ Việt Nam. Biểu đồ vẽ bằng thư viện Lightweight Charts™ của <a href="https://www.tradingview.com/" target="_blank" rel="noopener">TradingView</a>. Phiên bản 1.9.</p>
+  <p class="src">Dữ liệu: Binance Futures, hợp đồng vĩnh cửu BTCUSDT và XAUUSDT (trên TradingView là BTCUSDT.P, XAUUSDT.P); riêng vàng trước 1/1/2026 là PAXGUSDT giao ngay của Binance. Khi máy không vào được Binance Futures, app tạm lấy nến đã đóng từ kho dữ liệu công khai của Binance (data.binance.vision) và giá giao ngay BTCUSDT, XAUTUSDT cho các nến kho chưa có. Giá của mã đang xem lấy lúc: <span id="helpAsOf">…</span> (giờ Việt Nam). Nến tính theo giờ UTC, nên nến ngày mở lúc 7:00 sáng giờ Việt Nam; nến tuần mở thứ Hai, nến tháng mở ngày 1, như trên Binance; nến 5 phút, 25 phút, 1 giờ thì ghi giờ Việt Nam. Biểu đồ vẽ bằng thư viện Lightweight Charts™ của <a href="https://www.tradingview.com/" target="_blank" rel="noopener">TradingView</a>. Phiên bản 2.0.</p>
 </div>
 
 <script src="lib/lightweight-charts-5.2.1.js"></script>

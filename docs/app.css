@@ -227,6 +227,7 @@ svg.mt{width:16px;height:16px;margin-left:auto;color:var(--mute);transition:tran
 .gm[open] h4{font-weight:600}
 .gm .gb{padding:0 0 8px}
 .help p{margin:0 0 6px}
+.help ol{margin:0 0 6px;padding-left:22px}
 .help .src{color:var(--mute);font-size:13px;border-top:1px solid var(--line);margin:0;padding-top:10px}
 .help a{color:var(--acc)}
 kbd{font:600 12px var(--font);border:1px solid var(--line);border-bottom-width:2px;border-radius:3px;padding:0 4px;background:var(--bg)}
@@ -254,7 +255,8 @@ kbd{font:600 12px var(--font);border:1px solid var(--line);border-bottom-width:2
   .rail{width:36px}.rail .tb{width:30px;height:30px}
   .bot{height:28px;padding:0 2px}.bot .tb{height:24px;min-width:28px;font-size:12px}
   .lg{max-width:calc(100% - 74px)}.lg .x{display:none}
-  .lg{display:flex;flex-wrap:wrap;column-gap:4px}.lr{column-gap:4px}.lg::before{content:'';flex:0 0 100%;order:-1}.lg .lr:first-child{order:-2}   /* chú thích trên màn hẹp: dòng ngắn thì nằm cạnh nhau, riêng dòng giá đứng một mình */
+  .lg{display:flex;flex-wrap:wrap;column-gap:4px}.lr{column-gap:3px}.lg::before{content:'';flex:0 0 100%;order:-1}.lg .lr:first-child{order:-2}   /* chú thích trên màn hẹp: dòng ngắn thì nằm cạnh nhau, riêng dòng giá đứng một mình */
+  .lg .trong,.lg .pk>.lb,.lg .pk>span:first-child{display:none}   /* dòng Lệnh: chưa có lệnh phân kỳ nào thì cất; có thì bỏ tên dòng và con mắt (ẩn, hiện trong menu Chỉ báo) cho vừa một dòng */
   .lg .lr+.lr .gr,.lg .dai .gr{display:none}   /* và bỏ nút bánh răng của các lớp trên ô giá (đã có nút Thông số ở thanh trên) cho vừa một dòng */
   .lf{display:none}.sf{display:inline}
   .hint{max-width:calc(100% - 24px)}
@@ -266,7 +268,7 @@ kbd{font:600 12px var(--font);border:1px solid var(--line);border-bottom-width:2
 /* điện thoại nằm ngang: thấp, nên các dòng chú thích ngắn nằm cạnh nhau cho đỡ che nến; thanh dưới cao bằng lúc đứng cho dễ chạm */
 @media (max-height:480px) and (min-width:641px){
   .lg{display:flex;flex-wrap:wrap;column-gap:4px}.lg::before{content:'';flex:0 0 100%;order:-1}.lg .lr:first-child{order:-2}
-  .lg .lr+.lr .gr,.lg .lr+.lr .x{display:none}
+  .lg .lr+.lr .gr,.lg .lr+.lr .x,.lg .trong{display:none}
 }
 @media (pointer:coarse){.bot{height:28px}.bot .tb{height:24px;min-width:28px}.goc .tb{min-width:34px}}
 
