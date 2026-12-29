@@ -109,6 +109,15 @@ svg.i{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-widt
 .lg .pk>span:empty{display:none}
 .lr.off>span{opacity:.5}
 .lg.min .lr+.lr:not(.keep){display:none}
+/* bảng ATR ở góc trên bên phải ô giá: giá ở ±1, ±2, ±3 ATR để đặt TP; nằm bên phải, các dòng chú thích tự chạy quanh nó */
+.lg.cb{width:100%}
+.bt{float:right;margin:0 0 2px 6px;border-spacing:0;border-radius:3px;background:color-mix(in srgb,var(--bg) 82%,transparent);box-shadow:0 0 0 1px var(--line);font-size:11px;line-height:14px;text-align:right;white-space:nowrap}
+.bt th,.bt td{padding:0 4px;font-weight:400}
+.bt th{color:var(--mute);text-align:left}
+.bt tr:first-child th{font-size:10px;text-align:right;border-bottom:1px solid var(--line)}
+.bt tr:first-child th:first-child{text-align:left}
+.bt td+td{padding-left:2px}
+.bt .roi td{opacity:.5}
 .lg .lb{pointer-events:auto;width:18px;height:16px;border:0;border-radius:3px;background:transparent;color:var(--mute);display:inline-grid;place-items:center;cursor:pointer;padding:0;margin-left:-2px}
 .lg .lb:hover{background:var(--hover);color:var(--ink)}
 .lg .lb svg{width:13px;height:13px}
@@ -271,6 +280,24 @@ kbd{font:600 12px var(--font);border:1px solid var(--line);border-bottom-width:2
   .lg{display:flex;flex-wrap:wrap;column-gap:4px}.lg::before{content:'';flex:0 0 100%;order:-1}.lg .lr:first-child{order:-2}
   .lg .lr+.lr .gr,.lg .lr+.lr .x,.lg .trong{display:none}
 }
+/* điện thoại đứng, nằm mà có bảng ATR: dòng tên mã và giá đứng một mình, các dòng sau chảy như chữ quanh bảng, cao không hơn lúc chưa có bảng.
+   Bỏ con mắt và dòng của lớp đang ẩn (ẩn, hiện trong menu Chỉ báo); màn đứng bỏ thêm dòng Kênh (EMA 26 nằm giữa hai cột của bảng) */
+@media (max-width:640px),(max-height:480px){
+  .lg.cb{display:block}.lg.cb::before{content:none}
+  .lg.cb .lr+.lr{display:inline;-webkit-box-decoration-break:clone;box-decoration-break:clone}
+  .lg.cb .lr+.lr::before,.lg.cb .pk>span::before{content:'\200B'}   /* chỗ được xuống dòng giữa hai cụm */
+  .lg.cb .lr+.lr>*{margin-right:3px}.lg.cb .lr+.lr>.imc{margin-right:5px}.lg.cb .lr+.lr:not(.pk)>*{white-space:nowrap}
+  .lg.cb .imc{vertical-align:top}
+  .lg.cb .lr+.trong,.lg.cb .lr+.lr.off,.lg.cb .lr+.lr .lb{display:none}
+}
+@media (max-width:640px){.lg.cb .lr+.kenh{display:none}}
+/* điện thoại đứng: tên mã với nút thu gọn luôn chung một dòng (chật quá thì cất chữ tên khung, thanh trên đã có), giá ở dòng dưới */
+@media (max-width:480px){
+  .app:not(.an) .bt+.lr{display:grid;grid-template-columns:minmax(0,max-content) auto;justify-content:start}
+  .app:not(.an) .bt+.lr>.tt{display:flex;flex-wrap:wrap;height:16px;overflow:hidden;white-space:pre}
+  .app:not(.an) .bt+.lr>.lb~*{grid-column:1/-1}
+  .bt{margin-left:2px}.bt+.lr .cg{margin-left:0}
+}
 @media (pointer:coarse){.bot{height:28px}.bot .tb{height:24px;min-width:28px}.goc .tb{min-width:34px}}
 
 /* Ẩn toàn bộ: cất mọi thanh nút, chú thích, chỉ còn biểu đồ. Nút ở góc phải thanh dưới vẫn ở đúng chỗ đó trên màn hình, mờ đi, nằm trong
@@ -285,5 +312,5 @@ kbd{font:600 12px var(--font);border:1px solid var(--line);border-bottom-width:2
 @media (hover:none){.goc .tb:hover,.gaph:hover,#bNgay:hover:not([aria-expanded=true]),.lich .tb:hover{background:transparent}}   /* điện thoại: bấm xong nút không giữ nền sáng */
 .app.an #lgs{display:none}
 .app.an .giu>#lgs{display:block}   /* đang chạm giữ một nến: hiện số của nến đó, mỗi ô một dòng */
-.app.an .lg .lr+.lr,.app.an .lg button{display:none}
+.app.an .lg .lr+.lr,.app.an .lg button,.app.an .bt{display:none}
 #bAn .dong,.app.an #bAn .mo{display:none}.app.an #bAn .dong{display:inline}
