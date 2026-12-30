@@ -12,6 +12,7 @@
   --rsi:light-dark(#7e57c2,#9e80e0);--rsima:light-dark(#e08600,#ffca28);--hup:#26a69a;--hdn:#ff5252;
   --yband:light-dark(rgba(255,171,0,.24),rgba(255,193,7,.17));
   --amber:light-dark(#f57c00,#ffa726);--dblue:light-dark(#2962ff,#4c7dff);--xlab:light-dark(#131722,#363a45);
+  --kq:light-dark(#00695c,#80d8c8);--kqn:light-dark(#e0f2ef,#12332f);
   --font:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Ubuntu,"Helvetica Neue",Arial,sans-serif}
 :root[data-theme=light]{color-scheme:light}
 :root[data-theme=dark]{color-scheme:dark}
@@ -114,7 +115,7 @@ svg.i{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-widt
 .lr.off>span{opacity:.5}
 .lg.min .lr+.lr:not(.keep){display:none}
 /* bảng ATR ở góc trên bên phải ô giá: giá ở ±1, ±2, ±3 ATR để đặt TP; nằm bên phải, các dòng chú thích tự chạy quanh nó */
-.lg.cb{width:100%}
+.lg.cb,.lg.cv{width:100%}
 .bt{float:right;margin:0 0 2px 6px;border-spacing:0;border-radius:3px;background:color-mix(in srgb,var(--bg) 82%,transparent);box-shadow:0 0 0 1px var(--line);font-size:11px;line-height:14px;text-align:right;white-space:nowrap}
 .bt th,.bt td{padding:0 4px;font-weight:700}   /* cả bảng in đậm, cột ATR màu tím như đường giữa kênh (thầy nhờ 30/12/2026) */
 .bt th{color:var(--che);text-align:left}
@@ -123,6 +124,23 @@ svg.i{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-widt
 .bt tr:first-child th:first-child{text-align:left}
 .bt td+td{padding-left:2px}
 .bt .roi td{opacity:.5}
+/* bảng nhập vốn (từ 3.4, thầy nhờ 30/12/2026): ngay dưới bảng ATR. Hàng đầu là ô gõ vốn và mức rủi ro, rồi câu báo, rồi Entry, SL, ba TP mỗi thứ một cột (giá, số lượng, tiền)
+   cho thấp, đỡ đẩy nến xuống. Chỉ ô gõ vốn và chỗ chữ xanh nhận cú chạm, còn lại chạm xuyên qua xuống biểu đồ như bảng ATR */
+.von{float:right;clear:right;margin:2px 0 2px 6px;padding:2px 4px 3px;border-radius:3px;background:color-mix(in srgb,var(--bg) 92%,transparent);box-shadow:0 0 0 1px var(--line);font-size:11px;line-height:14px;white-space:nowrap}
+.vd{display:flex;align-items:center;column-gap:9px;height:18px}
+.vd label{position:relative;display:flex;align-items:center;gap:4px;font-weight:600;pointer-events:auto;cursor:text}
+.vd label::after{content:'';position:absolute;inset:-3px -5px -10px}   /* vùng chạm cao thêm về phía dưới; phía trên là chú thích, có các nút nhỏ */
+.vd input{position:relative;z-index:1;width:74px;height:17px;padding:0 4px;border:1px solid var(--acc);border-radius:3px;background:var(--bg);color:var(--ink);font:700 11.5px/1 var(--font);font-variant-numeric:tabular-nums;text-align:right}
+.vd input::placeholder{font-weight:400;color:var(--mute);opacity:1}
+.vr{color:var(--mute)}.vr em{color:var(--ink);font-weight:700}
+.vc,.vn{margin:0}.vc{font-weight:600}
+.vn{width:0;min-width:100%;white-space:normal;color:var(--mute)}   /* câu dài tự xuống dòng, không làm bảng rộng ra */
+.von .lk{display:flex;align-items:center;font-weight:600}.von .lk svg{width:13px;height:13px}
+.vl{--g:8px;display:grid;grid-template-rows:repeat(4,auto);grid-auto-flow:column;column-gap:var(--g);margin-top:1px;text-align:right;font-weight:700}.vl.it{grid-template-rows:repeat(2,auto)}.vl i{font-style:normal}.vl .hep{display:none}
+.vh{display:contents}
+.vh>:first-child{font-size:10px;border-bottom:1px solid var(--line);margin-right:calc(-1*var(--g));padding-right:var(--g)}.vh:last-child>:first-child{margin-right:0;padding-right:0}
+.vh:first-child>*{text-align:left}.vh:first-child>:not(:first-child){font-size:10px;font-weight:600;color:var(--mute)}
+.vh.roi>*{opacity:.5}
 .lg .lb{pointer-events:auto;width:18px;height:16px;border:0;border-radius:3px;background:transparent;color:var(--mute);display:inline-grid;place-items:center;cursor:pointer;padding:0;margin-left:-2px}
 .lg .lb:hover{background:var(--hover);color:var(--ink)}
 .lg .lb svg{width:13px;height:13px}
@@ -132,7 +150,7 @@ svg.i{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-widt
 .lg .lk{position:relative;pointer-events:auto;padding:0;border:0;background:none;color:var(--acc);font:inherit;cursor:pointer;white-space:nowrap}.lg .lk::after{content:'';position:absolute;inset:-6px -4px}   /* chữ bấm được ở chú thích: khung 1W, 1M thì qua khung 1D để xem phân kỳ, khung 1D thì tới lệnh gần nhất */
 @media (hover:hover){.lg .lk:hover{text-decoration:underline}}
 @media (pointer:coarse){.lg .lb{position:relative}.lg .lb::after{content:'';position:absolute;inset:-5px -1px}}   /* màn cảm ứng: nút nhỏ nhưng vùng chạm cao hơn */
-@media (pointer:coarse){.cam .lg button{pointer-events:none}.cam .lg .lb{visibility:hidden}}   /* đang cầm bút vẽ: các nút nhỏ ở chú thích tạm ẩn, chạm vào đâu trên biểu đồ cũng là vẽ, không lỡ tay tắt mất một ô chỉ báo */
+@media (pointer:coarse){.cam .lg button,.cam .lg label{pointer-events:none}.cam .lg .lb{visibility:hidden}}   /* đang cầm bút vẽ: các nút nhỏ ở chú thích tạm ẩn, chạm vào đâu trên biểu đồ cũng là vẽ, không lỡ tay tắt mất một ô chỉ báo */
 .pos{color:var(--up)}.neg{color:var(--down)}
 .c-rsi{color:var(--rsi)}.c-rsima{color:var(--rsima)}
 .c-chu{color:var(--chu)}.c-chd{color:var(--chd)}.c-che{color:var(--che)}.c-e13{color:var(--e13)}.c-ml{color:var(--ml)}.c-fi{color:var(--fi)}.c-ad{color:var(--ad)}
@@ -275,6 +293,7 @@ svg.mt{width:14px;height:14px;margin-left:auto;color:var(--mute);transition:tran
 .help ol li{margin-bottom:5px}.help ul li{margin-bottom:2px}
 .help .cb{color:var(--mute)}.help .cb::before{content:"· chỉ báo: "}   /* chỉ báo của từng bước, đứng ngay sau tên phương pháp */
 .help a{color:var(--acc)}
+.help #helpPk{margin:7px 0 5px;padding:6px 9px;border-left:3px solid var(--kq);border-radius:4px;background:var(--kqn);color:var(--kq)}   /* kết quả giao dịch: màu riêng cho khác các mục khác (thầy dặn 30/12/2026) */
 kbd{font:600 12px var(--font);border:1px solid var(--line);border-bottom-width:2px;border-radius:3px;padding:0 4px;background:var(--bg)}
 
 /* hàng trên cùng hẹp dần: bớt chữ theo thứ tự ít quan trọng trước, để chữ Update có ngày và các nút luôn còn đủ.
@@ -309,7 +328,7 @@ kbd{font:600 12px var(--font);border:1px solid var(--line);border-bottom-width:2
   .bot .ve .tb{width:min(32px,calc((100vw - 21px)/12));min-width:0;height:30px;padding:0}   /* đủ chỗ cho cả bốn nút nét vẽ, nên lúc chúng hiện ra không nút nào bị đẩy đi */
   .ve hr{margin:0 2px}.nets{gap:0}
   .lg{max-width:calc(100% - 74px)}.lg .x{display:none}
-  .lg{display:flex;flex-wrap:wrap;column-gap:4px}.lr{column-gap:3px}.lg::before{content:'';flex:0 0 100%;order:-1}.lg .lr:first-child{order:-2}   /* chú thích trên màn hẹp: dòng ngắn thì nằm cạnh nhau, riêng dòng giá đứng một mình */
+  .lg{display:flex;flex-wrap:wrap;column-gap:4px}.lr{column-gap:3px}.lg::before{content:'';flex:0 0 100%;order:-1}.lg .lr:first-child,.lg .dau{order:-2}   /* chú thích trên màn hẹp: dòng ngắn thì nằm cạnh nhau, riêng dòng giá đứng một mình */
   .lg .trong,.lg .pk>.lb,.lg .pk>span:first-child{display:none}   /* dòng Lệnh: chưa có lệnh phân kỳ nào thì cất; có thì bỏ tên dòng và con mắt (ẩn, hiện trong bảng Chỉ báo) cho vừa một dòng */
   .lg .lr+.lr .gr{display:none}   /* và bỏ nút bánh răng của các lớp trên ô giá (đã có nút Chỉ báo ở thanh trên) cho vừa một dòng */
   .lg .lr:has(.c-ml) .gr{display:none}   /* dòng MACD có thêm số của đường MACD thì cũng vậy */
@@ -324,7 +343,7 @@ kbd{font:600 12px var(--font);border:1px solid var(--line);border-bottom-width:2
 @media (max-width:359px){.coin,.upd:has(.nghi) b{display:none}.st{padding:0 7px}.upd{padding:0 3px}}
 /* điện thoại nằm ngang: thấp, nên các dòng chú thích ngắn nằm cạnh nhau cho đỡ che nến; thanh dưới cao bằng lúc đứng cho dễ chạm */
 @media (max-height:480px) and (min-width:641px){
-  .lg{display:flex;flex-wrap:wrap;column-gap:4px}.lg::before{content:'';flex:0 0 100%;order:-1}.lg .lr:first-child{order:-2}
+  .lg{display:flex;flex-wrap:wrap;column-gap:4px}.lg::before{content:'';flex:0 0 100%;order:-1}.lg .lr:first-child,.lg .dau{order:-2}
   .lg .lr+.lr .gr,.lg .lr+.lr .x,.lg .trong{display:none}
 }
 /* điện thoại đứng, nằm mà có bảng ATR: dòng tên mã và giá đứng một mình, các dòng sau chảy như chữ quanh bảng, cao không hơn lúc chưa có bảng.
@@ -337,14 +356,31 @@ kbd{font:600 12px var(--font);border:1px solid var(--line);border-bottom-width:2
   .lg.cb .imc{vertical-align:top}
   .lg.cb .lr+.trong,.lg.cb .lr+.lr.off,.lg.cb .lr+.lr .lb{display:none}
 }
-@media (max-width:640px){.lg.cb .lr+.kenh{display:none}}
-@media (max-height:480px) and (min-width:641px){.lg .lr+.gan,.lg.cb .lr+.lr.gan{display:none}}   /* nằm ngang: màn thấp mà rộng, lệnh gần nhất thường đang thấy trên biểu đồ, nên cất chỗ bấm về lệnh đó */
+@media (max-width:640px){.lg.cb .lr+.kenh{display:none}
+  .lg .von{position:absolute;float:none;top:100%;right:0;margin:3px 0 0}   /* màn đứng: nằm dưới cả bảng ATR lẫn chú thích, vì hai thứ đó đã đầy bề ngang; cột tên dòng ghi gọn */
+  .vl{--g:6px;font-size:10.5px}.vl .rong{display:none}.vl .hep{display:inline}}
+@media (max-width:372px){.vl{--g:4px;font-size:10px}.vh>:first-child{font-size:9px}}
+@media (max-width:352px){.vl{--g:4px;font-size:9.2px;letter-spacing:-.1px}.vh>:first-child{font-size:8px}}
+@media (max-width:640px),(max-height:480px){.von .x,.lg.cv.tr .pk>span{display:none}}   /* tr: bảng nhập vốn đang bày đúng lệnh ở dòng Lệnh, nên dòng đó cất SL, TP đi, đỡ một hàng */
+/* điện thoại nằm ngang: ô giá thấp nên bảng nhập vốn nằm bên trái bảng ATR (tắt bảng ATR thì ngay góc phải), cột tên dòng ghi gọn; chú thích chảy quanh nó.
+   Đang bày giá của một lệnh thì cất Mở, Cao, Thấp, nên chú thích không cao hơn bảng */
+@media (max-height:480px) and (min-width:641px){
+  .von{clear:none;margin-top:0}
+  .vl{--g:6px;font-size:10.5px}.vl .rong{display:none}.vl .hep{display:inline}
+  .lg.cv:has(.vl) .dau .x{display:none}
+  .lg.cv{display:block}.lg.cv::before{content:none}
+  .lg.cv .lr+.lr{display:inline;-webkit-box-decoration-break:clone;box-decoration-break:clone}
+  .lg.cv .lr+.lr::before{content:'\200B'}
+  .lg.cv .lr+.lr>*{margin-right:3px;white-space:nowrap}.lg.cv .lr+.lr>.imc{margin-right:5px;vertical-align:top}
+  .lg.cv .lr+.trong,.lg.cv .lr+.lr.off,.lg.cv .lr+.lr .lb{display:none}
+}
+@media (max-height:480px) and (min-width:641px){.lg .lr+.gan,.lg.cb .lr+.lr.gan,.lg.cv .lr+.lr.gan{display:none}}   /* nằm ngang: màn thấp mà rộng, lệnh gần nhất thường đang thấy trên biểu đồ, nên cất chỗ bấm về lệnh đó */
 /* điện thoại đứng: tên mã với nút thu gọn luôn chung một dòng (chật quá thì cất chữ tên khung, thanh trên đã có), giá ở dòng dưới */
 @media (max-width:480px){
-  .app:not(.an) .bt+.lr{display:grid;grid-template-columns:minmax(0,max-content) auto;justify-content:start}
-  .app:not(.an) .bt+.lr>.tt{display:flex;flex-wrap:wrap;height:16px;overflow:hidden;white-space:pre}
-  .app:not(.an) .bt+.lr>.lb~*{grid-column:1/-1}
-  .bt{margin-left:2px}.app:not(.an) .bt+.lr{padding-right:0}.bt+.lr .cg{margin-left:0}   /* khung tháng: bảng rộng hơn, phần trăm hai chữ số vẫn vừa một dòng với giá */
+  .app:not(.an) .bt~.dau{display:grid;grid-template-columns:minmax(0,max-content) auto;justify-content:start}
+  .app:not(.an) .bt~.dau>.tt{display:flex;flex-wrap:wrap;height:16px;overflow:hidden;white-space:pre}
+  .app:not(.an) .bt~.dau>.lb~*{grid-column:1/-1}
+  .bt{margin-left:2px}.app:not(.an) .bt~.dau{padding-right:0}.bt~.dau .cg{margin-left:0}   /* khung tháng: bảng rộng hơn, phần trăm hai chữ số vẫn vừa một dòng với giá */
 }
 @media (pointer:coarse){.bot .tb{height:24px;min-width:28px}.goc .tb{min-width:34px}}
 @media (pointer:coarse) and (min-width:641px){.bot{height:28px}}
@@ -361,5 +397,5 @@ kbd{font:600 12px var(--font);border:1px solid var(--line);border-bottom-width:2
 @media (hover:none){.goc .tb:hover,.gaph:hover,#bNgay:hover:not([aria-expanded=true]),#bVe:hover:not([aria-expanded=true]),.ve .tb:hover:not([aria-pressed=true]),.lich .tb:hover{background:transparent}}   /* điện thoại: bấm xong nút không giữ nền sáng */
 .app.an #lgs{display:none}
 .app.an .giu>#lgs{display:block}   /* đang chạm giữ một nến: hiện số của nến đó, mỗi ô một dòng */
-.app.an .lg .lr+.lr,.app.an .lg button,.app.an .bt{display:none}
+.app.an .lg .lr+.lr,.app.an .lg button,.app.an .bt,.app.an .von{display:none}
 #bAn .dong,.app.an #bAn .mo{display:none}.app.an #bAn .dong{display:inline}
