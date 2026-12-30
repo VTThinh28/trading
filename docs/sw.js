@@ -1,7 +1,7 @@
 /* Giữ app trong máy để mở ngay và mở được khi mất mạng. Giá mới do nen.js lấy thẳng từ Binance, OKX, không đi qua đây.
    Sửa bất kỳ tệp nào trong danh sách thì phải tăng BAN, app mới lên bản mới. */
 'use strict';
-const BAN = 'trading-2.6';
+const BAN = 'trading-2.7';
 const TEP = ['./', 'index.html', 'app.css', 'app.js', 'nen.js', 'cai-dat.js', 'lib/lightweight-charts-5.2.1.js',
   'data/btcusdt-1d.json', 'data/xauusd-1d.json', 'manifest.webmanifest',
   'icons/btc-32.png', 'icons/btc-180.png', 'icons/btc-192.png', 'icons/btc-512.png', 'icons/btc-maskable-192.png', 'icons/btc-maskable-512.png'];
