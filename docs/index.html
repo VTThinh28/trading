@@ -38,9 +38,8 @@
   <span class="sep"></span>
   <button class="tb" id="bReplay" aria-pressed="false" title="Phát lại từng nến" aria-label="Phát lại"><svg class="i" viewBox="0 0 20 20"><path d="M4.5 10a5.5 5.5 0 1 0 1.8-4.1"/><path d="M4.5 3v3.6h3.6"/><path d="M9 7.6l3.6 2.4L9 12.4z" fill="currentColor"/></svg><span class="t">Phát lại</span></button>
 </header>
-<button class="tb" id="bCai" aria-haspopup="dialog" aria-expanded="false" aria-controls="pCai" title="Cài đặt: đường lưới, đồng bộ hai máy" aria-label="Cài đặt"><svg class="i" viewBox="0 0 20 20"><circle cx="10" cy="10" r="2.6"/><path d="M8.7 2.8h2.6l.4 2.1 1.6.9 2-.7 1.3 2.2-1.6 1.4v2.6l1.6 1.4-1.3 2.2-2-.7-1.6.9-.4 2.1H8.7l-.4-2.1-1.6-.9-2 .7-1.3-2.2L5 11.3V8.7L3.4 7.3l1.3-2.2 2 .7 1.6-.9z"/></svg><span class="t">Cài đặt</span></button>
-<span class="updt" id="updTx"></span>
-<button class="upd" id="upd" type="button" aria-label="Tải lại biểu đồ"><svg class="i" viewBox="0 0 20 20" aria-hidden="true"><path d="M15.6 8.2A6 6 0 1 0 16 10.6"/><path d="M16.2 4v4.4h-4.4"/></svg></button>
+<button class="tb" id="bCai" aria-haspopup="dialog" aria-expanded="false" aria-controls="pCai" title="Cài đặt: mã giao dịch, đường lưới, đồng bộ hai máy" aria-label="Cài đặt"><svg class="i" viewBox="0 0 20 20"><circle cx="10" cy="10" r="2.6"/><path d="M8.7 2.8h2.6l.4 2.1 1.6.9 2-.7 1.3 2.2-1.6 1.4v2.6l1.6 1.4-1.3 2.2-2-.7-1.6.9-.4 2.1H8.7l-.4-2.1-1.6-.9-2 .7-1.3-2.2L5 11.3V8.7L3.4 7.3l1.3-2.2 2 .7 1.6-.9z"/></svg><span class="t">Cài đặt</span></button>
+<button class="upd" id="upd" type="button" hidden></button>
 <button class="tb" id="bHelp" aria-haspopup="dialog" aria-expanded="false" aria-controls="pHelp" title="Hướng dẫn" aria-label="Hướng dẫn"><svg class="i" viewBox="0 0 20 20"><circle cx="10" cy="10" r="7.5"/><path d="M7.8 8a2.2 2.2 0 1 1 3.4 1.8c-.8.5-1.2.9-1.2 1.8"/><circle cx="10" cy="14" r=".5" fill="currentColor"/></svg></button>
 </div>
 
@@ -211,7 +210,11 @@
 
 <div class="pop pset" id="pCai" hidden role="dialog" aria-label="Cài đặt">
   <div class="ghead"><h3>Cài đặt</h3><button class="tb" id="cClose" title="Đóng (Esc)" aria-label="Đóng Cài đặt"><svg class="i" viewBox="0 0 20 20"><path d="M5.5 5.5l9 9M14.5 5.5l-9 9"/></svg></button></div>
-  <label class="phang luoi" data-g="luoi"><span class="h4">Đường lưới</span><span class="nho">nhạt</span><input type="range" id="cLuoi" min="0" max="100" step="5" aria-label="Độ đậm nhạt của đường lưới"><span class="nho">đậm</span></label>
+  <div class="psec" data-g="ma" role="group" aria-labelledby="maTx">
+    <div class="phang"><span class="h4" id="maTx">Mã giao dịch</span></div>
+    <div class="mas"><label><input type="checkbox" data-ma="btc">BTCUSDT.P</label><label><input type="checkbox" data-ma="xaup">XAUUSDT.P</label><label><input type="checkbox" data-ma="xau">XAUUSD</label></div>
+  </div>
+  <div class="phang luoi" data-g="luoi"><span class="h4">Đường lưới</span><button class="tb" id="luoiTru" type="button" title="Nhạt hơn" aria-label="Đường lưới nhạt hơn"><svg class="i" viewBox="0 0 20 20"><path d="M5 10h10"/></svg></button><input type="range" id="cLuoi" min="0" max="100" step="5" aria-label="Độ đậm nhạt của đường lưới"><button class="tb" id="luoiCong" type="button" title="Đậm hơn" aria-label="Đường lưới đậm hơn"><svg class="i" viewBox="0 0 20 20"><path d="M5 10h10M10 5v10"/></svg></button><output class="nho" id="luoiSo" for="cLuoi"></output></div>
   <details class="psec" data-g="db">
     <summary><h4>Đồng bộ điện thoại, laptop</h4><span class="gs"></span><svg class="i mt" viewBox="0 0 20 20" aria-hidden="true"><path d="M5.5 8L10 12.5 14.5 8"/></svg></summary>
     <div class="gb" id="dbO"></div>
@@ -220,10 +223,10 @@
 
 <div class="pop help" id="pHelp" hidden role="dialog" aria-label="Hướng dẫn">
   <div class="hhead"><h3>Hướng dẫn</h3><button class="tb gaph" type="button">Mở hết</button><button class="tb" id="hClose" title="Đóng (Esc)" aria-label="Đóng hướng dẫn"><svg class="i" viewBox="0 0 20 20"><path d="M5.5 5.5l9 9M14.5 5.5l-9 9"/></svg></button></div>
-  <details class="gm">
-    <summary><h4>Phương pháp giao dịch</h4><svg class="i mt" viewBox="0 0 20 20" aria-hidden="true"><path d="M5.5 8L10 12.5 14.5 8"/></svg></summary>
+  <details class="gm cbtc">
+    <summary><h4>Phương pháp giao dịch cho BTC</h4><svg class="i mt" viewBox="0 0 20 20" aria-hidden="true"><path d="M5.5 8L10 12.5 14.5 8"/></svg></summary>
     <div class="gb">
-    <p>Dùng cho BTCUSDT.P, khung <b>1D</b>. Mười bước theo các phương pháp của Dr. Elder: chữ đậm là tên phương pháp, chữ nhạt là chỉ báo đang dùng. Đủ bước 1 tới bước 8 mới vào lệnh.</p>
+    <p>Dùng cho BTCUSDT.P, khung <b>1D</b>. Mười bước theo các phương pháp của <b>Dr. Alexander Elder</b>: chữ đậm đầu mỗi bước là tên phương pháp, chữ nhạt là chỉ báo đang dùng. Đủ bước 1 tới bước 8 mới vào lệnh.</p>
     <ol>
       <li><b>Phân kỳ MACD-Histogram</b> <span class="cb">MACD 12, 26, 9</span><br>Giá và cột MACD đi ngược nhau: hai đỉnh (hai đáy) cột cách nhau 20 tới 40 nến, ở giữa cột có qua mức 0, cột sau ngắn hơn mà giá đóng cửa lại lập đỉnh (đáy) mới. Giá chỉ ngang đỉnh (đáy) cũ, kém không quá nửa ATR, cũng tính, miễn là đường MACD cũng phân kỳ.</li>
       <li><b>Máy quét phân kỳ (Divergence Scanner)</b> <span class="cb">MACD 12, 26, 9</span><br>Cột sau không quá ba phần tư cột trước.</li>
@@ -244,18 +247,19 @@
     <summary><h4>Các mục trong Chỉ báo, Cài đặt</h4><svg class="i mt" viewBox="0 0 20 20" aria-hidden="true"><path d="M5.5 8L10 12.5 14.5 8"/></svg></summary>
     <div class="gb">
     <ul>
-      <li><b>Lệnh phân kỳ MACD</b>: nhãn B, S app tự gắn khi đủ các bước ở mục 1, và đường cam nối hai đỉnh, hai đáy. Chỉ có ở BTCUSDT.P, khung 1D.</li>
-      <li><b>MACD</b>: EMA nhanh, EMA chậm, Tín hiệu là ba số để tính. Phương pháp ở mục 1 dùng 12, 26, 9 nên cứ để vậy. Vẽ thêm đường MACD trên các cột: để xem đường này có phân kỳ không (bước 3 ở mục 1).</li>
-      <li><b>RSI</b>: so sức tăng với sức giảm của 14 nến gần nhất (Độ dài), ra số từ 0 tới 100. Quá mua: trên 70 là giá đã tăng nhiều. Quá bán: dưới 30 là giá đã giảm nhiều. Phương pháp ở mục 1 không dùng RSI, chỉ để xem thêm. Các ô còn lại (tô nền, tô màu, đường 50, đường trung bình, độ dày) chỉ đổi cách vẽ.</li>
+      <li class="cbtc"><b>Lệnh phân kỳ MACD</b>: nhãn B, S app tự gắn khi đủ các bước ở mục 1, và đường cam nối hai đỉnh, hai đáy. Chỉ có ở BTCUSDT.P, khung 1D.</li>
+      <li><b>MACD</b>: EMA nhanh, EMA chậm, Tín hiệu là ba số để tính.<span class="cbtc"> Phương pháp ở mục 1 dùng 12, 26, 9 nên cứ để vậy.</span> Vẽ thêm đường MACD trên các cột: để xem đường này có phân kỳ không<span class="cbtc"> (bước 3 ở mục 1)</span>.</li>
+      <li><b>RSI</b>: so sức tăng với sức giảm của 14 nến gần nhất (Độ dài), ra số từ 0 tới 100. Quá mua: trên 70 là giá đã tăng nhiều. Quá bán: dưới 30 là giá đã giảm nhiều.<span class="cbtc"> Phương pháp ở mục 1 không dùng RSI, chỉ để xem thêm.</span> Các ô còn lại (tô nền, tô màu, đường 50, đường trung bình, độ dày) chỉ đổi cách vẽ.</li>
       <li><b>Kênh ATR</b>: ATR là biên độ dao động trung bình của một nến. Đường tím là EMA 26; các đường trên và dưới cách đường tím 1, 2, 3 lần ATR 13.</li>
-      <li><b>Bảng ATR để đặt TP</b>: bảng nhỏ ở góc trên bên phải, ghi giá ở ±1, ±2, ±3 ATR: cột TP B màu xanh cho lệnh mua, TP S màu đỏ cho lệnh bán. Đang giữ lệnh thì bảng ghi ba giá TP của lệnh đó, mốc nào chạm rồi thì có dấu ✓.</li>
+      <li><b>Bảng ATR để đặt TP</b>: bảng nhỏ ở góc trên bên phải, ghi giá ở ±1, ±2, ±3 ATR: cột TP B màu xanh cho lệnh mua, TP S màu đỏ cho lệnh bán.<span class="cbtc"> Đang giữ lệnh thì bảng ghi ba giá TP của lệnh đó, mốc nào chạm rồi thì có dấu ✓.</span></li>
       <li><b>Chấm SL</b>: chỗ đặt SL, bằng giá đóng cửa nến trước cộng (lệnh bán) hoặc trừ (lệnh mua) 2 lần ATR 26; số 2 là Hệ số. Chấm SL cho: hiện chấm của lệnh bán (đỏ, trên giá), lệnh mua (xanh, dưới giá) hay cả hai.</li>
-      <li><b>EMA 13</b>: đường cam, giá trung bình của 13 nến gần nhất, nến càng mới tính càng nặng. Vùng giữa đường này và đường tím EMA 26 dùng ở bước 7 mục 1.</li>
+      <li><b>EMA 13</b>: đường cam, giá trung bình của 13 nến gần nhất, nến càng mới tính càng nặng.<span class="cbtc"> Vùng giữa đường này và đường tím EMA 26 dùng ở bước 7 mục 1.</span></li>
       <li><b>Impulse</b>: màu cho biết chiều nào đang bị cấm. Xanh lá (EMA 13 và cột MACD cùng lên) thì đừng bán, đỏ (cùng xuống) thì đừng mua, xanh dương thì không cấm. Dải màu ở đáy ô giá là của khung lớn hơn: xem 1D thì là nến tuần đã đóng gần nhất. Tô màu nến theo Impulse: bỏ chọn thì nến về đen trắng, màu Impulse chuyển xuống một dải ở đáy ô giá.</li>
       <li><b>Khối lượng</b>: cột ở đáy ô giá, cho biết trong nến đó mua bán bao nhiêu BTC (ở XAUUSDT.P là bao nhiêu ounce vàng). XAUUSD là giá giao ngay nên không có số này.</li>
       <li><b>Dải màu đánh dấu đầu năm</b>: vệt vàng nhạt ở nến đầu năm.</li>
-      <li><b>Đường lưới</b>: các đường kẻ ngang, dọc ở nền biểu đồ. Nhạt hết cỡ thì không còn thấy.</li>
-      <li><b>Đồng bộ điện thoại, laptop</b>: ghép hai máy bằng mã QR hay mã 12 ký tự. Từ đó hình vẽ, chỉ báo, đường lưới chỉnh ở máy nào thì máy kia đổi theo, cả hai máy cần có mạng. Đang xem mã nào, khung nào, phóng to cỡ nào thì mỗi máy một kiểu. Dữ liệu được khóa mã rồi mới gởi đi. Tắt đồng bộ thì hình vẽ vẫn còn đủ ở từng máy.</li>
+      <li><b>Mã giao dịch</b>: bỏ dấu tích mã nào thì mã đó không còn ở thanh trên. Hình vẽ, chỉ báo của mã đó vẫn được giữ, tích lại là có đủ. Phải để lại ít nhất một mã.</li>
+      <li><b>Đường lưới</b>: các đường kẻ ngang, dọc ở nền biểu đồ. Dấu trừ là nhạt bớt, dấu cộng là đậm thêm, về 0% thì không còn lưới.</li>
+      <li><b>Đồng bộ điện thoại, laptop</b>: ghép hai máy bằng mã QR hay mã 12 ký tự. Từ đó hình vẽ, chỉ báo, cài đặt chỉnh ở máy nào thì máy kia đổi theo, cả hai máy cần có mạng. Đang xem mã nào, khung nào, phóng to cỡ nào thì mỗi máy một kiểu. Dữ liệu được khóa mã rồi mới gởi đi. Tắt đồng bộ thì hình vẽ vẫn còn đủ ở từng máy.</li>
     </ul>
     <p><b>Khôi phục mặc định</b> đưa chỉ báo và mọi số của mã đang xem về như ban đầu, hình vẽ thì không đụng tới. BTCUSDT.P, XAUUSDT.P, XAUUSD có chỉ báo và số riêng, chỉnh mã này thì hai mã kia không đổi.</p>
     </div>
@@ -271,7 +275,7 @@
       <li><b>Giờ đóng nến ngày</b>, theo giờ Việt Nam: BTCUSDT.P, XAUUSDT.P lúc 7 giờ sáng; XAUUSD lúc 5 giờ sáng, mùa hè 4 giờ sáng.</li>
       <li><b>Giá tạm tính</b>: lúc không vào được Binance hay OKX, app lấy giá ở nơi khác tính tạm và ghi chữ này màu cam. Vào lại được thì tự thay bằng giá thật.</li>
       <li><b>Giá đang xem</b> lấy lúc <span id="helpAsOf">…</span>, giờ Việt Nam.</li>
-      <li>Phiên bản 2.9. Biểu đồ vẽ bằng <a href="https://www.tradingview.com/" target="_blank" rel="noopener">TradingView Lightweight Charts™</a>, © 2026 TradingView, Inc.</li>
+      <li>Phiên bản 3.0. Biểu đồ vẽ bằng <a href="https://www.tradingview.com/" target="_blank" rel="noopener">TradingView Lightweight Charts™</a>, © 2026 TradingView, Inc.</li>
     </ul>
     </div>
   </details>
