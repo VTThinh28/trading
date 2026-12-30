@@ -18,10 +18,11 @@ const TFS = {
 // trong tệp gốc là giá giao ngay, chỉ để chỉ báo khởi động (ghep). XAUUSDT.P có từ 11/12/2025. XAUUSD là vàng giao ngay, hiện đủ từ 5/2003, mỗi tuần năm nến.
 // 1000LUNCUSDT.P: thầy dặn "chỉ trong tháng 12 về sau thôi" nên hiện từ 1/12/2026; nến cũ từ 9/9/2022 vẫn nằm trong tệp gốc để chỉ báo, nến tuần tính đúng.
 // nguon: nơi có giá; tam: câu báo khi đang dùng số tạm; ld: số chữ số lẻ của các mức ở chú thích; unit: đơn vị khối lượng, mã không có khối lượng thì không ghi;
-// kl: một đơn vị khối lượng trên sàn là bấy nhiêu đồng (1000LUNC); le: số chữ số lẻ của giá, không ghi là 2; luat: mã có lệnh phân kỳ MACD (đã đo trên giá cũ của chính mã đó); lai: xem hàm phanKy; ngan: tên ngắn trong Hướng dẫn
+// kl: một đơn vị khối lượng trên sàn là bấy nhiêu đồng (1000LUNC); le: số chữ số lẻ của giá, không ghi là 2; luat: mã có lệnh phân kỳ MACD (đã đo trên giá cũ của chính mã đó); lai: xem hàm phanKy; ngan: tên ngắn trong Hướng dẫn;
+// san: [số chữ số lẻ của số lượng một lệnh trên sàn, giá trị lệnh nhỏ nhất (USDT)], đọc ở exchangeInfo của Binance Futures ngày 30/12/2026, sàn đổi thì sửa ở đây
 const SYMS = {
-  btc: { name: 'BTCUSDT.P', ngan: 'BTC', tu: 1567900800, ghep: true, luat: true, nguon: 'Binance', ld: 0, unit: 'BTC', tam: 'Chưa vào được Binance Futures, nến mới nhất tạm tính theo giá giao ngay của Binance.' },
-  lunc: { name: '1000LUNCUSDT.P', ngan: 'LUNC', tu: 1796083200, luat: true, lai: true, nguon: 'Binance', ld: 5, le: 5, unit: 'LUNC', kl: 1000, tam: 'Chưa vào được Binance Futures, nến mới nhất tạm tính theo giá giao ngay của Binance.' },
+  btc: { name: 'BTCUSDT.P', ngan: 'BTC', tu: 1567900800, ghep: true, luat: true, nguon: 'Binance', ld: 0, unit: 'BTC', san: [3, 50], tam: 'Chưa vào được Binance Futures, nến mới nhất tạm tính theo giá giao ngay của Binance.' },
+  lunc: { name: '1000LUNCUSDT.P', ngan: 'LUNC', tu: 1796083200, luat: true, lai: true, nguon: 'Binance', ld: 5, le: 5, unit: 'LUNC', kl: 1000, san: [0, 5], tam: 'Chưa vào được Binance Futures, nến mới nhất tạm tính theo giá giao ngay của Binance.' },
   xaup: { name: 'XAUUSDT.P', tu: 0, nguon: 'Binance', ld: 1, unit: 'XAU', tam: 'Chưa vào được Binance Futures, nến mới nhất tạm tính theo giá vàng giao ngay của OKX.' },
   xau: { name: 'XAUUSD', tu: 0, nguon: 'OKX', ld: 1, tam: 'Chưa vào được OKX, nến mới nhất tạm tính theo chỉ số giá vàng của Binance.' }
 };
@@ -41,9 +42,10 @@ const KINDS = ['line', 'arrow', 'hline', 'rect'];   // các loại hình vẽ: �
 // (kênh EMA 26 ± 1, 2, 3 ATR 13 và chấm đỏ = đóng cửa nến trước + 2 ATR 26 đo lại từ chỉ báo Entry_SL_TP trên TradingView, 4/12/2026)
 // show (người dùng chốt ngày 27 và 28/12/2026): hiện sẵn RSI, MACD, kênh ATR, chấm SL, EMA 13, Impulse; khối lượng và đường MACD (ml) ẩn sẵn.
 // tp (từ 2.2, thầy nhờ 29/12/2026): bảng nhỏ góc trên bên phải ghi giá ở ±1, ±2, ±3 ATR để đặt TP.
+// von (từ 3.4, thầy nhờ 30/12/2026): bảng nhập vốn ngay dưới bảng ATR; S.von là số vốn thầy gõ, tính bằng USDT, dùng chung cho mọi mã, 0 là chưa gõ
 // Từ 2.3 (thầy bảo bỏ thứ không xài, 29/12/2026) không còn SMA, MACD nhanh, MACD chậm, Entry theo Elder, công cụ Lệnh; RSI và khối lượng thầy bảo giữ
 // fi, ad (Force Index, A/D, từ 3.2, thầy nhờ 30/12/2026): mỗi thứ một ô riêng, hiện sẵn ở mã nào thì xem hienSan; p.fi là độ dài EMA của Force Index
-const DEF = { sym: 'btc', tf: '1d', type: 'candle', show: { m: true, ml: false, fi: false, ad: false, rsi: true, vol: false, atr: true, dots: true, e13: true, imp: true, pk: true, tp: true }, p: { m: [12, 26, 9], fi: 2, rsi: 14, ob: 70, os: 30, atr: [26, 13], sl: [2, 26] }, o: { band: true, zone: false, mid: true, ma: 'none', maLen: 14, w: 1, year: true, side: 'short', lg: '', nen: true, mau: 'ink' }, log: false, magnet: false, luoi: 25, an: [] };
+const DEF = { sym: 'btc', tf: '1d', type: 'candle', show: { m: true, ml: false, fi: false, ad: false, rsi: true, vol: false, atr: true, dots: true, e13: true, imp: true, pk: true, tp: true, von: true }, p: { m: [12, 26, 9], fi: 2, rsi: 14, ob: 70, os: 30, atr: [26, 13], sl: [2, 26] }, o: { band: true, zone: false, mid: true, ma: 'none', maLen: 14, w: 1, year: true, side: 'short', lg: '', nen: true, mau: 'ink' }, log: false, magnet: false, luoi: 25, an: [], von: 0 };
 // bút vẽ (thầy chốt 28/12/2026): cầm bút lên lúc nào cũng là nét mảnh nhất, màu cam; muốn khác thì chọn cho riêng hình đó, lần sau lại về như vậy
 const BUT = { color: 'amber', w: 1 };
 const SIDES = ['short', 'long', 'both'];
@@ -54,7 +56,7 @@ const EL = { f: 13, s: 26, mp: [12, 26, 9] };   // Elder: Impulse = EMA 13 và c
 // sl: mấy lần ATR 26; tp: các mốc chốt lời, mỗi mốc là [đường kênh thứ mấy (ATR 13), mấy phần trăm của lệnh]; ve: chạm mốc ở đường kênh này rồi thì dời SL về giá vào
 const PK = { xa: [20, 40], ngang: .5, cot: .75, can: 2, nua: .5, fi: 2, cho: 10, gan: 1, kenh: .15, sl: 2, tp: [[1, 20], [2, 50], [3, 30]], ve: 2, atr: 13, atrSl: 26 };
 const KEY = 'btcusdt-binance-chart:v1';    // bản lưu tới bản 18 (một bộ dùng chung cho các mã); hình vẽ vẫn lưu dưới khóa này
-const KEY2 = 'btcusdt-binance-chart:v2';   // từ bản 19: { v: 2, def, sym, magnet, luoi, an, per: { btc: {phần riêng}, lunc: …, xau: …, xaup: … } }
+const KEY2 = 'btcusdt-binance-chart:v2';   // từ bản 19: { v: 2, def, sym, magnet, luoi, an, von, per: { btc: {phần riêng}, lunc: …, xau: …, xaup: … } }
 const DEFV = 2;   // đời của bộ mặc định DEF.show. Bản lưu có def nhỏ hơn thì các chỉ báo đang bật được đưa về mặc định mới một lần, thông số giữ nguyên
 const clone = o => JSON.parse(JSON.stringify(o));
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -64,7 +66,7 @@ function store(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return 
 function fetchStore(k) { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } }
 
 // Riêng từng mã (chốt ngày 6/12/2026: các mã chạy độc lập, chỉnh mã này thì mã kia không đổi theo): khung thời gian,
-// kiểu nến hay đường, các ô và lớp đang bật, mọi thông số, cách hiện, màu đường giá, thang log. Dùng chung: mã đang xem, nam châm, đường lưới, các mã đang tắt.
+// kiểu nến hay đường, các ô và lớp đang bật, mọi thông số, cách hiện, màu đường giá, thang log. Dùng chung: mã đang xem, nam châm, đường lưới, các mã đang tắt, vốn.
 const OWN = ['tf', 'type', 'show', 'p', 'o', 'log'];
 const isObj = o => !!o && typeof o === 'object';
 // các chỉ báo hiện sẵn của một mã. Force Index, A/D là dấu hiệu ở bước 3 của luật phân kỳ nên hiện sẵn ở mã có luật; hai mã vàng chưa có luật thì để tắt
@@ -108,8 +110,9 @@ function docAn(a) {
   const x = Object.keys(SYMS).filter(k => Array.isArray(a) && a.includes(k));
   return x.length < Object.keys(SYMS).length ? x : x.filter(k => k !== DEF.sym);
 }
+const laVon = x => typeof x === 'number' && x >= 0 && x <= 1e9;
 // phần dùng chung cho mọi mã
-const chungCua = o => ({ magnet: isObj(o) && typeof o.magnet === 'boolean' ? o.magnet : DEF.magnet, luoi: isObj(o) && isInt(o.luoi, 0, 100) ? o.luoi : DEF.luoi, an: docAn(isObj(o) ? o.an : null) });
+const chungCua = o => ({ magnet: isObj(o) && typeof o.magnet === 'boolean' ? o.magnet : DEF.magnet, luoi: isObj(o) && isInt(o.luoi, 0, 100) ? o.luoi : DEF.luoi, an: docAn(isObj(o) ? o.an : null), von: isObj(o) && laVon(o.von) ? o.von : DEF.von });
 const PER = {};    // phần riêng của từng mã; phần của mã đang xem cũng chính là S.tf, S.type, S.show, S.p, S.o, S.log
 const SEEN = {};   // phần riêng của từng mã như lần cuối trang này đọc hoặc ghi được vào bộ nhớ trình duyệt (chuỗi JSON)
 function loadState() {
@@ -146,7 +149,7 @@ function ghiS() {
     const cur = JSON.stringify(o.per[k]);
     if (cur !== SEEN[k]) { PER[k] = ownOf(o.per[k], k); SEEN[k] = cur; }
   }
-  if (store(KEY2, { v: 2, def: DEFV, sym: S.sym, magnet: S.magnet, luoi: S.luoi, an: S.an, per: PER })) for (const k in SYMS) SEEN[k] = JSON.stringify(PER[k]);
+  if (store(KEY2, { v: 2, def: DEFV, sym: S.sym, magnet: S.magnet, luoi: S.luoi, an: S.an, von: S.von, per: PER })) for (const k in SYMS) SEEN[k] = JSON.stringify(PER[k]);
 }
 
 const SY = () => SYMS[S.sym];
@@ -181,7 +184,7 @@ const fmtI = x => fmt(x, SY().le ? SY().le + 1 : Math.abs(x) >= 100 ? 1 : 2);   
 const fmtK = x => fmt(x, Math.abs(x - Math.round(x)) < 1e-9 ? 0 : Math.abs(x * 10 - Math.round(x * 10)) < 1e-9 ? 1 : 2);   // hệ số, số R: 2 → "2", 2,5 → "2,5"
 const fmtL = x => x === x ? fmt(x, SY().ld) : '–';   // các mức giá ở chú thích: BTC tròn đơn vị, vàng 1 chữ số lẻ, LUNC 5
 const fmtLv = x => x > 0 ? fmtL(x) : '–';   // mức kênh từ 0 trở xuống không có nghĩa: ghi gạch
-const narrow = () => matchMedia('(max-width:640px), (max-height:480px)').matches;   // điện thoại, hoặc cửa sổ thấp (điện thoại xoay ngang)
+const HEP = matchMedia('(max-width:640px), (max-height:480px)'), narrow = () => HEP.matches;   // điện thoại, hoặc cửa sổ thấp (điện thoại xoay ngang)
 const lgMin = () => S.o.lg === 'min';   // chú thích ô giá: mở đủ, trừ khi đã bấm nút thu gọn
 const pct = (x, d = 2) => (x > 0 ? '+' : x < 0 ? '−' : '') + nf(d).format(Math.abs(x * 100)) + '%';
 const WD = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
@@ -327,11 +330,11 @@ function impulseUp(D, tf) {
    x kết thúc, X giá ra của phần cuối, out (TP, SL, hòa vốn), bo nến thôi chờ, nguoc: thôi vì bước 6, hep: thôi vì bước 8, là bề cao kênh so với giá }, −1 là chưa có;
    lv[j]: ở nến j đang nói tới chỗ thứ mấy (−1: không có); tu[j], hw[j]: Impulse, cột MACD của nến tuần đang chạy; im[j]: Impulse của nến ngày;
    vi(ch, j): vì sao nến j chưa cho vào: 1 Impulse tuần cấm, 2 Impulse ngày cấm, 3 giá còn xa vùng giá trị; 0 là cho. */
-function phanKy(D, tuNgay = SY().tu) {   // D: nến ngày của mã đang xem (mã có luat trong SYMS); chỉ kể các chỗ đủ phân kỳ từ ngày tuNgay
+function phanKy(D, sym = S.sym, tuNgay = SYMS[sym].tu) {   // D: nến ngày của mã sym (mã có luat trong SYMS); chỉ kể các chỗ đủ phân kỳ từ ngày tuNgay
   const N = D.N, c = D.c, M = macd(c, EL.mp), e13 = ema(c, EL.f), e26 = ema(c, EL.s), im = impulseArr(c), aK = atrW(D, PK.atr), aS = atrW(D, PK.atrSl), ds = [];
-  const F = forceIndex(D, PK.fi), AD = accDist(D), { lai } = SY();
+  const F = forceIndex(D, PK.fi), AD = accDist(D), { lai } = SYMS[sym];
   const thap = (f, a, b) => { let k = Math.max(0, a); for (let q = k + 1; q <= b; q++) if (f(q) < f(k)) k = q; return k; };   // nến có số thấp nhất, bằng nhau thì lấy nến trước
-  const W = getD(S.sym, '1w'), w13 = ema(W.c, EL.f), wa = ema(W.c, EL.mp[0]), wb = ema(W.c, EL.mp[1]), wm = macd(W.c, EL.mp), tu = new Int8Array(N).fill(2), hw = new Float64Array(N).fill(NaN), tiep = (e, x, n) => e + 2 / (n + 1) * (x - e);
+  const W = getD(sym, '1w'), w13 = ema(W.c, EL.f), wa = ema(W.c, EL.mp[0]), wb = ema(W.c, EL.mp[1]), wm = macd(W.c, EL.mp), tu = new Int8Array(N).fill(2), hw = new Float64Array(N).fill(NaN), tiep = (e, x, n) => e + 2 / (n + 1) * (x - e);
   for (let j = 0, p = -1; j < N; j++) {   // p: nến tuần đã đóng gần nhất trước tuần chứa nến j
     const s0 = weekStart(D.t[j]);
     while (p + 1 < W.N && W.t[p + 1] < s0) p++;
@@ -477,12 +480,20 @@ async function live(byHand) {           // lấy ngay giá của mã đang xem r
   if (!V || document.hidden) return;
   await refresh(sym, byHand);
   if (me !== loop || document.hidden) return;
+  xemMaKhac();
   failN = FAIL[sym] ? failN + 1 : 0;
   loopT = setTimeout(live, !failN && RAW[sym].nghi ? 30e3 : Math.min(30e3, NHIP * 2 ** failN));   // vàng đang nghỉ thì nửa phút mới hỏi lại một lần
+}
+// Bảng nhập vốn báo cả lệnh vào được của mã có luật khác đang hiện ở thanh trên, nên giá của mã đó cũng phải mới: 10 phút lấy một lần, qua ngày mới (7 giờ sáng) thì lấy ngay, hỏng thì một phút sau thử lại
+const HOI_AT = {};   // từng mã: lúc hỏi giá gần nhất (ms)
+function xemMaKhac() {
+  const t = Date.now();
+  if (S.show.von) for (const k of dsMa()) if (k !== S.sym && SYMS[k].luat && RAW[k] && (t - (HOI_AT[k] || 0) > (FAIL[k] ? 60e3 : 600e3) || dayStart(t / 1000) > dayStart((HOI_AT[k] || 0) / 1000))) refresh(k);
 }
 const why = (e, sym) => !e ? 'lỗi mạng' : e.name === 'AbortError' ? 'mạng chậm' : e.name === 'TypeError' ? 'không nối được tới ' + SYMS[sym].nguon : e.message || 'lỗi mạng';
 const nghiTx = () => { const s = Nen.moLai() + VN; return `Thị trường vàng đang nghỉ, mở cửa lại lúc ${hm(s)} ${WD[dt(s).w]} ${dmy(s)}.`; };
 async function refresh(sym, byHand) {
+  HOI_AT[sym] = Date.now();
   // chữ Update nhấp nháy khi bấm tay, khi lấy lượt đầu, hoặc khi mạng chậm quá 1,5 giây; các lượt đều đặn thì lấy lặng lẽ
   let on = false;
   const turn = () => { if (!on && sym === S.sym) { on = true; spin++; setUpd(); } }, t0 = performance.now();
@@ -492,10 +503,11 @@ async function refresh(sym, byHand) {
     const D = RAW[sym] = await Nen.update(sym, byHand);
     FAIL[sym] = D.live ? '' : 'mới có nến đã đóng';
     if (D.live) OK_AT[sym] = Date.now();
-    if (sym === S.sym) applyNew(byHand); else dropDS(sym);
+    if (sym === S.sym) applyNew(byHand); else { dropDS(sym); veVon(); }
     if (byHand) flash(!D.live ? 'Chưa lấy được giá đang chạy, mới có nến đã đóng.' : D.tam ? SYMS[sym].tam : `Đã tải lại từ ${SYMS[sym].nguon} lúc ${hms(D.asOf + VN)}.${D.nghi ? ' ' + nghiTx() : ''}`, true);
   } catch (e) {
     FAIL[sym] = why(e, sym);
+    veVon();   // không có giá mới mà đã qua 7 giờ sáng thì lệnh đang ghi ở bảng nhập vốn hết hạn
     if (byHand) flash('Chưa lấy được giá mới: ' + FAIL[sym] + '.', true);
   }
   clearTimeout(slow);
@@ -813,7 +825,7 @@ const pkTam = e => V.D.forming && e.i === V.D.N - 1;   // vào ở nến đang c
 const pkCham = (e, j) => e.tp.filter(m => m.j >= 0 && m.j <= j);   // các mốc chốt đã chạm tính tới nến j
 const pkSL = (e, j) => pkCham(e, j).some(m => m.k >= PK.ve) ? e.E : e.S;   // SL phải để từ sau nến j
 let pkO = [];   // các nhãn đang thấy { e, x, y, w, d phía, t chữ, col màu }, để biết bấm trúng nhãn nào
-// Thứ che ở ô giá: [các dòng chú thích che tới x nào, tới y nào, bảng ATR che từ x nào, tới y nào]; chỉ đo lúc không trỏ nến nào, để trục giá khỏi nhảy theo chữ
+// Thứ che ở ô giá: [các dòng chú thích che tới x nào, tới y nào, bảng ATR và bảng nhập vốn che từ x nào, tới y nào]; chỉ đo lúc không trỏ nến nào, để trục giá khỏi nhảy theo chữ
 const TRONG = [0, 0, Infinity, 0];
 let lgO = TRONG;
 function lgDo() {
@@ -821,12 +833,12 @@ function lgDo() {
   for (const x of LG[0].el.children) {
     const r = x.getBoundingClientRect(), p = Math.round(r.right - g.left), d = Math.round(r.bottom - g.top);
     if (!r.height) continue;
-    if (x.tagName === 'TABLE') { o[2] = Math.round(r.left - g.left); o[3] = d; } else { o[0] = Math.max(o[0], p); o[1] = Math.max(o[1], d); }
+    if (x.tagName === 'TABLE' || x === VON.el) { o[2] = Math.min(o[2], Math.round(r.left - g.left)); o[3] = Math.max(o[3], d); } else { o[0] = Math.max(o[0], p); o[1] = Math.max(o[1], d); }
   }
   return o;
 }
 function lgSoat() {   // chú thích, bảng ATR vừa cao lên hay thấp xuống: báo thư viện tính lại trục giá, để nhãn và nến mới không nằm khuất dưới đó
-  if (!cs || !LG[0] || !(coPk() || S.show.tp) || crossI != null) return;
+  if (!cs || !LG[0] || !(coPk() || S.show.tp || S.show.von) || crossI != null) return;
   const o = lgDo();
   if (o[1] === lgO[1] && o[3] === lgO[3]) return;
   const A = V.arr[S.type === 'line' ? 'close' : 'candles'];
@@ -846,15 +858,15 @@ class PkLayer {
     const { height: H } = chart.paneSize(0), w = xOfL(1) - x0, M = leGia(), T = M.top * H, B = M.bottom * H, h1 = H - T - B - 1, nhan = [];
     if (crossI == null) lgO = lgDo();
     const i0 = Math.max(0, a), i1 = Math.min(b, shown() - 1), f = S.log ? Math.log : x => x;
-    const them = (j, tren, cao) => { const i = j - V.st; if (i >= i0 && i <= i1) nhan.push({ p: f(pkGia(j, tren)), tren, cao, max: .46, t0: Math.max(1, x0 + i * w - 22 < lgO[0] ? lgO[1] + 2 : 0, x0 + i * w + 22 > lgO[2] ? lgO[3] + 2 : 0) }); };
+    const them = (j, tren, cao) => { const i = j - V.st; if (i >= i0 && i <= i1) nhan.push({ p: f(pkGia(j, tren)), tren, cao, max: S.show.von ? .72 : .46, t0: Math.max(1, x0 + i * w - 22 < lgO[0] ? lgO[1] + 2 : 0, x0 + i * w + 22 > lgO[2] ? lgO[3] + 2 : 0) }); };
     const truoc = {};   // nhãn cùng phía ngay trước: sát nhau quá thì nhãn sau được dời ra xa nến hơn (paintPkNhan), nên chừa thêm chỗ
     if (coPk()) for (const e of V.raw.pk.ds) {
       if (e.i >= 0) { const u = truoc[e.ch], b = u && (e.i - u.i) * w < 20 ? u.b + 1 : 0; truoc[e.ch] = { i: e.i, b }; them(e.i, e.ch < 0, 9 + PILL_H + b * (PILL_H + 1)); }
       if (e.out === 'SL') them(e.x, e.ch < 0, (w >= 3 ? 22 + PILL_H / 2 : 11) + ((e.x - e.i) * w < 20 + PK_SL ? 9 + PILL_H : 0));
     }
-    let cao = -Infinity;   // nến cao nhất trong những nến nằm sau bảng ATR
+    let cao = -Infinity;   // nến cao nhất trong những nến nằm sau bảng ATR, bảng nhập vốn
     for (let i = Math.max(i0, Math.ceil((lgO[2] - x0) / w - .5)); i <= i1; i++) cao = Math.max(cao, f(pkGia(V.st + i, true)));
-    if (cao > -Infinity) nhan.push({ p: cao, tren: true, cao: 3, max: .36, t0: lgO[3] });
+    if (cao > -Infinity) nhan.push({ p: cao, tren: true, cao: 3, max: S.show.von ? .66 : .36, t0: lgO[3] });
     if (!nhan.length || h1 < 40) return null;
     let lo = Infinity, hi = -Infinity;   // khoảng giá của mọi thứ đang vẽ ở ô giá
     for (const k of GIA) for (let i = i0, A = V.arr[k]; i <= i1; i++) { const q = A[i], u = q.high || q.value, v = q.low || q.value; if (u > hi) hi = u; if (v < lo) lo = v; }
@@ -946,10 +958,11 @@ function pkGan() {
   b.addEventListener('click', () => { if (o.i >= 0) { boMoc(); hienNen(o.i - V.st); } });
   return o;
 }
+let pkDong = null;   // lệnh đang ghi ở dòng Lệnh
 function pkNoi(j, b, s, t, gan) {   // dòng Lệnh ở nến j: vào, đang giữ, vừa xong, đang chờ, hay chưa có gì
   const { ds, lv, tu, im, vi } = V.raw.pk, D = V.D, e = lv[j] < 0 ? null : ds[lv[j]], chay = D.forming && j === D.N - 1;
   const so = (nhan, x, cls) => [mk('span', 'k', nhan + '\u00a0'), mk('em', cls, fmtL(x))];   // dấu cách không ngắt: xuống dòng thì nhãn đi cùng số
-  t.replaceChildren();
+  t.replaceChildren(); pkDong = e;
   b.className = e ? e.ch > 0 ? 'pos' : 'neg' : '';
   const g = e ? null : ds.filter(q => q.x >= 0 && q.x < j).pop();
   b.parentNode.classList.toggle('trong', !e && !g);   // chưa có gì thì màn hẹp cất dòng này cho đỡ che nến
@@ -1019,8 +1032,94 @@ function syncPk() {   // Hướng dẫn: kết quả của luật trên khung ng
   if (!co) return;
   // LUNC chỉ hiện từ 1/12/2026 nhưng đếm từ nến đầu tiên 9/9/2022; BTC thì nến trước ngày app hiện là giá giao ngay nên không đếm
   const D = getD(S.sym, '1d'), dau = SY().ghep ? D.start : 0;
-  const a = (dau === D.start && V.raw.pk || phanKy(D, D.t[dau])).ds.filter(e => e.i >= 0 && e.i < (D.forming ? D.N - 1 : D.N)), z = a.filter(e => e.x >= 0), loi = z.filter(e => pkLoi(e) > 0).length;
-  el.textContent = `Tính từ ${dmy(D.t[dau])} tới ${dmy(D.t[D.N - 1])}: ${z.length} lệnh đã xong, ${loi} lời, ${z.length - loi} lỗ` + (a.length > z.length ? `, còn ${a.length - z.length} lệnh đang giữ` : '') + '. Đây là số trên giá cũ, lệnh còn ít, không có nghĩa là lần sau cũng lời.' + (dau < D.start ? ` Biểu đồ chỉ hiện từ ${dmy(D.t[D.start])} nên không thấy các lệnh trước đó.` : '');
+  const a = (dau === D.start && V.raw.pk || phanKy(D, S.sym, D.t[dau])).ds.filter(e => e.i >= 0 && e.i < (D.forming ? D.N - 1 : D.N)), z = a.filter(e => e.x >= 0), loi = z.filter(e => pkLoi(e) > 0).length;
+  // thầy dặn 30/12/2026, 22g56: mở đầu là "Kết quả giao dịch tính từ", ghi rõ các lệnh đó ở khung nào, tô màu khác các mục khác (app.css)
+  el.replaceChildren(mk('b', '', `Kết quả giao dịch tính từ ${dmy(D.t[dau])} tới ${dmy(D.t[D.N - 1])}: ${z.length} lệnh đã xong trên khung 1D (nến ngày), ${loi} lời, ${z.length - loi} lỗ${a.length > z.length ? `, còn ${a.length - z.length} lệnh đang giữ` : ''}.`),
+    ' Đây là số trên giá cũ, lệnh còn ít, không có nghĩa là lần sau cũng lời.' + (dau < D.start ? ` Biểu đồ chỉ hiện từ ${dmy(D.t[D.start])} nên không thấy các lệnh trước đó.` : ''));
+}
+
+/* ---------- bảng nhập vốn ngay dưới bảng ATR (từ 3.4, thầy nhờ 30/12/2026): gõ vốn bằng USDT, app tính rủi ro theo Dr. Elder rồi ghi Entry, SL, ba TP, số lượng.
+   Bảng luôn hiện; không có lệnh vào được thì ghi đúng câu thầy đặt: "Hiện tại không có lệnh giao dịch" ---------- */
+// RUI: chạm SL thì cả lệnh không lỗ quá 2% vốn, tính cả phí (quy tắc 2%); THANG: lỗ trong tháng cộng rủi ro của các lệnh đang giữ mà tới 6% vốn thì nghỉ tới hết
+// tháng (quy tắc 6%); cả hai ở Come Into My Trading Room tr. 228–235. PHI: phí một lần khớp trên Binance Futures, 0,05% là mức cao (lệnh thị trường), tính cho cả lúc vào lẫn lúc ra
+const RUI = .02, THANG = .06, PHI = .0005;
+const VON = { el: mk('div', 'von'), o: mk('input'), cu: '', mo: false, hen: 0 };   // cu: nội dung đang hiện; mo: đang mở xem số của lệnh cũ còn giữ; hen: vừa gõ, chờ lưu
+{
+  const l = mk('label', '', 'Vốn'), { o, el } = VON;
+  Object.assign(o, { type: 'text', inputMode: 'decimal', enterKeyHint: 'done', autocomplete: 'off', spellcheck: false, maxLength: 16, placeholder: 'nhập vốn' });
+  o.setAttribute('aria-label', 'Vốn giao dịch, tính bằng USDT');
+  l.append(o, 'USDT');
+  const d = mk('div', 'vd'); d.append(l);
+  el.setAttribute('role', 'group'); el.setAttribute('aria-label', 'Bảng nhập vốn');
+  el.append(d);
+}
+// "1000", "1.000", "1,000", "1.234,5", "1,234.5" → số. Có cả chấm lẫn phẩy thì dấu sau cùng là dấu lẻ; chỉ có một dấu mà đúng ba chữ số theo sau thì là dấu ngăn hàng nghìn
+function docVon(s) {
+  s = s.replace(/[^\d.,]/g, '');
+  const i = Math.max(s.lastIndexOf('.'), s.lastIndexOf(',')), c = s[i], hai = s.includes('.') && s.includes(','), le = s.slice(i + 1);
+  const nghin = !hai && i >= 0 && (s.split(c).length > 2 || (le.length === 3 && /^[1-9]\d{0,2}$/.test(s.slice(0, i))));
+  const x = i < 0 || nghin ? Number(s.replace(/[.,]/g, '')) : Number(s.slice(0, i).replace(/[.,]/g, '') + '.' + le);
+  return laVon(x) ? Math.round(x * 100) / 100 : 0;
+}
+const vonO = () => { const { o } = VON; o.value = !S.von ? '' : document.activeElement === o ? String(S.von).replace('.', ',') : fmtK(S.von); };   // đang gõ thì số trơn, gõ xong thì có dấu chấm hàng nghìn
+function luuVon() { if (VON.hen) { clearTimeout(VON.hen); VON.hen = 0; save(); } }
+// Cỡ của lệnh e: số lượng làm tròn xuống theo bước của sàn, chia cho các TP theo phần trăm từng mốc (làm tròn cộng dồn nên các phần cộng lại đúng bằng cả lệnh). Tính trên
+// đúng các giá ghi ở bảng, để thầy bấm máy tính lại cũng ra như vậy. du: đủ lệnh nhỏ nhất của sàn; can: vốn ít nhất để đủ
+function coLenh(e, { ld, san: [le, toi] }) {
+  const tr = x => Number(x.toFixed(ld)), b = 10 ** -le, E = tr(e.E), lo = s => Math.abs(E - s) + PHI * (E + s), it = Math.max(1, Math.ceil(toi / E / b - 1e-9)), l1 = lo(tr(e.S));
+  const n = Math.floor(S.von * RUI / l1 / b + 1e-9);
+  let cong = 0, da = 0;
+  const tp = e.tp.map(m => { const den = Math.round(n * (cong += m.p) / 100), q = (den - da) * b, g = tr(m.g); da = den; return { ...m, g, q, loi: q * (Math.abs(g - E) - PHI * (E + g)) }; });
+  return { E, tr, lo, n: n * b, tp, du: n >= it, can: Math.ceil(it * b * l1 / RUI) };
+}
+// Lệnh của mã sym lúc này (đang phát lại thì là lúc đang phát tới), luôn xét trên nến ngày dù đang xem khung nào. vao: lệnh vào được, là lệnh vừa đủ luật ở nến đóng gần nhất mà giá
+// chưa chạm TP1 hay SL; giu: lệnh cũ chưa xong; dong: nến đóng gần nhất; cu: nến đang có đã cũ (chưa lấy được giá) nên chưa biết. null: mã chưa có luật, hay chưa có nến
+const PKC = {};   // lệnh phân kỳ của mã khác, hay của khung 1D lúc đang xem 1W, 1M: có nến mới thì tính lại
+function lenhMa(sym) {
+  if (!SYMS[sym].luat || !RAW[sym]) return null;
+  const D = getD(sym, '1d'), xem = sym === S.sym;
+  if (!(xem && V.D === D && V.raw.pk) && (PKC[sym] || {}).D !== D) PKC[sym] = { D, pk: phanKy(D, sym) };
+  const { ds } = xem && V.D === D && V.raw.pk || PKC[sym].pk;
+  let j = D.N - 1;
+  if (xem && R.on) { const den = barEnd(V.times[shown() - 1], S.tf); while (j && D.t[j] >= den) j--; }
+  const dong = D.forming && j === D.N - 1 ? j - 1 : j, r = { D, j, dong, vao: null, giu: null, cu: !(xem && R.on) && Date.now() / 1000 >= D.t[dong] + 2 * DAY };
+  for (const e of ds) if (e.i >= 0 && e.i <= dong && !(e.x >= 0 && e.x <= j)) r[e.i === dong && !pkCham(e, j).length ? 'vao' : 'giu'] = e;
+  return r;
+}
+function veVon() {
+  if (!V || !S.show.von) return;
+  const sy = SY(), q = lenhMa(S.sym), { vao, giu } = q || {}, cu = !!q && q.cu, gon = R.on && narrow();   // gon: phát lại trên điện thoại thì ô giá còn thấp, bấm mới mở các con số ra
+  const e = cu ? null : (vao && !gon) || VON.mo ? vao || giu : null, nm = t => { const p = dt(t); return `${p.d}/${p.m}`; };
+  const ten = e => `${pkBS(e)} ${nm(q.D.t[e.i])}`, tien = x => { const a = Math.abs(x); return fmt(x, a >= 100 ? 0 : a >= 10 ? 1 : 2); }, co = x => S.von ? x : '–';
+  const khac = R.on ? [] : dsMa().filter(k => k !== S.sym).map(k => [k, lenhMa(k)]).filter(([, x]) => x && x.vao && !x.cu).map(([k, x]) => [k, `${tenGon(k)} đang có lệnh ${pkBS(x.vao)}`]);
+  // câu báo; các cột của lệnh: tên, giá, số lượng, tiền
+  const cau = cu ? 'Đang chờ giá mới…' : vao ? `Có lệnh ${pkBS(vao)}, vào được tới 7:00 ${nm(q.D.t[q.dong] + 2 * DAY)}` : 'Hiện tại không có lệnh giao dịch';
+  let cot = null, it = '';
+  if (e) {
+    const c = coLenh(e, sy), sl = c.tr(pkSL(e, q.j)), cham = m => m.j >= 0 && m.j <= q.j, con = c.n - c.tp.filter(cham).reduce((x, m) => x + m.q, 0), so = (n, t) => !c.du ? [] : n ? [fmt(n, sy.san[0]), t] : ['–', '–'];
+    if (S.von && !c.du) it = `Cần vốn từ ${fmt(c.can, 0)} USDT mới đủ lệnh nhỏ nhất`;
+    cot = [[[[pkBS(e), ' ' + nm(q.D.t[e.i])], 'Giá', ...c.du ? [['KL', (sy.kl || '') + sy.unit], 'USDT'] : []]], [['Entry', fmtL(c.E), ...so(c.n, tien(c.n * c.E))]], [['SL', fmtL(sl), ...so(con, tien(-con * c.lo(sl)))]],
+      ...c.tp.map(m => [[`TP${m.k} ${m.p}%`, fmtL(m.g), ...so(m.q, '+' + tien(m.loi))], cham(m)])];   // mỗi cột: [các ô từ trên xuống, giá chạm mốc này rồi thì mờ]; chưa đủ vốn cho một lệnh thì chỉ có tên và giá
+  }
+  const mo = cu ? '' : vao ? gon ? 'Entry, SL, TP' : '' : giu ? `Lệnh ${ten(giu)} đang giữ` : '';   // chỗ bấm mở, đóng các con số
+  if (VON.el.parentNode) VON.el.parentNode.classList.toggle('tr', !!e && !!pkDong && pkDong.i === e.i);   // tr: dòng Lệnh trùng lệnh trong bảng, điện thoại khỏi ghi SL, TP hai lần
+  const moi = JSON.stringify([S.sym, S.von, cau, cot, it, khac, mo, VON.mo]);
+  if (moi === VON.cu) return;   // không đổi gì thì để yên, kẻo đúng lúc đang bấm mà nút bị thay thì mất cú bấm đó
+  VON.cu = moi;
+  const { el } = VON, vd = el.firstChild, nut = (chu, viec) => { const b = mk('button', 'lk', chu); b.type = 'button'; b.addEventListener('click', viec); return b; }, rui = (chu, x, lop) => { const s = mk('span', 'vr' + (lop || '')); s.append(chu + ' ', mk('em', '', co(tien(x)))); return s; };
+  for (const x of [...vd.children].slice(1)) x.remove();
+  vd.append(rui('Rủi ro 2%', S.von * RUI), rui('Cả tháng 6%', S.von * THANG, ' x'));
+  for (const x of [...el.children].slice(1)) x.remove();
+  el.append(mk('p', 'vc' + (vao && !cu ? vao.ch > 0 ? ' c-chu' : ' c-chd' : ''), cau));
+  for (const [k, chu] of khac) el.append(nut(chu, () => setSym(k)));
+  if (mo) { const b = nut(mo, () => { VON.mo = !VON.mo; veVon(); }); b.setAttribute('aria-expanded', String(VON.mo)); b.insertAdjacentHTML('beforeend', ICON[VON.mo ? 'up' : 'down']); el.append(b); }
+  if (cot) {
+    const l = mk('div', 'vl' + (cot[0][0].length < 4 ? ' it' : '')); l.setAttribute('role', 'table'); l.setAttribute('aria-label', 'Lệnh ' + ten(e));
+    cot.forEach(([o, roi], i) => { const h = mk('div', 'vh' + (roi ? ' roi' : '')); h.setAttribute('role', 'row'); h.append(...o.map((x, k) => { const c = mk('span', !i && !k ? e.ch > 0 ? 'c-chu' : 'c-chd' : i > 1 && k === 3 && x !== '–' ? i === 2 ? 'neg' : 'pos' : ''); c.append(...!i && !k ? [x[0], mk('i', 'rong', x[1])] : !i && k === 2 ? [mk('i', 'hep', x[0]), mk('i', 'rong', x[1])] : [x]); c.setAttribute('role', k ? 'cell' : 'rowheader'); return c; })); l.append(h); });
+    el.append(l);
+  }
+  if (it) el.append(mk('p', 'vn', it));
+  lgSoat();   // bảng vừa cao lên hay thấp xuống: nến nằm sau nó phải tránh ra
 }
 let layers = [];
 const redraw = () => { for (const L of layers) if (L.req) L.req(); };
@@ -1493,7 +1592,7 @@ function build(keep, anchor) {
   for (let i = 1; i < ps.length; i++) ps[i].setStretchFactor(1);
   setAll(shown());
   layers = PANES.map(P => { const L = new DrawLayer(P.key); P.s.attachPrimitive(L); return L; });
-  for (const P of PANES) if (P.key === 'price' ? coPk() || S.show.tp : P.key !== 'rsi' && coPk()) P.s.attachPrimitive(new PkLayer(P.key));   // sau lớp hình vẽ: nhãn B, S nằm trên nhãn số nến của mũi tên
+  for (const P of PANES) if (P.key === 'price' ? coPk() || S.show.tp || S.show.von : P.key !== 'rsi' && coPk()) P.s.attachPrimitive(new PkLayer(P.key));   // sau lớp hình vẽ: nhãn B, S nằm trên nhãn số nến của mũi tên
   pickLayers = ps.map((p, i) => { const L = new PickLayer(i === 0); p.attachPrimitive(L); p.attachPrimitive(new YearLayer()); return L; });
   ps[0].attachPrimitive(new ImpLayer());
   // hình đang vẽ, đang kéo hoặc đang chọn nằm ở ô vừa bị ẩn thì bỏ
@@ -1582,22 +1681,26 @@ const gearBtn = k => { const b = lbtn('Chỉnh số', 'gear', e => openPop('pSet
 const hideBtn = (k, name) => lbtn('Ẩn ' + name, 'x', () => setShow(k, false));
 // nút con mắt: bấm để ẩn, bấm lần nữa để hiện
 const eyeBtn = (k, name) => lbtn((S.show[k] ? 'Ẩn ' : 'Hiện ') + name, S.show[k] ? 'eye' : 'eyeOff', () => setShow(k, !S.show[k]));
+const lgGia = mk('div', 'lg');   // chú thích ô giá: dựng lại biểu đồ vẫn là phần tử này, bảng nhập vốn nằm yên trong đó, để đang gõ vốn thì không mất con trỏ, bàn phím điện thoại không cụp xuống
 function makeLegends(panes) {
   const box = $('#lgs');
-  box.textContent = '';
+  for (const e of [...box.children]) if (e !== lgGia) e.remove();
+  for (const e of [...lgGia.children]) if (e !== VON.el) e.remove();
   LG = [];
   for (let pi = 0; pi < panes.length; pi++) {
-    const key = panes[pi].key, el = mk('div', 'lg');
+    const key = panes[pi].key, el = key === 'price' ? lgGia : mk('div', 'lg');
     let upd, dong = null;
     if (key === 'price') {
-      const r1 = mk('div', 'lr'), tt = mk('span', 'tt');
+      const r1 = mk('div', 'lr dau'), tt = mk('span', 'tt');
+      el.className = 'lg' + (S.show.tp ? ' cb' : '') + (S.show.von ? ' cv' : '');   // cb: có bảng ATR, cv: có bảng nhập vốn
+      if (!S.show.von) VON.el.remove(); else if (VON.el.parentNode !== el) el.prepend(VON.el);
       tt.append(mk('span', '', SY().name), mk('span', '', ` · ${TFS[S.tf].short}`), mk('span', S.show.tp ? 'x' : '', ' · ' + SY().nguon));   // màn đứng hẹp có bảng ATR: thiếu chỗ thì phần tên khung tự cất đi
       r1.append(tt);
       let bT = null;
       if (S.show.tp) {   // bảng ATR đứng đầu để nằm ở góc phải, các dòng chú thích tự chạy quanh nó
         const t = mk('table', 'bt');
         bT = [0, 1, 2, 3].map(r => { const tr = mk('tr'), o = [0, 1, 2].map(c => mk(r && c ? 'td' : 'th')); tr.append(...o); t.append(tr); return o; });
-        el.classList.add('cb'); el.append(t);
+        el.prepend(t);
       }
       // nút thu gọn (ngay sau tên mã, trước các con số để không bị đẩy xuống dòng): chỉ giữ dòng giá, dòng Lệnh, dòng Impulse,
       // ẩn các dòng kênh, EMA 13, chấm SL, khối lượng cho thoáng biểu đồ. App nhớ theo lần bấm gần nhất.
@@ -1717,7 +1820,7 @@ function makeLegends(panes) {
         if (lv) lv.textContent = y === y ? fmtI(y) : '–';
       };
     }
-    box.append(el);
+    if (el.parentNode !== box) box.append(el);
     LG.push({ el, upd, dong });
   }
 }
@@ -1726,6 +1829,7 @@ function updLegends(i) {
   if (!V) return;
   const j = V.st + (i == null ? nenNghi() : i < 0 || i >= shown() ? shown() - 1 : i);
   for (const L of LG) L.upd(j);
+  veVon();
   lgSoat();
 }
 function placeLegends() {
@@ -1962,7 +2066,7 @@ const tenGon = k => SYMS[k].name.replace(/^1000(.+)USDT\.P$/, '$1');   // 1000LU
 function theoMa() {
   syncTop();
   if (!V) return;   // chưa mở xong: boot gọi lại
-  if (S.an.includes(S.sym)) setSym(dsMa()[0]); else napMa();
+  if (S.an.includes(S.sym)) setSym(dsMa()[0]); else { napMa(); veVon(); }
 }
 function napMa() { for (const k of dsMa()) if (k !== S.sym) loadSym(k).then(() => { if (!OK_AT[k]) refresh(k); }).catch(() => {}); }   // mở sẵn các mã còn lại để đổi mã không phải chờ
 function veLuoi() {   // đường lưới trên biểu đồ, cùng thanh kéo, hai nút và số ở Cài đặt
@@ -2259,7 +2363,7 @@ function boDau() { if (!chart) return; $$('#chart canvas').forEach(c => c.dispat
 const otherPtr = e => { const q = draft ? downAt : drag; return !!q && e.pointerId !== q.ptr; };
 function onDown(e) {
   if (!chart || !V || $('#load').hidden === false || otherPtr(e)) return;
-  if (e.target.closest && e.target.closest('.selbar, .lg button, .rst')) return;
+  if (e.target.closest && e.target.closest('.selbar, .lg button, .lg label, .rst')) return;
   if (e.pointerType === 'mouse' && e.button !== 0) return;
   if (AN) return;   // đang ẩn toàn bộ: chỉ để nhìn, chạm vào hình vẽ không chọn, không kéo
   chonDuong(false);
@@ -2406,7 +2510,7 @@ function bind() {
   $('#bAn').addEventListener('click', () => datAn(!AN));
   document.addEventListener('fullscreenchange', onToanMan);
   $('#upd').addEventListener('click', () => live(true));
-  document.addEventListener('visibilitychange', () => { live(); if (document.hidden) Nen.keep(); });   // app bị che: vòng lấy giá dừng, giữ số mới nhất vào máy
+  document.addEventListener('visibilitychange', () => { live(); if (document.hidden) { Nen.keep(); luuVon(); } });   // app bị che: vòng lấy giá dừng, giữ số mới nhất vào máy
   window.addEventListener('online', () => live());
   const chEl = $('#chart');
   chEl.addEventListener('pointerdown', () => { ptrDown = true; userAt = performance.now(); }, true);
@@ -2436,11 +2540,24 @@ function bind() {
   $('#cLuoi').addEventListener('change', save);
   for (const [id, d] of [['#luoiTru', -5], ['#luoiCong', 5]]) $(id).addEventListener('click', () => { S.luoi = clamp(S.luoi + d, 0, 100); veLuoi(); save(); });
   $$('[data-ma]').forEach(c => c.addEventListener('change', () => { S.an = docAn([...S.an.filter(k => k !== c.dataset.ma), ...c.checked ? [] : [c.dataset.ma]]); save(); theoMa(); }));
+  // ô nhập vốn: gõ tới đâu tính tới đó, ngừng tay hơn nửa giây hay gõ xong thì lưu; Enter là xong, Esc là trả lại số cũ
+  let vonCu = 0, vuaVao = false;   // vuaVao: vừa chạm vào ô, chưa gõ gì: bôi hết số cũ để gõ là thay luôn (trình duyệt đặt con trỏ sau lúc chạm nên phải bôi lại ở click)
+  VON.o.addEventListener('focus', () => { vonCu = S.von; vuaVao = true; vonO(); VON.o.select(); });
+  VON.o.addEventListener('click', () => { if (vuaVao) VON.o.select(); vuaVao = false; });
+  VON.o.addEventListener('input', () => { vuaVao = false; S.von = docVon(VON.o.value); veVon(); clearTimeout(VON.hen); VON.hen = setTimeout(luuVon, 600); });
+  VON.o.addEventListener('blur', () => { luuVon(); vonO(); });
+  VON.o.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && S.von !== vonCu) { S.von = vonCu; veVon(); clearTimeout(VON.hen); VON.hen = setTimeout(luuVon); }
+    if (e.key === 'Enter' || e.key === 'Escape') { e.stopPropagation(); VON.o.blur(); }
+  });
+  vonO();
+  HEP.addEventListener('change', veVon);
   // cửa sổ khác của app trên máy này vừa đổi phần dùng chung: theo luôn, kẻo lần lưu sau ở đây ghi đè lại số cũ
-  window.addEventListener('storage', e => { const o = e.key === KEY2 && fetchStore(KEY2); if (isObj(o)) { Object.assign(S, chungCua(o)); veLuoi(); syncRail(); theoMa(); } });
+  window.addEventListener('storage', e => { const o = e.key === KEY2 && fetchStore(KEY2); if (isObj(o)) { Object.assign(S, chungCua(o), has(o, 'von') && !VON.hen ? null : { von: S.von }); veLuoi(); syncRail(); vonO(); theoMa(); } });
   $('#pReset').addEventListener('click', () => { S.p = clone(DEF.p); S.o = clone(DEF.o); S.show = hienSan(S.sym); save(); fillParams(); syncTop(); if (V) rebuildView(); });
   $$('#pSet input, #pSet select').forEach(i => i.addEventListener(i.type === 'number' ? 'input' : 'change', onParam));
   document.addEventListener('pointerdown', e => {
+    if (document.activeElement === VON.o && !VON.el.contains(e.target)) VON.o.blur();   // gõ vốn xong chạm vào biểu đồ là xong, bàn phím cụp xuống
     const open = $$('.pop').find(p => !p.hidden);
     if (open && !open.contains(e.target) && !(popA && popA.contains(e.target))) closePops();
   });
@@ -2509,10 +2626,10 @@ function bind() {
 }
 
 /* ---------- đồng bộ điện thoại, laptop (đường truyền ở dong-bo.js) ---------- */
-// Đồng bộ: hình vẽ, bật tắt chỉ báo, thông số, nến hay đường, màu đường giá, thang log, nam châm, đường lưới, mã nào đang tắt. Mỗi máy một kiểu: mã và khung đang xem, mức phóng to, chú thích thu gọn, ẩn toàn bộ.
+// Đồng bộ: hình vẽ, bật tắt chỉ báo, thông số, nến hay đường, màu đường giá, thang log, nam châm, đường lưới, vốn, mã nào đang tắt. Mỗi máy một kiểu: mã và khung đang xem, mức phóng to, chú thích thu gọn, ẩn toàn bộ.
 const hinhGon = d => ({ type: d.type, pane: d.pane, a: { t: d.a.t, p: d.a.p }, b: { t: d.b.t, p: d.b.p }, color: d.color, w: d.w });
-function dbLay() {   // trạng thái app thành các khóa: mag, luoi, btc.hien, btc.type, btc.show.rsi, btc.p.atr, btc.o.side, btc.d.<tên hình>, xau.…
-  const o = { mag: S.magnet, luoi: S.luoi };
+function dbLay() {   // trạng thái app thành các khóa: mag, luoi, von, btc.hien, btc.type, btc.show.rsi, btc.p.atr, btc.o.side, btc.d.<tên hình>, xau.…
+  const o = { mag: S.magnet, luoi: S.luoi, von: S.von };
   for (const s in SYMS) {
     const q = s === S.sym ? S : PER[s];
     o[s + '.hien'] = !S.an.includes(s); o[s + '.type'] = q.type; o[s + '.log'] = q.log;
@@ -2527,13 +2644,14 @@ function dbNhan(ks) { for (const k of ks) dbCho.add(k); dbAp(); }
 function dbAp() {
   clearTimeout(dbHen);
   if (!dbCho.size) return;
-  if (draft || drag || ptrDown || paramT) { dbHen = setTimeout(dbAp, 300); return; }   // tay đang vẽ, đang kéo, đang gõ số: xong đã
+  if (draft || drag || ptrDown || paramT || VON.hen) { dbHen = setTimeout(dbAp, 300); return; }   // tay đang vẽ, đang kéo, đang gõ số: xong đã
   const truoc = JSON.stringify(OWN.map(k => S[k])), per = {}, hinh = {}, hien = {};
   for (const k of dbCho) {
     const v = DongBo.lay(k), [s, n, ...c] = k.split('.'), t = c.join('.');
     if (v === undefined) continue;
     if (k === 'mag') { if (typeof v === 'boolean') S.magnet = v; continue; }
     if (k === 'luoi') { if (isInt(v, 0, 100)) { S.luoi = v; veLuoi(); } continue; }
+    if (k === 'von') { if (laVon(v)) { S.von = v; vonO(); veVon(); } continue; }
     if (n === 'hien') { if (typeof v === 'boolean') hien[s] = v; continue; }
     if (n === 'd') { (hinh[s] ||= {})[t] = v; continue; }
     if (!per[s]) { per[s] = {}; for (const x of OWN) per[s][x] = clone((s === S.sym ? S : PER[s])[x]); }

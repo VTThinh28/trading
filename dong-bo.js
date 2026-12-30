@@ -14,7 +14,7 @@ const KHO = 'trading-app:dong-bo', LOAI = 30078;
 const MAY_CHU = ['nos.lol', 'relay.primal.net', 'offchain.pub', 'relay.nostr.net', 'relay.damus.io', 'nostr.mom'];
 const LUI = [1, 3, 10, 30, 60, 120];   // máy chủ không nối được: chờ mấy giây rồi nối lại, càng hỏng nhiều lần càng chờ lâu
 const CHU = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';   // bảng 32 ký tự Crockford: không có I, L, O, U nên khó đọc nhầm
-const KHOA = /^(mag|luoi|(btc|lunc|xaup?)\.(type|log|hien|(show|p|o|d)\.[\w-]{1,40}))$/;   // khóa lạ (máy kia dùng bản mới hơn) thì bỏ qua
+const KHOA = /^(mag|luoi|von|(btc|lunc|xaup?)\.(type|log|hien|(show|p|o|d)\.[\w-]{1,40}))$/;   // khóa lạ (máy kia dùng bản mới hơn) thì bỏ qua
 const LA_HINH = /^\w+\.d\./;
 const TEN = (navigator.userAgentData ? navigator.userAgentData.mobile : /Mobi|Android/i.test(navigator.userAgent)) ? 'điện thoại' : 'máy tính';
 const DUOC = !!(window.crypto && crypto.subtle && window.WebSocket);

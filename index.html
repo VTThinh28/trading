@@ -191,6 +191,7 @@
     </div>
   </details>
   <label class="psec phang" data-g="tp"><span class="ten"><input type="checkbox" class="bat" data-c="tp"><span class="h4">Bảng ATR để đặt TP</span></span><span class="gs">±1 ±2 ±3</span></label>
+  <label class="psec phang" data-g="von"><span class="ten"><input type="checkbox" class="bat" data-c="von"><span class="h4">Bảng nhập vốn</span></span><span class="gs">rủi ro 2%</span></label>
   <details class="psec" data-g="dots">
     <summary><label class="ten"><input type="checkbox" class="bat" data-c="dots"><h4>Chấm SL</h4></label><span class="gs"></span><svg class="i mt" viewBox="0 0 20 20" aria-hidden="true"><path d="M5.5 8L10 12.5 14.5 8"/></svg></summary>
     <div class="gb">
@@ -267,6 +268,7 @@
       <li><b>RSI</b>: so sức tăng với sức giảm của 14 nến gần nhất (Độ dài), ra số từ 0 tới 100. Quá mua: trên 70 là giá đã tăng nhiều. Quá bán: dưới 30 là giá đã giảm nhiều.<span class="cbtc"> Phương pháp ở mục 1 không dùng RSI, chỉ để xem thêm.</span> Các ô còn lại (tô nền, tô màu, đường 50, đường trung bình, độ dày) chỉ đổi cách vẽ.</li>
       <li><b>Kênh ATR</b>: ATR là biên độ dao động trung bình của một nến. Đường tím là EMA 26; các đường trên và dưới cách đường tím 1, 2, 3 lần ATR 13.</li>
       <li><b>Bảng ATR để đặt TP</b>: bảng nhỏ ở góc trên bên phải, ghi giá ở ±1, ±2, ±3 ATR: cột TP B màu xanh cho lệnh mua, TP S màu đỏ cho lệnh bán.<span class="cbtc"> Đang giữ lệnh thì bảng ghi ba giá TP của lệnh đó, mốc nào chạm rồi thì có dấu ✓.</span></li>
+      <li><b>Bảng nhập vốn</b>: nằm ngay dưới bảng ATR. Vốn tính bằng USDT, gõ một lần là app nhớ, dùng chung cho mọi mã. Rủi ro 2% và Cả tháng 6% là tiền lỗ nhiều nhất trong một lệnh, trong một tháng<span class="cbtc">, tính theo <b>Dr. Alexander Elder</b>: chạm SL thì cả lệnh không lỗ quá 2% vốn, kể cả phí 0,05% lúc vào và 0,05% lúc ra; lỗ trong tháng cộng rủi ro của các lệnh đang giữ mà tới 6% vốn thì nghỉ tới hết tháng</span>.<span class="cbtc"> Có lệnh vào được thì bảng ghi Entry (giá đặt lệnh chờ), SL, ba TP, số lượng (điện thoại ghi KL) và tiền lời, lỗ của từng phần, đã trừ phí. Lệnh vào được từ lúc nến ngày đóng, 7 giờ sáng, tới 7 giờ sáng hôm sau, miễn là giá chưa chạm TP1 hay SL. Không có thì bảng ghi "Hiện tại không có lệnh giao dịch". Số lượng làm tròn xuống theo bước của Binance; ở 1000LUNCUSDT.P mỗi đơn vị là 1.000 LUNC.</span> App chỉ báo lệnh ở BTCUSDT.P và 1000LUNCUSDT.P.</li>
       <li><b>Chấm SL</b>: chỗ đặt SL, bằng giá đóng cửa nến trước cộng (lệnh bán) hoặc trừ (lệnh mua) 2 lần ATR 26; số 2 là Hệ số. Chấm SL cho: hiện chấm của lệnh bán (đỏ, trên giá), lệnh mua (xanh, dưới giá) hay cả hai.</li>
       <li><b>EMA 13</b>: đường cam, giá trung bình của 13 nến gần nhất, nến càng mới tính càng nặng.<span class="cbtc"> Vùng giữa đường này và đường tím EMA 26 dùng ở bước 7 mục 1.</span></li>
       <li><b>Impulse</b>: màu cho biết chiều nào đang bị cấm. Xanh lá (EMA 13 và cột MACD cùng lên) thì đừng bán, đỏ (cùng xuống) thì đừng mua, xanh dương thì không cấm. Dải màu ở đáy ô giá là của khung lớn hơn: xem 1D thì là nến tuần đã đóng gần nhất. Tô màu nến theo Impulse: bỏ chọn thì nến về đen trắng, màu Impulse chuyển xuống một dải ở đáy ô giá.</li>
@@ -292,7 +294,7 @@
       <li><b>Giá tạm tính</b>: lúc không vào được Binance hay OKX, app lấy giá ở nơi khác tính tạm và ghi chữ này màu cam. Vào lại được thì tự thay bằng giá thật.</li>
       <li><b>Chữ viết tắt ở thanh dưới</b>: 3T, 6T là 3 tháng, 6 tháng; ĐN là từ đầu năm; 1N, 2N là 1 năm, 2 năm; TC là tất cả các nến.</li>
       <li><b>Giá đang xem</b> lấy lúc <span id="helpAsOf">…</span>, giờ Việt Nam.</li>
-      <li>Phiên bản 3.3. Biểu đồ vẽ bằng <a href="https://www.tradingview.com/" target="_blank" rel="noopener">TradingView Lightweight Charts™</a>, © 2026 TradingView, Inc.</li>
+      <li>Phiên bản 3.4. Biểu đồ vẽ bằng <a href="https://www.tradingview.com/" target="_blank" rel="noopener">TradingView Lightweight Charts™</a>, © 2026 TradingView, Inc.</li>
     </ul>
     </div>
   </details>
