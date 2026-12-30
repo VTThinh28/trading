@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <title>Trading BTC và vàng</title>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="description" content="Biểu đồ BTCUSDT.P, XAUUSD, XAUUSDT.P: nến ngày, tuần, tháng, MACD, Force Index, A/D, RSI, EMA 13, Impulse, kênh ATR. Giá chạy liên tục.">
+<meta name="description" content="Biểu đồ BTCUSDT.P, 1000LUNCUSDT.P, XAUUSDT.P, XAUUSD: nến ngày, tuần, tháng, MACD, Force Index, A/D, RSI, EMA 13, Impulse, kênh ATR. Giá chạy liên tục.">
 <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff">
 <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#131722">
 <meta name="robots" content="noindex">
@@ -22,6 +22,7 @@
 <div class="hdr">
 <div class="head">
   <button class="st" data-sym="btc" aria-pressed="true" title="Bitcoin / Tether, hợp đồng vĩnh cửu USDⓈ-M trên Binance Futures"><span class="coin" aria-hidden="true">₿</span><span>BTCUSDT.P</span></button>
+  <button class="st" data-sym="lunc" aria-pressed="false" title="Terra Classic / Tether, hợp đồng vĩnh cửu USDⓈ-M trên Binance Futures, giá của 1000 LUNC"><span class="coin lu" aria-hidden="true">L</span><span class="lf">1000LUNCUSDT.P</span><span class="sf">LUNC</span></button>
   <button class="st" data-sym="xaup" aria-pressed="false" title="Vàng / Tether, hợp đồng vĩnh cửu USDⓈ-M trên Binance Futures"><span class="coin au" aria-hidden="true">Au</span><span>XAUUSDT.P</span></button>
   <button class="st" data-sym="xau" aria-pressed="false" title="Vàng / Đô la Mỹ, giá giao ngay của một ounce vàng, để theo dõi thị trường"><span class="coin au" aria-hidden="true">Au</span><span>XAUUSD</span></button>
   <span class="sep"></span>
@@ -224,7 +225,7 @@
   <div class="ghead"><h3>Cài đặt</h3><button class="tb" id="cClose" title="Đóng (Esc)" aria-label="Đóng Cài đặt"><svg class="i" viewBox="0 0 20 20"><path d="M5.5 5.5l9 9M14.5 5.5l-9 9"/></svg></button></div>
   <details class="psec" data-g="ma">
     <summary><h4>Mã giao dịch</h4><span class="gs"></span><svg class="i mt" viewBox="0 0 20 20" aria-hidden="true"><path d="M5.5 8L10 12.5 14.5 8"/></svg></summary>
-    <div class="mas" role="group" aria-label="Mã giao dịch"><label><input type="checkbox" data-ma="btc">BTCUSDT.P</label><label><input type="checkbox" data-ma="xaup">XAUUSDT.P</label><label><input type="checkbox" data-ma="xau">XAUUSD</label></div>
+    <div class="mas" role="group" aria-label="Mã giao dịch"><label><input type="checkbox" data-ma="btc">BTCUSDT.P</label><label><input type="checkbox" data-ma="lunc">1000LUNCUSDT.P</label><label><input type="checkbox" data-ma="xaup">XAUUSDT.P</label><label><input type="checkbox" data-ma="xau">XAUUSD</label></div>
   </details>
   <div class="phang luoi" data-g="luoi"><span class="h4">Đường lưới</span><button class="tb" id="luoiTru" type="button" title="Nhạt hơn" aria-label="Đường lưới nhạt hơn"><svg class="i" viewBox="0 0 20 20"><path d="M5 10h10"/></svg></button><input type="range" id="cLuoi" min="0" max="100" step="5" aria-label="Độ đậm nhạt của đường lưới"><button class="tb" id="luoiCong" type="button" title="Đậm hơn" aria-label="Đường lưới đậm hơn"><svg class="i" viewBox="0 0 20 20"><path d="M5 10h10M10 5v10"/></svg></button><output class="nho" id="luoiSo" for="cLuoi"></output></div>
   <details class="psec" data-g="db">
@@ -236,9 +237,9 @@
 <div class="pop help" id="pHelp" hidden role="dialog" aria-label="Hướng dẫn">
   <div class="hhead"><h3>Hướng dẫn</h3><button class="tb gaph" type="button">Mở hết</button><button class="tb" id="hClose" title="Đóng (Esc)" aria-label="Đóng hướng dẫn"><svg class="i" viewBox="0 0 20 20"><path d="M5.5 5.5l9 9M14.5 5.5l-9 9"/></svg></button></div>
   <details class="gm cbtc">
-    <summary><h4>Phương pháp giao dịch cho BTC</h4><svg class="i mt" viewBox="0 0 20 20" aria-hidden="true"><path d="M5.5 8L10 12.5 14.5 8"/></svg></summary>
+    <summary><h4><span>Phương pháp giao dịch cho <span data-ten="ngan">BTC</span></span></h4><svg class="i mt" viewBox="0 0 20 20" aria-hidden="true"><path d="M5.5 8L10 12.5 14.5 8"/></svg></summary>
     <div class="gb">
-    <p>Dùng cho BTCUSDT.P, khung <b>1D</b>. Mười bước theo các phương pháp của <b>Dr. Alexander Elder</b>: chữ đậm đầu mỗi bước là tên phương pháp, chữ nhạt là chỉ báo đang dùng. Đủ bước 1 tới bước 8 mới vào lệnh.</p>
+    <p>Dùng cho <span data-ten="name">BTCUSDT.P</span>, khung <b>1D</b>. Mười bước theo các phương pháp của <b>Dr. Alexander Elder</b>: chữ đậm đầu mỗi bước là tên phương pháp, chữ nhạt là chỉ báo đang dùng. Đủ bước 1 tới bước 8 mới vào lệnh.</p>
     <ol>
       <li><b>Phân kỳ MACD-Histogram</b> <span class="cb">MACD 12, 26, 9</span><br>Giá và cột MACD đi ngược nhau: hai đỉnh (hai đáy) cột cách nhau 20 tới 40 nến, ở giữa cột có qua mức 0, cột sau ngắn hơn mà giá đóng cửa lại lập đỉnh (đáy) mới. Giá chỉ ngang đỉnh (đáy) cũ, kém không quá nửa ATR, cũng tính, miễn là đường MACD cũng phân kỳ.</li>
       <li><b>Máy quét phân kỳ (Divergence Scanner)</b> <span class="cb">MACD 12, 26, 9</span><br>Cột sau không quá ba phần tư cột trước.</li>
@@ -259,7 +260,7 @@
     <summary><h4>Các mục trong Chỉ báo, Cài đặt</h4><svg class="i mt" viewBox="0 0 20 20" aria-hidden="true"><path d="M5.5 8L10 12.5 14.5 8"/></svg></summary>
     <div class="gb">
     <ul>
-      <li class="cbtc"><b>Lệnh phân kỳ MACD</b>: nhãn B, S app tự gắn khi đủ các bước ở mục 1, và đường cam nối hai đỉnh, hai đáy ở ô giá, ở các ô chỉ báo. Chỉ có ở BTCUSDT.P, khung 1D; khung 1W, 1M thì không vẽ.</li>
+      <li class="cbtc"><b>Lệnh phân kỳ MACD</b>: nhãn B, S app tự gắn khi đủ các bước ở mục 1, và đường cam nối hai đỉnh, hai đáy ở ô giá, ở các ô chỉ báo. Chỉ có ở BTCUSDT.P và 1000LUNCUSDT.P, khung 1D; khung 1W, 1M thì không vẽ.</li>
       <li><b>MACD</b>: EMA nhanh, EMA chậm, Tín hiệu là ba số để tính.<span class="cbtc"> Phương pháp ở mục 1 dùng 12, 26, 9 nên cứ để vậy.</span> Vẽ thêm đường MACD trên các cột: để xem đường này có phân kỳ không<span class="cbtc"> (bước 3 ở mục 1)</span>.</li>
       <li><b>Force Index</b>: mức giá đổi so với nến trước nhân với khối lượng, rồi lấy trung bình 2 nến (Độ dài). Trên mức 0 là bên mua đang mạnh, dưới mức 0 là bên bán đang mạnh.<span class="cbtc"> Phương pháp ở mục 1 dùng 2 nên cứ để vậy.</span> XAUUSD không có khối lượng nên không có chỉ báo này, cũng không có A/D.</li>
       <li><b>A/D</b>: cộng dồn khối lượng, nến tăng thì cộng, nến giảm thì trừ, thân nến càng dài so với cả cây thì tính càng nhiều. Chỉ xem chiều lên xuống và phân kỳ, con số to hay nhỏ không nói gì. TradingView tính theo công thức khác nên hình có khi khác.</li>
@@ -269,13 +270,13 @@
       <li><b>Chấm SL</b>: chỗ đặt SL, bằng giá đóng cửa nến trước cộng (lệnh bán) hoặc trừ (lệnh mua) 2 lần ATR 26; số 2 là Hệ số. Chấm SL cho: hiện chấm của lệnh bán (đỏ, trên giá), lệnh mua (xanh, dưới giá) hay cả hai.</li>
       <li><b>EMA 13</b>: đường cam, giá trung bình của 13 nến gần nhất, nến càng mới tính càng nặng.<span class="cbtc"> Vùng giữa đường này và đường tím EMA 26 dùng ở bước 7 mục 1.</span></li>
       <li><b>Impulse</b>: màu cho biết chiều nào đang bị cấm. Xanh lá (EMA 13 và cột MACD cùng lên) thì đừng bán, đỏ (cùng xuống) thì đừng mua, xanh dương thì không cấm. Dải màu ở đáy ô giá là của khung lớn hơn: xem 1D thì là nến tuần đã đóng gần nhất. Tô màu nến theo Impulse: bỏ chọn thì nến về đen trắng, màu Impulse chuyển xuống một dải ở đáy ô giá.</li>
-      <li><b>Khối lượng</b>: cột ở đáy ô giá, cho biết trong nến đó mua bán bao nhiêu BTC (ở XAUUSDT.P là bao nhiêu ounce vàng). XAUUSD là giá giao ngay nên không có số này.</li>
+      <li><b>Khối lượng</b>: cột ở đáy ô giá, cho biết trong nến đó mua bán bao nhiêu BTC (ở 1000LUNCUSDT.P là bao nhiêu LUNC, ở XAUUSDT.P là bao nhiêu ounce vàng). XAUUSD là giá giao ngay nên không có số này.</li>
       <li><b>Dải màu đánh dấu đầu năm</b>: vệt vàng nhạt ở nến đầu năm.</li>
       <li><b>Mã giao dịch</b>: bỏ dấu tích mã nào thì mã đó không còn ở thanh trên. Hình vẽ, chỉ báo của mã đó vẫn được giữ, tích lại là có đủ. Phải để lại ít nhất một mã.</li>
       <li><b>Đường lưới</b>: các đường kẻ ngang, dọc ở nền biểu đồ. Dấu trừ là nhạt bớt, dấu cộng là đậm thêm, về 0% thì không còn lưới.</li>
       <li><b>Đồng bộ điện thoại, laptop</b>: ghép hai máy bằng mã QR hay mã 12 ký tự. Từ đó hình vẽ, chỉ báo, cài đặt chỉnh ở máy nào thì máy kia đổi theo, cả hai máy cần có mạng. Đang xem mã nào, khung nào, phóng to cỡ nào thì mỗi máy một kiểu. Dữ liệu được khóa mã rồi mới gởi đi. Tắt đồng bộ thì hình vẽ vẫn còn đủ ở từng máy.</li>
     </ul>
-    <p><b>Khôi phục mặc định</b> đưa chỉ báo và mọi số của mã đang xem về như ban đầu, hình vẽ thì không đụng tới. BTCUSDT.P, XAUUSDT.P, XAUUSD có chỉ báo và số riêng, chỉnh mã này thì hai mã kia không đổi.</p>
+    <p><b>Khôi phục mặc định</b> đưa chỉ báo và mọi số của mã đang xem về như ban đầu, hình vẽ thì không đụng tới. Mã nào cũng có chỉ báo và số riêng, chỉnh mã này thì các mã kia không đổi.</p>
     </div>
   </details>
   <details class="gm" id="chuY">
@@ -283,14 +284,15 @@
     <div class="gb">
     <ul>
       <li><b>BTCUSDT.P</b>: giá hợp đồng tương lai trên Binance Futures, có nến từ ngày mở hợp đồng 8/9/2019.</li>
+      <li><b>1000LUNCUSDT.P</b>: giá hợp đồng tương lai của 1000 LUNC trên Binance Futures. Biểu đồ chỉ hiện từ 1/12/2026, còn chỉ báo thì vẫn tính cả nến cũ, từ 9/9/2022.</li>
       <li><b>XAUUSDT.P</b>: giá hợp đồng tương lai của vàng trên Binance Futures, có nến từ ngày mở hợp đồng 11/12/2025. Khung 1M còn ít nến nên chưa tính được MACD, RSI, EMA 26.</li>
       <li><b>XAUUSD</b>: giá vàng giao ngay, để theo dõi thị trường. Có nến từ 5/2003: nến cũ lấy từ Dukascopy, nến mới lấy từ OKX.</li>
-      <li><b>Thứ Bảy, Chủ nhật</b>: BTCUSDT.P và XAUUSDT.P vẫn chạy, ngày nào cũng có nến. XAUUSD nghỉ, mỗi tuần chỉ có năm nến; ngày lễ lớn cũng nghỉ.</li>
-      <li><b>Giờ đóng nến ngày</b>, theo giờ Việt Nam: BTCUSDT.P, XAUUSDT.P lúc 7 giờ sáng; XAUUSD lúc 5 giờ sáng, mùa hè 4 giờ sáng.</li>
+      <li><b>Thứ Bảy, Chủ nhật</b>: BTCUSDT.P, 1000LUNCUSDT.P, XAUUSDT.P vẫn chạy, ngày nào cũng có nến. XAUUSD nghỉ, mỗi tuần chỉ có năm nến; ngày lễ lớn cũng nghỉ.</li>
+      <li><b>Giờ đóng nến ngày</b>, theo giờ Việt Nam: BTCUSDT.P, 1000LUNCUSDT.P, XAUUSDT.P lúc 7 giờ sáng; XAUUSD lúc 5 giờ sáng, mùa hè 4 giờ sáng.</li>
       <li><b>Giá tạm tính</b>: lúc không vào được Binance hay OKX, app lấy giá ở nơi khác tính tạm và ghi chữ này màu cam. Vào lại được thì tự thay bằng giá thật.</li>
       <li><b>Chữ viết tắt ở thanh dưới</b>: 3T, 6T là 3 tháng, 6 tháng; ĐN là từ đầu năm; 1N, 2N là 1 năm, 2 năm; TC là tất cả các nến.</li>
       <li><b>Giá đang xem</b> lấy lúc <span id="helpAsOf">…</span>, giờ Việt Nam.</li>
-      <li>Phiên bản 3.2. Biểu đồ vẽ bằng <a href="https://www.tradingview.com/" target="_blank" rel="noopener">TradingView Lightweight Charts™</a>, © 2026 TradingView, Inc.</li>
+      <li>Phiên bản 3.3. Biểu đồ vẽ bằng <a href="https://www.tradingview.com/" target="_blank" rel="noopener">TradingView Lightweight Charts™</a>, © 2026 TradingView, Inc.</li>
     </ul>
     </div>
   </details>
