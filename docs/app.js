@@ -24,10 +24,11 @@ const SYMS = {
 const CH = [3, 2, 1, 0, -1, -2, -3];   // các mức của kênh ATR, tính bằng số lần ATR cách EMA
 const ML = 3;   // đường MACD thường cao gấp chừng 3 lần cột (đo trên nến ngày, tuần của BTC và vàng): vẽ nhỏ lại bấy nhiêu lần để cột không bị ép dẹp, mức 0 vẫn chung
 const COLORS = ['blue', 'red', 'amber', 'teal', 'ink'];
+const GOC = { a: { t: 'a', p: 'a' }, b: { t: 'b', p: 'b' }, ab: { t: 'a', p: 'b' }, ba: { t: 'b', p: 'a' } };   // chỗ nắm của một hình: lấy ngày ở điểm nào, giá ở điểm nào; ab, ba là hai góc còn lại của ô chữ nhật
 const NETS = [1, 2, 3.5, 5.5];   // độ to nhỏ của nét vẽ (px), từ bản 1.3
 const NET_CU = 2;                // hình vẽ từ trước bản 1.3 không ghi nét, đều là 2
 const PKEYS = ['price', 'm', 'rsi'];   // các ô vẽ được: giá, MACD, RSI
-const KINDS = ['line', 'arrow', 'hline'];   // các loại hình vẽ: đường thẳng, mũi tên, đường ngang
+const KINDS = ['line', 'arrow', 'hline', 'rect'];   // các loại hình vẽ: đường thẳng, mũi tên, đường ngang, ô chữ nhật (từ bản 2.8, thầy nhờ 30/12/2026)
 // o: cách hiện RSI (nền giữa ngưỡng, tô vùng vượt ngưỡng, đường 50, đường trung bình, độ dày), dải đầu năm, nến tô màu theo Impulse (nen)
 // atr: [độ dài EMA, độ dài ATR] của kênh; sl: [hệ số, độ dài ATR] của chấm SL
 // (kênh EMA 26 ± 1, 2, 3 ATR 13 và chấm đỏ = đóng cửa nến trước + 2 ATR 26 đo lại từ chỉ báo Entry_SL_TP trên TradingView, 4/12/2026)
@@ -112,7 +113,8 @@ function validSl(a) { return a.length === 2 && isNum(a[0], 0.1, 10) && isInt(a[1
 let S = loadState();
 // Lưu: chỉ ghi đè phần của mã đang xem. Phần của mã kia, nếu một cửa sổ khác của trang vừa sửa (bản đang lưu khác với bản mà trang
 // này đọc hoặc ghi lần cuối), thì nhận bản mới đó trước khi ghi, để hai cửa sổ BTC và vàng mở cạnh nhau không ghi đè lên nhau.
-function save() {
+function save() { ghiS(); DongBo.doi(); }
+function ghiS() {
   const own = PER[S.sym];
   for (const k of OWN) own[k] = S[k];
   const o = fetchStore(KEY2);
@@ -125,22 +127,27 @@ function save() {
 }
 
 const SY = () => SYMS[S.sym];
-const drawKey = () => KEY + ':draw' + (S.sym === 'btc' ? '' : ':' + S.sym);   // hình vẽ lưu riêng từng mã (BTC giữ khóa cũ)
+const drawKey = sym => KEY + ':draw' + (sym === 'btc' ? '' : ':' + sym);   // hình vẽ lưu riêng từng mã (BTC giữ khóa cũ)
+const maHinh = id => /^[\w-]{1,40}$/.test(id);
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+// một hình đọc từ bản lưu hay từ máy kia: sai số liệu thì null; màu, nét lạ thì về mặc định
+const docMotHinh = (id, d) => !isObj(d) || !isObj(d.a) || !isObj(d.b) || ![d.a.t, d.a.p, d.b.t, d.b.p].every(isFinite) || !KINDS.includes(d.type) || !PKEYS.includes(d.pane || 'price') ? null
+  : { id, type: d.type, pane: d.pane || 'price', a: { t: +d.a.t, p: +d.a.p }, b: { t: +d.b.t, p: +d.b.p }, color: COLORS.includes(d.color) ? d.color : 'blue', w: NETS.includes(d.w) ? d.w : NET_CU };
 // cat: hình không còn chỗ hiện từ bản 2.3 (vẽ ở ô MACD nhanh, MACD chậm, hộp lệnh của công cụ Lệnh): không vẽ ra, không xóa, cất y nguyên trong bản lưu
-let cat = [];
-function loadDrawings() {
-  const o = fetchStore(drawKey()), out = [];
-  cat = [];
-  if (!o || !Array.isArray(o.items)) return out;
-  for (const d of o.items) {
+function docHinh(sym) {
+  const o = fetchStore(drawKey(sym)), ds = [], cat = [];
+  for (const d of o && Array.isArray(o.items) ? o.items : []) {
     if (!isObj(d) || !isObj(d.a) || !isObj(d.b) || ![d.a.t, d.a.p, d.b.t, d.b.p].every(isFinite)) continue;   // hỏng
-    if (!KINDS.includes(d.type) || !PKEYS.includes(d.pane || 'price')) { cat.push(d); continue; }
-    out.push({ id: String(d.id), type: d.type, pane: d.pane || 'price', a: { t: +d.a.t, p: +d.a.p }, b: { t: +d.b.t, p: +d.b.p }, color: COLORS.includes(d.color) ? d.color : 'blue', w: NETS.includes(d.w) ? d.w : NET_CU });
+    const x = docMotHinh(maHinh(String(d.id)) ? String(d.id) : uid(), d);
+    if (x) ds.push(x); else cat.push(d);
   }
-  return out;
+  return { sym, ds, cat };
 }
+let cat = [], hinhCua = '';   // hinhCua: các hình đang giữ trong drawings là của mã nào
+function loadDrawings() { const o = docHinh(S.sym); cat = o.cat; hinhCua = o.sym; return o.ds; }
 let drawings = loadDrawings();
-const saveDrawings = () => store(drawKey(), { items: cat.concat(drawings) });
+const ghiHinh = (sym, ds, cat) => store(drawKey(sym), { items: cat.concat(ds) });
+const saveDrawings = () => { ghiHinh(S.sym, drawings, cat); DongBo.doi(); };
 
 /* ---------- định dạng số và giờ (kiểu Việt Nam) ---------- */
 const NF = {};
@@ -898,7 +905,7 @@ function pkNoi(j, b, s, t) {   // dòng Lệnh ở nến j: vào, đang giữ, v
 function bangNoi(j, o) {
   const { ce, ca, pk } = V.raw, q = coPk() && pk.lv[j] >= 0 ? pk.ds[pk.lv[j]] : null, e = q && q.i >= 0 && q.i <= j && !pkTam(q) ? q : null;
   const ghi = (r, ...x) => x.forEach(([chu, lop], c) => { o[r][c].textContent = chu; o[r][c].className = lop || ''; }), ngay = e && dt(V.D.t[e.i]);
-  ghi(0, ['ATR'], [e ? `TP ${pkBS(e)} ${ngay.d}/${ngay.m}` : 'TP B'], ['TP S']);
+  ghi(0, ['ATR'], [e ? `TP ${pkBS(e)} ${ngay.d}/${ngay.m}` : 'TP B', e && e.ch < 0 ? 'c-chd' : 'c-chu'], ['TP S', 'c-chd']);   // tô màu như nhãn B, S (thầy nhờ 30/12/2026)
   o[0][1].colSpan = e ? 2 : 1; o[0][2].hidden = !!e;
   for (const k of [1, 2, 3]) {
     const m = e && e.tp.find(m => m.k === k), cham = !!m && m.j >= 0 && m.j <= j;
@@ -999,9 +1006,9 @@ const colOf = d => C.dw[d.color] || C.dblue;
 function guides() {
   const d = draft || (drag && (drag.moved || drag.touch) ? byId(drag.id) : null);
   if (!V || !chart) return [];
-  if (!d || (d.type !== 'line' && d.type !== 'arrow')) return mocI < 0 ? [] : [{ l: mocI, x: xOfL(mocI), on: true, col: C.acc }].filter(g => g.x != null);
+  if (!d || d.type === 'hline') return mocI < 0 ? [] : [{ l: mocI, x: xOfL(mocI), on: true, col: C.acc }].filter(g => g.x != null);
   const part = draft ? 'b' : drag.part, one = d.a.t === d.b.t;
-  return (one ? ['b'] : ['a', 'b']).map(k => { const l = tToL(d[k].t); return { l, x: xOfL(l), on: one || part === 'body' || part === k, col: colOf(d) }; }).filter(g => g.x != null);
+  return (one ? ['b'] : ['a', 'b']).map(k => { const l = tToL(d[k].t); return { l, x: xOfL(l), on: one || part === 'body' || GOC[part].t === k, col: colOf(d) }; }).filter(g => g.x != null);
 }
 function paintGuides(ctx, size) {
   ctx.save();
@@ -1036,7 +1043,13 @@ function paintDrawings(ctx, size, key) {
       }
     } else {
       const A = xy(d.a, key), B = xy(d.b, key);
-      if (A && B) {
+      if (A && B && d.type === 'rect') {
+        const x = Math.min(A.x, B.x), y = Math.min(A.y, B.y), w = Math.abs(B.x - A.x), h = Math.abs(B.y - A.y);
+        ctx.lineJoin = 'miter';
+        ctx.globalAlpha = .1; ctx.fillRect(x, y, w, h); ctx.globalAlpha = 1;   // nền rất nhạt, nến bên trong vẫn rõ
+        ctx.strokeRect(x, y, w, h);
+        if (on) for (const k in GOC) knob(ctx, xy(d[GOC[k].t], key).x, xy(d[GOC[k].p], key).y, col);
+      } else if (A && B) {
         const len = Math.hypot(B.x - A.x, B.y - A.y);
         if (d.type === 'arrow' && len > 1) {
           const ux = (B.x - A.x) / len, uy = (B.y - A.y) / len, hl = headLen(d.w, len), wv = hl * 0.45;
@@ -1082,6 +1095,13 @@ function hitTest(key, x, y) {
     if (d.type === 'hline') { const yy = S0.s.priceToCoordinate(d.a.p); if (yy != null && Math.abs(yy - y) <= 6 * TOUCH + d.w / 2 - 1) return { id: d.id, part: 'body' }; continue; }
     const A = xy(d.a, key), B = xy(d.b, key);
     if (!A || !B) continue;
+    if (d.type === 'rect') {   // ô chữ nhật: bốn góc để kéo rộng hẹp, cạnh để chọn và dời; lòng ô chỉ bắt khi ô đang được chọn, để còn kéo biểu đồ, bấm nhãn ở trong ô
+      const k = Object.keys(GOC).find(k => Math.hypot(xy(d[GOC[k].t], key).x - x, xy(d[GOC[k].p], key).y - y) <= 9 * TOUCH), q = 6 * TOUCH + d.w / 2 - 1;
+      if (k) return { id: d.id, part: k };
+      const [x0, x1] = [A.x, B.x].sort((m, n) => m - n), [y0, y1] = [A.y, B.y].sort((m, n) => m - n), ngoai = x < x0 - q || x > x1 + q || y < y0 - q || y > y1 + q, trong = x > x0 + q && x < x1 - q && y > y0 + q && y < y1 - q;
+      if (!ngoai && (!trong || d.id === sel)) return { id: d.id, part: 'body' };
+      continue;
+    }
     if (Math.hypot(A.x - x, A.y - y) <= 9 * TOUCH) return { id: d.id, part: 'a' };
     if (Math.hypot(B.x - x, B.y - y) <= 9 * TOUCH) return { id: d.id, part: 'b' };
     if (segDist(P, A, B) <= 6 * TOUCH + d.w / 2 - 1) return { id: d.id, part: 'body' };
@@ -1089,14 +1109,13 @@ function hitTest(key, x, y) {
   return null;
 }
 const byId = id => drawings.find(d => d.id === id);
-const khuat = d => (d.type === 'line' || d.type === 'arrow') && d.a.t < START && d.b.t < START;   // nằm trọn trong những năm app không hiện nữa: vẫn lưu, chỉ không vẽ ra
-const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+const khuat = d => d.type !== 'hline' && d.a.t < START && d.b.t < START;   // nằm trọn trong những năm app không hiện nữa: vẫn lưu, chỉ không vẽ ra
 function pushHist(snap) { hist.push(snap || JSON.stringify(drawings)); if (hist.length > 100) hist.shift(); }
 function commit() {
   const d = draft;
   draft = null; downAt = null;
   if (!d) return;
-  if (d.type !== 'hline') { const A = xy(d.a, d.pane), B = xy(d.b, d.pane); if (!A || !B || Math.hypot(A.x - B.x, A.y - B.y) < 3) { setTool('cursor'); redraw(); return; } }
+  if (d.type !== 'hline') { const A = xy(d.a, d.pane), B = xy(d.b, d.pane), x = A && B ? Math.abs(A.x - B.x) : 0, y = A && B ? Math.abs(A.y - B.y) : 0; if (d.type === 'rect' ? x < 3 || y < 3 : Math.hypot(x, y) < 3) { setTool('cursor'); redraw(); return; } }
   pushHist(); drawings.push(d); sel = d.id; saveDrawings(); setTool('cursor'); redraw();
 }
 function undo() { if (!hist.length) return; drawings = JSON.parse(hist.pop()); sel = null; draft = null; saveDrawings(); syncRail(); redraw(); }
@@ -1394,7 +1413,7 @@ const ICON = {
 function mk(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
 function kv(row, label, cls) { const s = mk('span', cls || ''); s.append(mk('span', 'k', label + ' ')); const v = mk('em'); s.append(v); row.append(s); return v; }
 function lbtn(title, icon, fn) { const b = mk('button', 'lb'); b.type = 'button'; b.title = title; b.setAttribute('aria-label', title); b.innerHTML = ICON[icon]; b.addEventListener('click', fn); return b; }
-const gearBtn = () => { const b = lbtn('Thông số', 'gear', e => openPop('pSet', e.currentTarget)); b.classList.add('gr'); return b; };
+const gearBtn = k => { const b = lbtn('Thông số', 'gear', e => openPop('pSet', e.currentTarget, k)); b.classList.add('gr'); return b; };   // mở bảng Thông số ngay chỗ số của lớp đó
 const hideBtn = (k, name) => lbtn('Ẩn ' + name, 'x', () => setShow(k, false));
 // nút con mắt: bấm để ẩn, bấm lần nữa để hiện
 const eyeBtn = (k, name) => lbtn((S.show[k] ? 'Ẩn ' : 'Hiện ') + name, S.show[k] ? 'eye' : 'eyeOff', () => setShow(k, !S.show[k]));
@@ -1435,7 +1454,7 @@ function makeLegends(panes) {
         r.append(typeof label === 'string' ? mk('span', '', label) : label);
         if (pv) r.append(mk('span', 'pv x', pv));
         r.append(eyeBtn(k, name));
-        if (gear) r.append(gearBtn());
+        if (gear) r.append(gearBtn(k));
         el.append(r);
         return S.show[k] ? r : null;
       };
@@ -1444,7 +1463,7 @@ function makeLegends(panes) {
       let pB = null, pS = null, pT = null;
       if (V.raw.pk) {
         if ((r = ov('pk', 'lệnh phân kỳ', 'Lệnh', '', false, 'keep pk'))) { pB = mk('b'); pS = mk('span'); pT = mk('span'); r.append(pB, pS, pT); }
-        else el.lastChild.classList.add('trong');   // đang ẩn: màn hẹp khỏi giữ dòng mờ, bật lại trong menu Chỉ báo
+        else el.lastChild.classList.add('trong');   // đang ẩn: màn hẹp khỏi giữ dòng mờ, bật lại trong bảng Thông số
       }
       // Impulse khung lớn rồi khung đang xem, và hai màu đó cấm gì
       let iC = null, iV = null, e13 = null;
@@ -1498,7 +1517,7 @@ function makeLegends(panes) {
       const r1 = mk('div', 'lr');
       r1.append(mk('span', '', 'RSI'), mk('span', 'pv', String(S.p.rsi)));
       const v = mk('em', 'c-rsi'), z = mk('span', 'pv');
-      r1.append(gearBtn(), hideBtn('rsi', 'RSI'), v);
+      r1.append(gearBtn('rsi'), hideBtn('rsi', 'RSI'), v);
       let mv = null;
       if (V.raw.rsima) { r1.append(mk('span', 'k', `${S.o.ma.toUpperCase()} ${S.o.maLen}`)); mv = mk('em', 'c-rsima'); r1.append(mv); }
       r1.append(z);
@@ -1511,7 +1530,7 @@ function makeLegends(panes) {
       };
     } else {
       const r1 = mk('div', 'lr'), hv = mk('em');
-      r1.append(mk('span', '', 'MACD'), mk('span', 'pv', S.p.m.join(' ')), gearBtn(), hideBtn('m', 'MACD'), hv);
+      r1.append(mk('span', '', 'MACD'), mk('span', 'pv', S.p.m.join(' ')), gearBtn('m'), hideBtn('m', 'MACD'), hv);
       let lv = null;
       if (S.show.ml) { r1.append(mk('span', 'k x', 'đường')); lv = mk('em', 'c-ml'); r1.append(lv); }   // số thật, không phải số đã thu nhỏ để vẽ
       el.append(r1);
@@ -1740,8 +1759,8 @@ async function setSym(sym) {
   save();                        // cất phần của mã cũ; đồng thời nhận bản mới nhất của mã sắp mở nếu một cửa sổ khác vừa sửa
   S.sym = sym;
   for (const k of OWN) S[k] = PER[sym][k];
-  save();
   drawings = loadDrawings();
+  save();
   const v = VIEW[sym] || { defRange: null, lr: null };
   defRange = v.defRange; timeAuto = !v.lr; zoomed = !!v.zoomed; moc = v.moc ?? null;
   setTool('cursor');
@@ -1759,30 +1778,19 @@ function rebuildView() { V = makeView(); build(true); syncReplay(); syncPk(); }
 function syncTop() {
   $$('[data-tf]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.tf === S.tf)));
   $$('[data-type]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.type === S.type)));
-  $$('[data-show]').forEach(b => b.setAttribute('aria-checked', String(!!S.show[b.dataset.show])));
-  $('#pInd [data-show="pk"]').hidden = S.sym !== 'btc';
-  $('#pInd [data-show="vol"]').hidden = $('#pSet [data-c="vol"]').parentNode.hidden = !SY().unit;
+  $('#pSet [data-g="pk"]').hidden = S.sym !== 'btc';
+  $('#pSet [data-g="vol"]').hidden = !SY().unit;
   $$('#pSet [data-c]').forEach(c => { c.checked = !!S.show[c.dataset.c]; });
   $$('#pSet [data-o]').forEach(c => { c.checked = !!S.o[c.dataset.o]; });
-  $$('#pSet [data-r]').forEach(e => { e.hidden = !e.dataset.r.split(' ').some(canO); });   // thứ không tích: cất các ô số và tùy chọn của nó
-  $$('#pSet .pgrid [data-c]').forEach(c => c.parentNode.classList.toggle('mot', !canO(c.dataset.c)));
   syncMuc();
   $('#bLog').setAttribute('aria-pressed', String(S.log));
-  $('[data-pv="m"]').textContent = S.p.m.join(' ');
-  $('[data-pv="rsi"]').textContent = String(S.p.rsi);
-  $('[data-pv="atr"]').textContent = S.p.atr.join(' ');
-  $('[data-pv="dots"]').textContent = `${fmtK(S.p.sl[0])} ATR ${S.p.sl[1]}`;
   $$('[data-sym]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.sym === S.sym)));
-  // hai mã độc lập: menu Chỉ báo và bảng Thông số ghi rõ đang là của mã nào
+  // hai mã độc lập: bảng Thông số ghi rõ đang là của mã nào
   const me = SY().label, other = Object.keys(SYMS).filter(k => k !== S.sym).map(k => SYMS[k].label).join(', ');
-  $('#indHd').textContent = 'Chỉ báo của ' + me;
-  $('#indNote').textContent = `Chỉ áp dụng cho ${me}, không đổi bên ${other}. App nhớ cho lần mở sau.`;
   $('#setHd').textContent = 'Thông số của ' + me;
-  $('#setNote').textContent = `${other} có bộ thông số riêng`;
+  $('#setNote').textContent = `${other} có bộ riêng`;
   $('#pReset').title = `Đưa chỉ báo và thông số của ${me} về mặc định; bên ${other} giữ nguyên`;
 }
-// Kênh ATR đang ẩn mà bảng ATR đang bật thì số của kênh vẫn được dùng, nên vẫn hiện
-const canO = k => S.show[k] || (S.show.tp && k === 'atr');
 function syncRail() {
   $$('[data-tool]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.tool === tool)));
   $('#bMag').setAttribute('aria-pressed', String(S.magnet));
@@ -1821,6 +1829,7 @@ function hint() {
   if (!t && tool === 'line') t = draft ? 'Bấm để đặt điểm cuối. Bấm lại nút vẽ để hủy.' : 'Đường thẳng: bấm điểm đầu rồi điểm cuối, hoặc kéo.';
   if (!t && tool === 'arrow') t = draft ? 'Bấm để đặt đầu mũi tên. Bấm lại nút vẽ để hủy.' : 'Mũi tên: bấm điểm đầu rồi điểm cuối, hoặc kéo. Nét to, nhỏ chọn ở cột trái.';
   if (!t && tool === 'hline') t = 'Đường ngang: bấm vào mức cần kẻ trên giá, MACD hoặc RSI.';
+  if (!t && tool === 'rect') t = draft ? 'Bấm để đặt góc đối diện. Bấm lại nút vẽ để hủy.' : 'Ô chữ nhật: bấm một góc rồi góc đối diện, hoặc kéo. Nét to, nhỏ chọn ở cột trái.';
   if (!t && R.picking) t = 'Bấm vào nến muốn bắt đầu phát lại.';
   el.textContent = t;
   el.hidden = !t;
@@ -1828,12 +1837,11 @@ function hint() {
 
 /* ---------- bảng bật lên: chỉ báo, thông số, hướng dẫn ---------- */
 let popA = null, popW = null;
-function openPop(id, anchor) {
+function openPop(id, anchor, muc) {   // muc: bảng Thông số mở sẵn dòng này
   const pop = $('#' + id), again = !pop.hidden && popA === anchor;
   closePops();
   if (again) return;
-  if (id === 'pSet') { fillParams(); xepMuc(); }
-  if (id === 'pInd') xepMenu();
+  if (id === 'pSet') { fillParams(); xepMuc(muc); dbVe(true); }
   if (id === 'pNgay') { if (!chart || !V) return; moLich(); }
   pop.hidden = false;
   if (id === 'pHelp') syncPk();
@@ -1850,6 +1858,7 @@ function openPop(id, anchor) {
   pop.style.left = clamp(x, 8, Math.max(8, innerWidth - pw - 8)) + 'px';
   pop.style.top = y + 'px';
   pop.style.maxHeight = innerHeight - 8 - y + 'px';   // mở thêm mục thì bảng dài ra tới đáy màn hình rồi cuộn bên trong
+  if (muc) $(`#pSet [data-g="${muc}"]`).scrollIntoView({ block: 'nearest' });
   popA = anchor;
   if (anchor.hasAttribute('aria-expanded')) anchor.setAttribute('aria-expanded', 'true');
   if (window.CloseWatcher) { popW = new CloseWatcher(); popW.onclose = () => { popW = null; closePops(); }; }   // nút Quay lại của Android đóng bảng thay vì thoát app
@@ -1857,36 +1866,55 @@ function openPop(id, anchor) {
 function closePops() {
   if (popW) { const w = popW; popW = null; w.onclose = null; w.destroy(); }
   $$('.pop').forEach(p => { p.hidden = true; });
+  dbThoiQuet(); dbMan = ''; dbLoi = '';
   if (popA && popA.hasAttribute('aria-expanded')) popA.setAttribute('aria-expanded', 'false');
   popA = null;
 }
-/* mục thu gọn được. Thông số: mở bảng ra thì mục nào có thứ đang bật là mở sẵn, mục không dùng tới chỉ còn một dòng; mục đang dùng mà đã bấm
-   thu gọn thì lần sau vẫn thu gọn. Chỉ báo: các thứ đang tắt nằm chung một nhóm thu gọn.
+/* Bảng Thông số (từ bản 2.8 gộp luôn menu fx, thầy nhờ 30/12/2026): mỗi chỉ báo một dòng. Bấm tên thì bật, tắt; dòng nào có số để chỉnh thì bấm
+   phần còn lại của dòng để mở ra, lúc thu gọn dòng đó ghi các số đang đặt. Thứ đang tắt nằm chung một nhóm ở cuối, số của nó cất đi; vừa bật, tắt
+   thì dòng vẫn đứng yên chỗ cũ, lần mở bảng sau mới xếp lại. Mở bảng ra thì mọi dòng đều thu gọn cho ngắn.
    Hướng dẫn: lúc đầu chỉ có các đề mục, bấm đề mục nào thì mở đề mục đó. */
-const KEY_GON = 'trading-app:thu-gon';    // { tên mục: 0 đã thu gọn, 1 đã mở }
-const GON = (o => isObj(o) ? o : {})(fetchStore(KEY_GON));
-const nhoGon = (k, v) => { if (v === undefined) delete GON[k]; else GON[k] = v; store(KEY_GON, GON); };
 const liet = (...a) => a.filter(Boolean).join(', ');
-// bat: mục có gì đang bật không; ghi: dòng tóm tắt khi thu gọn
-const MUC = {
-  macd: { bat: () => S.show.m, ghi: () => liet(S.p.m.join(' '), S.show.ml && 'đường MACD') },
-  rsi: { bat: () => S.show.rsi, ghi: () => `${S.p.rsi}, ngưỡng ${S.p.ob} và ${S.p.os}` },
-  gia: { bat: () => S.show.vol || S.o.year, ghi: () => liet(S.show.vol && 'khối lượng', S.o.year && 'dải đầu năm') },
-  imp: { bat: () => S.show.e13 || S.show.imp, ghi: () => liet(S.show.e13 && 'EMA 13', S.show.imp && 'Impulse') },
-  atr: { bat: () => S.show.atr || S.show.tp || S.show.dots, ghi: () => liet((S.show.atr || S.show.tp) && 'kênh ' + S.p.atr.join(' '), S.show.dots && `chấm SL ${fmtK(S.p.sl[0])} ATR ${S.p.sl[1]}`) }
+const DONG = [...$$('#mucBat > .psec')];   // các dòng chỉ báo, theo thứ tự gốc
+const tenDong = e => e.querySelector('h4,.h4').textContent;
+const batO = k => k === 'year' ? S.o.year : S.show[k];
+// Kênh ATR đang ẩn mà bảng ATR đang bật thì số của kênh vẫn được dùng, nên vẫn mở ra chỉnh được
+const canO = k => k === 'db' || k === 'tat' || batO(k) || (S.show.tp && k === 'atr');
+const GHI = {   // dòng tóm tắt khi thu gọn
+  m: () => liet(S.p.m.join(' '), S.show.ml && 'có đường MACD'),
+  rsi: () => `${S.p.rsi}, ngưỡng ${S.p.ob} và ${S.p.os}`,
+  atr: () => `EMA ${S.p.atr[0]}, ATR ${S.p.atr[1]}`,
+  dots: () => `${fmtK(S.p.sl[0])} ATR ${S.p.sl[1]}, ${{ short: 'lệnh bán', long: 'lệnh mua', both: 'cả hai' }[S.o.side]}`,
+  imp: () => S.o.nen ? 'tô màu nến' : 'dải ở đáy ô giá',
+  tat: () => DONG.filter(e => !e.hidden && !batO(e.dataset.g)).map(tenDong).join(', '),
+  db: () => dbGhi()
 };
 const mucs = () => $$('#pSet details[data-g]');
-const dungMuc = k => !!MUC[k].bat();
-function xepMuc() { for (const d of mucs()) { const k = d.dataset.g; d.open = dungMuc(k) && GON[k] !== 0; } syncMuc(); }
+function xepDong() {   // dòng đang bật lên trên, dòng đang tắt xuống nhóm Đang tắt
+  for (const e of DONG) $(batO(e.dataset.g) ? '#mucBat' : '#mucTat').append(e);
+  $('#pSet [data-g="tat"]').hidden = ![...$('#mucTat').children].some(e => !e.hidden);
+  syncMuc();
+}
+function xepMuc(muc) {
+  const tat = DONG.some(e => e.dataset.g === muc && !batO(muc));   // mục cần mở đang nằm trong nhóm Đang tắt
+  for (const d of mucs()) d.open = d.dataset.g === muc || (tat && d.dataset.g === 'tat');
+  xepDong();
+}
 function syncMuc() {
-  for (const d of mucs()) { const g = d.querySelector('.gs'); g.textContent = d.open ? g.dataset.phu : dungMuc(d.dataset.g) ? MUC[d.dataset.g].ghi() : 'đang tắt'; }
+  for (const d of mucs()) {
+    const k = d.dataset.g, co = canO(k);
+    if (!co) d.open = false;
+    d.classList.toggle('khoa', !co);
+    d.querySelector('.gs').textContent = d.open || !co ? '' : GHI[k]();
+  }
   for (const id of ['pSet', 'pHelp']) $(`#${id} .gaph`).textContent = $(`#${id} details[open]`) ? 'Thu gọn hết' : 'Mở hết';
 }
-// người dùng bấm mở, thu gọn một mục (details đổi trạng thái ngay sau cú bấm này)
-function bamMuc(d) {
-  const mo = !d.open, k = d.dataset.g;
-  if (k && dungMuc(k)) nhoGon(k, mo ? undefined : 0);
-  if (!mo) { if (k) xepSo(); return; }
+// bấm vào dòng đầu của một mục. Trên tên của một chỉ báo, hay bất kỳ đâu trên dòng của chỉ báo đang tắt: bật, tắt. Chỗ khác: mở ra, thu gọn
+function bamMuc(e, t) {
+  const d = t.parentNode, o = t.querySelector('.bat');
+  if (o && e.target === o) return;   // bấm trúng ô tích: trình duyệt tự đổi ô tích, không mở mục
+  if (o && (e.target.closest('label') || !canO(d.dataset.g))) { e.preventDefault(); o.click(); return; }
+  if (d.open) { if (d.dataset.g) xepSo(); return; }   // details đổi trạng thái ngay sau cú bấm này
   setTimeout(() => {   // mở mục ở gần đáy bảng: cuộn lên cho thấy phần vừa mở, dòng đầu của mục vẫn trong tầm mắt
     const box = d.closest('.pop'), q = box.getBoundingClientRect(), r = d.getBoundingClientRect(), hd = box.querySelector('.hhead');
     const len = Math.min(r.bottom - q.bottom + 10, r.top - q.top - (hd ? hd.offsetHeight : 4));
@@ -1895,24 +1923,13 @@ function bamMuc(d) {
 }
 function gonHet(pop) {
   const mo = !pop.querySelector('details[open]');
-  for (const d of pop.querySelectorAll('details')) {
-    const k = d.dataset.g;
-    if (k && dungMuc(k)) nhoGon(k, mo ? undefined : 0);
-    d.open = mo;
-  }
+  for (const d of pop.querySelectorAll('details')) d.open = mo && d.dataset.g !== 'db' && (!d.dataset.g || canO(d.dataset.g));   // phần đồng bộ thì tự bấm mới mở
   if (!mo && pop.id === 'pSet') xepSo();
   pop.scrollTop = 0;
   syncMuc();
 }
 // cất các ô số đi thì áp dụng ngay số vừa gõ; số gõ sai thì trả lại số đang dùng, kẻo dòng báo lỗi nói tới một ô không thấy
 function xepSo() { flushParams(); if ($('#pErr').textContent) fillParams(); }
-const MENU = $$('#pInd [data-show]');     // các dòng của menu Chỉ báo, theo thứ tự gốc
-function xepMenu() {
-  for (const b of MENU) $(S.show[b.dataset.show] ? '#indOn' : '#indOff').append(b);
-  $('#indGap').hidden = ![...$('#indOff').children].some(b => !b.hidden);
-  moMenu(GON.menu === 1);
-}
-function moMenu(on) { $('#indOff').hidden = !on; $('#indGap').setAttribute('aria-expanded', String(on)); }
 
 const PIN = ['p_m0', 'p_m1', 'p_m2'];
 function fillParams() {
@@ -2045,7 +2062,7 @@ function onDown(e) {
     const d = byId(h.id);
     drag = { id: h.id, key: L.key, part: h.part, x0: L.x, y0: L.y, orig: clone(d), moved: false, snap: JSON.stringify(drawings), ptr: e.pointerId, touch: e.pointerType === 'touch' };
     dropCross(e);
-    if (h.part !== 'body') legendAt(d[h.part].t);
+    if (h.part !== 'body') legendAt(d[GOC[h.part].t].t);
     lockChart(true); syncRail(); redraw();
   } else if (sel) { sel = null; syncRail(); redraw(); }
 }
@@ -2069,7 +2086,10 @@ function onMove(e) {
     const dx = L.x - drag.x0, dy = L.y - drag.y0;
     if (!drag.moved && Math.hypot(dx, dy) < 3) return;
     if (!drag.moved) { drag.moved = true; syncRail(); }
-    if (drag.part !== 'body') { const pt = toPoint(L.key, clamp(L.x, 0, L.w), clamp(L.y, 0, L.h)); if (pt) { d[drag.part] = pt; legendAt(pt.t); } }
+    if (drag.part !== 'body') {   // kéo một đầu, hay một góc của ô chữ nhật: ngày theo điểm này, giá theo điểm kia
+      const pt = toPoint(L.key, clamp(L.x, 0, L.w), clamp(L.y, 0, L.h)), g = GOC[drag.part];
+      if (pt) { d[g.t] = { ...d[g.t], t: pt.t }; d[g.p] = { ...d[g.p], p: pt.p }; legendAt(pt.t); }
+    }
     else {
       const l0 = lOfX(drag.x0), l1 = lOfX(L.x), dl = l0 == null || l1 == null ? 0 : Math.round(l1 - l0);
       for (const k of ['a', 'b']) {
@@ -2142,7 +2162,6 @@ function bind() {
   $$('[data-tf]').forEach(b => b.addEventListener('click', () => setTF(b.dataset.tf)));
   $$('[data-sym]').forEach(b => b.addEventListener('click', () => setSym(b.dataset.sym)));
   $$('[data-type]').forEach(b => b.addEventListener('click', () => { if (S.type === b.dataset.type) return; S.type = b.dataset.type; save(); syncTop(); if (V) { build(true); syncReplay(); } }));
-  $$('[data-show]').forEach(b => b.addEventListener('click', () => setShow(b.dataset.show, !S.show[b.dataset.show])));
   $$('[data-range]').forEach(b => b.addEventListener('click', () => setRange(b.dataset.range)));
   $('#bLog').addEventListener('click', () => { S.log = !S.log; save(); syncTop(); if (cs) cs.priceScale().applyOptions({ mode: S.log ? LWC.PriceScaleMode.Logarithmic : LWC.PriceScaleMode.Normal }); });
   $('#bAuto').addEventListener('click', applyAuto);
@@ -2171,17 +2190,14 @@ function bind() {
     requestAnimationFrame(syncAuto);
     remeasureAxes(onTime);   // bấm đúp trục giá: thư viện tự đưa trục về tự co giãn, đo lại bề rộng trục
   });
-  $('#bInd').addEventListener('click', e => openPop('pInd', e.currentTarget));
   $('#bSet').addEventListener('click', e => openPop('pSet', e.currentTarget));
   $('#bHelp').addEventListener('click', e => openPop('pHelp', e.currentTarget));
-  $('#mSet').addEventListener('click', () => openPop('pSet', $('#bSet')));
   for (const id of ['pSet', 'pHelp']) {
     const pop = $('#' + id);
-    pop.addEventListener('click', e => { const t = e.target.closest('summary'); if (t) bamMuc(t.parentNode); });
+    pop.addEventListener('click', e => { const t = e.target.closest('summary'); if (t) bamMuc(e, t); });
     pop.addEventListener('toggle', syncMuc, true);
     pop.querySelector('.gaph').addEventListener('click', () => gonHet(pop));
   }
-  $('#indGap').addEventListener('click', () => { const on = $('#indOff').hidden; moMenu(on); nhoGon('menu', on ? 1 : undefined); });
   $('#pClose').addEventListener('click', closePops);
   $('#hClose').addEventListener('click', closePops);
   $('#pReset').addEventListener('click', () => { S.p = clone(DEF.p); S.o = clone(DEF.o); S.show = clone(DEF.show); save(); fillParams(); syncTop(); if (V) rebuildView(); });
@@ -2246,8 +2262,167 @@ function bind() {
   new MutationObserver(reTheme).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'class', 'style'] });
 }
 
+/* ---------- đồng bộ điện thoại, laptop (đường truyền ở dong-bo.js) ---------- */
+// Đồng bộ: hình vẽ, bật tắt chỉ báo, thông số, nến hay đường, thang log, nam châm. Mỗi máy một kiểu: mã và khung đang xem, mức phóng to, chú thích thu gọn, ẩn toàn bộ.
+const hinhGon = d => ({ type: d.type, pane: d.pane, a: { t: d.a.t, p: d.a.p }, b: { t: d.b.t, p: d.b.p }, color: d.color, w: d.w });
+function dbLay() {   // trạng thái app thành các khóa: mag, btc.type, btc.show.rsi, btc.p.atr, btc.o.side, btc.d.<tên hình>, xau.…
+  const o = { mag: S.magnet };
+  for (const s in SYMS) {
+    const q = s === S.sym ? S : PER[s];
+    o[s + '.type'] = q.type; o[s + '.log'] = q.log;
+    for (const n of ['show', 'p', 'o']) for (const k in DEF[n]) if (k !== 'lg') o[`${s}.${n}.${k}`] = q[n][k];
+    for (const d of s === hinhCua ? drawings : docHinh(s).ds) o[`${s}.d.${d.id}`] = hinhGon(d);
+  }
+  return o;
+}
+const dbCho = new Set();   // các khóa máy kia vừa đổi, chờ đưa vào app
+let dbHen = 0;
+function dbNhan(ks) { for (const k of ks) dbCho.add(k); dbAp(); }
+function dbAp() {
+  clearTimeout(dbHen);
+  if (!dbCho.size) return;
+  if (draft || drag || ptrDown || paramT) { dbHen = setTimeout(dbAp, 300); return; }   // tay đang vẽ, đang kéo, đang gõ số: xong đã
+  const truoc = JSON.stringify(OWN.map(k => S[k])), per = {}, hinh = {};
+  for (const k of dbCho) {
+    const v = DongBo.lay(k), [s, n, ...c] = k.split('.'), t = c.join('.');
+    if (v === undefined) continue;
+    if (k === 'mag') { if (typeof v === 'boolean') S.magnet = v; continue; }
+    if (n === 'd') { (hinh[s] ||= {})[t] = v; continue; }
+    if (!per[s]) { per[s] = {}; for (const x of OWN) per[s][x] = clone((s === S.sym ? S : PER[s])[x]); }
+    if (n === 'type' || n === 'log') per[s][n] = v; else if (has(DEF[n], t) && t !== 'lg') per[s][n][t] = v;
+  }
+  dbCho.clear();
+  for (const s in per) { PER[s] = ownOf(per[s], s); if (s === S.sym) for (const k of OWN) S[k] = PER[s][k]; }
+  ghiS();
+  for (const s in hinh) {
+    const m = hinh[s], g = s === hinhCua ? { ds: drawings, cat } : docHinh(s);
+    const vao = ds => {   // hình máy kia sửa thì thay, xóa thì bỏ, thêm thì thêm vào cuối
+      const co = new Set(ds.map(d => d.id));
+      return ds.map(d => !has(m, d.id) ? d : m[d.id] === null ? null : docMotHinh(d.id, m[d.id]) || d).concat(Object.keys(m).filter(id => !co.has(id)).map(id => docMotHinh(id, m[id]))).filter(Boolean);
+    };
+    const ds = vao(g.ds);
+    ghiHinh(s, ds, g.cat);
+    if (s !== hinhCua) continue;
+    drawings = ds;
+    hist = hist.map(h => JSON.stringify(vao(JSON.parse(h))));   // Hoàn tác chỉ lùi việc làm ở máy này, không đụng hình máy kia vừa vẽ
+    if (sel && !byId(sel)) sel = null;
+  }
+  DongBo.soatApp(dbLay());
+  syncTop(); syncRail();
+  if (!$('#pSet').hidden) { const a = document.activeElement, g = a && a.type === 'number' && a.closest('#pSet') ? a.value : null; fillParams(); if (g != null) a.value = g; xepDong(); }   // ô đang gõ thì giữ nguyên
+  if (!V) return;
+  if (JSON.stringify(OWN.map(k => S[k])) !== truoc) rebuildView(); else redraw();
+}
+// phần "Đồng bộ điện thoại, laptop" ở cuối bảng Thông số
+let dbMan = '', dbLoi = '', dbMaHoi = '', dbVeRoi = '', dbCam = null;   // dbMan: màn đang hiện ('' theo tình trạng, 'nhap' gõ mã, 'quet' máy ảnh, 'hoi' hỏi trước khi ghép từ đường dẫn, 'ma' hiện lại mã, 'tat' hỏi trước khi tắt)
+const dbGio = ms => { const x = dt(ms / 1000 + VN), n = dt(Date.now() / 1000 + VN); return (x.d === n.d && x.m === n.m && x.y === n.y ? '' : `${x.d}/${x.m} `) + `${pad(x.H)}:${pad(x.M)}`; };
+const dbVoi = t => t.ban.length > 1 ? `${t.ban.length} máy khác` : t.ban[0];
+function dbGhi() {
+  const t = DongBo.tt();
+  if (t.tim) return 'đang ghép…';
+  if (!t.ma) return 'chưa bật';
+  if (!t.ban.length) return 'chờ máy kia';
+  return navigator.onLine === false ? 'không có mạng' : t.noi ? `đã ghép${t.lan ? ', ' + dbGio(t.lan) : ''}` : 'đang nối…';
+}
+const dbNoi = async () => { const { default: ve } = await import('./lib/qr-0.7.3.js'); return ve; };
+async function dbQR(o, ma) {
+  const ve = await dbNoi(), m = ve(`${location.origin}${location.pathname.replace(/index\.html$/, '')}#ghep=${DongBo.ghiMa(ma)}`, 'raw', { ecc: 'medium', border: 2 }), n = m.length;
+  let p = '';
+  m.forEach((r, y) => r.forEach((x, i) => { if (x) p += `M${i} ${y}h1v1h-1z`; }));
+  o.innerHTML = `<svg viewBox="0 0 ${n} ${n}" role="img" aria-label="Mã QR để ghép máy" shape-rendering="crispEdges"><path fill="#fff" d="M0 0h${n}v${n}H0z"/><path fill="#000" d="${p}"/></svg>`;
+}
+function dbVe(ep) {
+  syncMuc();
+  const t = DongBo.tt(), hinh = JSON.stringify([dbMan, dbLoi, dbMaHoi, t.tim, t.ma, t.ban, dbMan ? 0 : [t.noi > 0, t.cho, t.lan && dbGio(t.lan), navigator.onLine]]);
+  if (!ep && hinh === dbVeRoi) return;
+  dbVeRoi = hinh;
+  const o = $('#dbO'), nut = (chu, viec, day) => { const b = mk('button', 'tb' + (day ? ' fill' : ''), chu); b.type = 'button'; b.addEventListener('click', viec); return b; };
+  const hang = (...b) => { const d = mk('div', 'dbn'); d.append(...b); return d; }, chu = (s, c) => mk('p', c || '', s);
+  const den = (m, l = '') => () => { dbThoiQuet(); dbMan = m; dbLoi = l; dbVe(); };
+  const maQR = () => { const q = mk('div', 'dbqr'), d = mk('div', 'dbm', DongBo.ghiMa(t.ma)); dbQR(q, t.ma).catch(() => q.remove()); return [q, d]; };
+  o.textContent = '';
+  if (dbMan === 'quet') {
+    const v = mk('video', 'dbv'); v.muted = true; v.playsInline = true;
+    o.append(v, chu('Đưa mã QR trên máy kia vào khung.'), hang(nut('Gõ mã', den('nhap')), nut('Thôi', den(''))));
+    dbQuet(v);
+  } else if (t.tim) o.append(chu('Đang tìm máy kia…'), hang(nut('Thôi', () => DongBo.thoiGhep())));
+  else if (dbMan === 'nhap') {
+    const f = mk('form', 'dbf'), i = mk('input');
+    Object.assign(i, { type: 'text', maxLength: 40, autocomplete: 'off', spellcheck: false, placeholder: 'K7QD-93MF-XW2T' });
+    i.setAttribute('autocapitalize', 'characters'); i.setAttribute('aria-label', 'Mã ghép 12 ký tự hiện trên máy kia');
+    f.append(i, nut('Ghép', () => {}, true), nut('Thôi', den('')));
+    f.children[1].type = 'submit';
+    if (dbLoi) i.value = dbMaHoi;   // mã gõ sai: để lại cho sửa
+    f.addEventListener('submit', e => { e.preventDefault(); dbGhep(i.value); });
+    o.append(chu('Gõ mã 12 ký tự đang hiện trên máy kia:'), f);
+    if (dbLoi) o.append(chu(dbLoi, 'perr'));
+    i.focus();
+  } else if (dbMan === 'hoi') {
+    const c = chu('Ghép máy này với máy đang hiện mã ');
+    c.append(mk('b', 'nb', DongBo.ghiMa(dbMaHoi)), '?');
+    o.append(c, hang(nut('Ghép', () => dbGhep(dbMaHoi), true), nut('Thôi', den(''))));
+  } else if (dbMan === 'tat') o.append(chu('Tắt thì hai máy thôi đổi theo nhau. Hình vẽ, thông số đang có vẫn còn đủ ở từng máy.'), hang(nut('Tắt đồng bộ', () => { dbMan = ''; DongBo.tat(); dbVe(); }, true), nut('Thôi', den(''))));
+  else if (!t.ma) {
+    // nhanh nhất là laptop hiện mã, điện thoại quét: mỗi máy đưa nút của mình lên đầu
+    const dt = DongBo.TEN === 'điện thoại', quet = !!window.BarcodeDetector && !!navigator.mediaDevices, taoMa = d => nut('Tạo mã ghép', () => DongBo.tao().catch(e => { dbLoi = 'Máy này chưa tạo được mã (' + e.message + ').'; dbVe(); }), d);
+    o.append(chu('Ghép điện thoại với laptop: hình vẽ, chỉ báo, thông số chỉnh ở máy nào thì máy kia tự đổi theo. ' + (dt ? 'Trên laptop vào mục này bấm Tạo mã ghép, rồi ' + (quet ? 'quét mã ở đây.' : 'nhập mã ở đây.') : 'Bấm Tạo mã ghép, rồi trên điện thoại vào mục này quét mã đó.')));
+    o.append(hang(...dt ? [quet && nut('Quét mã', den('quet'), true), nut('Nhập mã', den('nhap'), !quet), taoMa()].filter(Boolean) : [taoMa(true), quet && nut('Quét mã', den('quet')), nut('Nhập mã', den('nhap'))].filter(Boolean)));
+    if (dbLoi) o.append(chu(dbLoi, 'perr'));
+  } else if (!t.ban.length) o.append(...maQR(), chu('Ở máy kia mở app này, vào Thông số, mục Đồng bộ, rồi quét mã hoặc nhập mã trên. Hình vẽ hai máy gộp lại; chỉ báo, thông số lấy theo máy này.'), hang(nut('Hủy mã này', () => DongBo.tat())));
+  else {
+    if (dbMan === 'ma') o.append(...maQR());
+    o.append(chu(`Đã ghép với ${dbVoi(t)}. Hình vẽ, chỉ báo, thông số chỉnh ở máy nào thì máy kia đổi theo.`));
+    o.append(chu(!t.noi ? 'Chưa nối được máy chủ. Cái gì chỉnh ở đây sẽ được gởi khi có mạng.' : t.cho || !t.lan ? 'Đang gởi…' : `Lần đồng bộ gần nhất: ${dbGio(t.lan)}.`, 'note'));
+    o.append(hang(dbMan === 'ma' ? nut('Cất mã', den('')) : nut('Hiện mã ghép', den('ma')), nut('Tắt đồng bộ', den('tat'))));
+  }
+}
+async function dbGhep(ma) {
+  dbThoiQuet();
+  const la = dbMan;
+  dbMaHoi = ma;
+  if (!DongBo.docMa(ma)) { dbMan = 'nhap'; dbLoi = 'Mã chưa đúng, soát lại 12 ký tự.'; dbVe(); return; }
+  dbMan = ''; dbLoi = '';
+  const p = DongBo.ghep(ma);
+  dbVe();
+  const l = await p.catch(e => 'Chưa ghép được (' + e.message + ').');
+  if (l && l !== 'Đã thôi ghép.') { dbMan = la === 'nhap' ? 'nhap' : ''; dbLoi = l; }
+  dbVe();
+}
+function dbThoiQuet() { const c = dbCam; dbCam = null; if (c && c.s) c.s.getTracks().forEach(t => t.stop()); }
+async function dbQuet(v) {
+  const c = dbCam = { s: null };
+  try {
+    c.s = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false });
+    if (dbCam !== c) { c.s.getTracks().forEach(t => t.stop()); return; }
+    v.srcObject = c.s; await v.play();
+    const b = new BarcodeDetector({ formats: ['qr_code'] });
+    while (dbCam === c) {
+      const k = v.readyState > 1 ? await b.detect(v) : [], ma = k.map(x => DongBo.docMa(x.rawValue)).find(Boolean);
+      if (dbCam !== c) return;
+      if (ma) { dbGhep(ma); return; }
+      await new Promise(r => setTimeout(r, 150));
+    }
+  } catch (e) {
+    if (dbCam !== c) return;
+    dbThoiQuet(); dbMan = 'nhap'; dbLoi = 'Chưa dùng được máy ảnh, gõ mã cũng được.'; dbVe();
+  }
+}
+// mở app từ đường dẫn trong mã QR (quét bằng ứng dụng máy ảnh của điện thoại): hỏi lại rồi mới ghép
+function dbDuongDan() {
+  if (!/[#&]ghep=/i.test(location.hash)) return;
+  const ma = DongBo.docMa(location.hash);
+  history.replaceState(null, '', location.pathname + location.search);
+  if (!DongBo.DUOC || (ma && ma === DongBo.tt().ma)) return;
+  closePops(); openPop('pSet', $('#bSet'), 'db');
+  dbMan = ma ? 'hoi' : 'nhap'; dbMaHoi = ma; dbLoi = ma ? '' : 'Mã trong đường dẫn chưa đúng, gõ lại mã trên máy kia.';
+  dbVe();
+}
+
 /* ---------- khởi động ---------- */
 async function boot() {
+  try { localStorage.removeItem('trading-app:thu-gon'); } catch (e) { /* bị chặn: thôi */ }   // từ bản 2.8 bảng Thông số luôn mở ra ở dạng thu gọn, không cần nhớ nữa
+  $('#pSet [data-g="db"]').hidden = !DongBo.DUOC;
+  DongBo.batDau({ lay: dbLay, nhan: dbNhan, tt: dbVe });
   bind(); syncTop(); syncRail(); hint();
   if (!LWC) { setLoad('Không mở được phần vẽ biểu đồ. Kiểm tra mạng rồi mở lại app.'); return; }
   readColors();
@@ -2258,6 +2433,7 @@ async function boot() {
   build(false);
   setUpd(); syncPk();
   live();
+  dbDuongDan(); window.addEventListener('hashchange', dbDuongDan);
   const other = S.sym === 'btc' ? 'xau' : 'btc';
   setTimeout(() => { loadSym(other).then(() => { if (!OK_AT[other]) refresh(other); }).catch(() => {}); }, 900);   // mở sẵn mã còn lại để đổi mã không phải chờ
 }

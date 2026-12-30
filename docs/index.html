@@ -33,8 +33,7 @@
   <button class="tb" data-type="candle" aria-pressed="true" title="Biểu đồ nến" aria-label="Biểu đồ nến"><svg class="i" viewBox="0 0 20 20"><path d="M6 2.5v3M6 14.5v3M14 3.5v2M14 12.5v3.5"/><rect x="3.8" y="5.5" width="4.4" height="9" rx=".6"/><rect x="11.8" y="5.5" width="4.4" height="7" rx=".6" fill="currentColor"/></svg><span class="t t2">Nến</span></button>
   <button class="tb" data-type="line" aria-pressed="false" title="Biểu đồ đường (giá đóng cửa)" aria-label="Biểu đồ đường"><svg class="i" viewBox="0 0 20 20"><path d="M2.5 14.5l4.3-5.2 3.6 3.2 7.1-8"/></svg><span class="t t2">Đường</span></button>
   <span class="sep"></span>
-  <button class="tb" id="bInd" aria-haspopup="true" aria-expanded="false" aria-controls="pInd" title="Bật, tắt chỉ báo" aria-label="Chỉ báo"><svg class="i" viewBox="0 0 20 20"><path d="M3 16.5c2.4-.2 3.1-2.2 3.9-6.6S8.4 3 10.8 3"/><path d="M4.8 8.6h5"/><path d="M12 10.5l5 6M17 10.5l-5 6"/></svg><span class="t">Chỉ báo</span></button>
-  <button class="tb" id="bSet" aria-haspopup="dialog" aria-expanded="false" aria-controls="pSet" title="Thông số chỉ báo" aria-label="Thông số chỉ báo"><svg class="i" viewBox="0 0 20 20"><path d="M3 5h8M15 5h2M3 10h2M9 10h8M3 15h10"/><circle cx="13" cy="5" r="2"/><circle cx="7" cy="10" r="2"/><circle cx="15" cy="15" r="2"/></svg><span class="t t2">Thông số</span></button>
+  <button class="tb" id="bSet" aria-haspopup="dialog" aria-expanded="false" aria-controls="pSet" title="Bật, tắt chỉ báo, đổi thông số, đồng bộ hai máy" aria-label="Chỉ báo và thông số"><svg class="i" viewBox="0 0 20 20"><path d="M3 5h8M15 5h2M3 10h2M9 10h8M3 15h10"/><circle cx="13" cy="5" r="2"/><circle cx="7" cy="10" r="2"/><circle cx="15" cy="15" r="2"/></svg><span class="t">Thông số</span></button>
   <span class="sep"></span>
   <button class="tb" id="bReplay" aria-pressed="false" title="Phát lại từng nến" aria-label="Phát lại"><svg class="i" viewBox="0 0 20 20"><path d="M4.5 10a5.5 5.5 0 1 0 1.8-4.1"/><path d="M4.5 3v3.6h3.6"/><path d="M9 7.6l3.6 2.4L9 12.4z" fill="currentColor"/></svg><span class="t">Phát lại</span></button>
 </header>
@@ -48,6 +47,7 @@
     <button class="tb" data-tool="line" aria-pressed="false" title="Đường thẳng" aria-label="Đường thẳng"><svg class="i" viewBox="0 0 20 20"><path d="M4.5 15.5l11-11"/><circle cx="4.5" cy="15.5" r="1.7"/><circle cx="15.5" cy="4.5" r="1.7"/></svg></button>
     <button class="tb" data-tool="arrow" aria-pressed="false" title="Mũi tên (ghi số nến)" aria-label="Mũi tên"><svg class="i" viewBox="0 0 20 20"><path d="M4 16L15.5 4.5"/><path d="M8.5 4.5h7v7"/></svg></button>
     <button class="tb" data-tool="hline" aria-pressed="false" title="Đường ngang (mức giá hoặc mức chỉ báo)" aria-label="Đường ngang"><svg class="i" viewBox="0 0 20 20"><path d="M2.5 10h15"/><circle cx="10" cy="10" r="1.7"/></svg></button>
+    <button class="tb" data-tool="rect" aria-pressed="false" title="Ô chữ nhật" aria-label="Ô chữ nhật"><svg class="i" viewBox="0 0 20 20"><path d="M5.7 5.5h9.8v7.3M14.3 14.5H4.5V7.2"/><circle cx="4.5" cy="5.5" r="1.7"/><circle cx="15.5" cy="14.5" r="1.7"/></svg></button>
     <hr>
     <button class="tb" id="bMag" aria-pressed="false" title="Nam châm: điểm vẽ bám vào giá mở, cao, thấp, đóng (trên MACD, RSI thì bám vào giá trị chỉ báo)" aria-label="Nam châm"><svg class="i" viewBox="0 0 20 20"><path d="M5 3.5v6.5a5 5 0 0 0 10 0V3.5"/><path d="M5 7h3.2M11.8 7H15"/><path d="M8.2 3.5V10a1.8 1.8 0 0 0 3.6 0V3.5"/></svg></button>
     <hr>
@@ -129,107 +129,82 @@
   <button class="tb" id="nNay" type="button">Hôm nay</button>
 </div>
 
-<div class="pop menu" id="pInd" hidden role="menu" aria-label="Chỉ báo">
-  <div class="mh" id="indHd">Chỉ báo</div>
-  <div role="group" id="indOn">
-  <button class="mi" role="menuitemcheckbox" aria-checked="true" data-show="pk"><span class="ck"><svg viewBox="0 0 12 12"><path d="M2.5 6.2l2.3 2.3 4.7-5"/></svg></span>Lệnh phân kỳ MACD<span class="pv">khung 1D</span></button>
-  <button class="mi" role="menuitemcheckbox" aria-checked="true" data-show="m"><span class="ck"><svg viewBox="0 0 12 12"><path d="M2.5 6.2l2.3 2.3 4.7-5"/></svg></span>MACD<span class="pv" data-pv="m"></span></button>
-  <button class="mi" role="menuitemcheckbox" aria-checked="false" data-show="ml"><span class="ck"><svg viewBox="0 0 12 12"><path d="M2.5 6.2l2.3 2.3 4.7-5"/></svg></span>Đường MACD<span class="pv">trên các cột</span></button>
-  <button class="mi" role="menuitemcheckbox" aria-checked="true" data-show="rsi"><span class="ck"><svg viewBox="0 0 12 12"><path d="M2.5 6.2l2.3 2.3 4.7-5"/></svg></span>RSI<span class="pv" data-pv="rsi"></span></button>
-  <button class="mi" role="menuitemcheckbox" aria-checked="true" data-show="vol"><span class="ck"><svg viewBox="0 0 12 12"><path d="M2.5 6.2l2.3 2.3 4.7-5"/></svg></span>Khối lượng</button>
-  <button class="mi" role="menuitemcheckbox" aria-checked="true" data-show="atr"><span class="ck"><svg viewBox="0 0 12 12"><path d="M2.5 6.2l2.3 2.3 4.7-5"/></svg></span>Kênh ATR (Elder)<span class="pv" data-pv="atr"></span></button>
-  <button class="mi" role="menuitemcheckbox" aria-checked="true" data-show="tp"><span class="ck"><svg viewBox="0 0 12 12"><path d="M2.5 6.2l2.3 2.3 4.7-5"/></svg></span>Bảng ATR để đặt TP<span class="pv">±1 ±2 ±3</span></button>
-  <button class="mi" role="menuitemcheckbox" aria-checked="true" data-show="e13"><span class="ck"><svg viewBox="0 0 12 12"><path d="M2.5 6.2l2.3 2.3 4.7-5"/></svg></span>EMA 13 (Elder)</button>
-  <button class="mi" role="menuitemcheckbox" aria-checked="true" data-show="imp"><span class="ck"><svg viewBox="0 0 12 12"><path d="M2.5 6.2l2.3 2.3 4.7-5"/></svg></span>Impulse (Elder)</button>
-  <button class="mi" role="menuitemcheckbox" aria-checked="true" data-show="dots"><span class="ck"><svg viewBox="0 0 12 12"><path d="M2.5 6.2l2.3 2.3 4.7-5"/></svg></span>Chấm SL (stop loss)<span class="pv" data-pv="dots"></span></button>
-  </div>
-  <button class="mi mgap" id="indGap" role="menuitem" aria-expanded="false" aria-controls="indOff"><span>Các chỉ báo đang tắt</span><svg class="i mt" viewBox="0 0 20 20" aria-hidden="true"><path d="M5.5 8L10 12.5 14.5 8"/></svg></button>
-  <div role="group" id="indOff" aria-label="Các chỉ báo đang tắt" hidden></div>
-  <div class="msep"></div>
-  <button class="mi" id="mSet"><svg class="i" viewBox="0 0 20 20"><path d="M3 5h8M15 5h2M3 10h2M9 10h8M3 15h10"/><circle cx="13" cy="5" r="2"/><circle cx="7" cy="10" r="2"/><circle cx="15" cy="15" r="2"/></svg>Đổi thông số…</button>
-  <p class="mnote" id="indNote">App nhớ các chỉ báo đã bật cho lần mở sau.</p>
-</div>
-
-<div class="pop pset" id="pSet" hidden role="dialog" aria-label="Thông số chỉ báo">
-  <div class="ghead"><h3><span id="setHd">Thông số chỉ báo</span> <span class="sub" id="setNote"></span></h3><button class="tb gaph" type="button">Thu gọn hết</button></div>
-  <div class="pcols">
-  <div>
-  <details class="psec" data-g="macd" open>
-    <summary><h4>MACD</h4><span class="gs" data-phu="cột histogram">cột histogram</span><svg class="i mt" viewBox="0 0 20 20" aria-hidden="true"><path d="M5.5 8L10 12.5 14.5 8"/></svg></summary>
+<div class="pop pset" id="pSet" hidden role="dialog" aria-label="Chỉ báo và thông số">
+  <div class="ghead"><h3><span id="setHd">Thông số</span> <span class="sub" id="setNote"></span></h3><button class="tb gaph" type="button">Mở hết</button></div>
+  <div id="mucBat">
+  <label class="psec phang" data-g="pk"><span class="ten"><input type="checkbox" class="bat" data-c="pk"><span class="h4">Lệnh phân kỳ MACD</span></span><span class="gs">nhãn B, S ở khung 1D</span></label>
+  <details class="psec" data-g="m">
+    <summary><label class="ten"><input type="checkbox" class="bat" data-c="m"><h4>MACD</h4></label><span class="gs"></span><svg class="i mt" viewBox="0 0 20 20" aria-hidden="true"><path d="M5.5 8L10 12.5 14.5 8"/></svg></summary>
     <div class="gb">
       <div class="pgrid">
-        <span class="hd" data-r="m"></span><span class="hd" data-r="m">EMA nhanh</span><span class="hd" data-r="m">EMA chậm</span><span class="hd" data-r="m">Tín hiệu</span>
-        <label class="pck"><input type="checkbox" data-c="m">Hiện MACD</label><input id="p_m0" data-r="m" type="number" min="1" max="400" inputmode="numeric" aria-label="MACD, EMA nhanh"><input id="p_m1" data-r="m" type="number" min="2" max="400" inputmode="numeric" aria-label="MACD, EMA chậm"><input id="p_m2" data-r="m" type="number" min="1" max="400" inputmode="numeric" aria-label="MACD, tín hiệu">
+        <label>EMA nhanh<input id="p_m0" type="number" min="1" max="400" inputmode="numeric"></label><label>EMA chậm<input id="p_m1" type="number" min="2" max="400" inputmode="numeric"></label><label>Tín hiệu<input id="p_m2" type="number" min="1" max="400" inputmode="numeric"></label>
       </div>
-      <div class="pchk" data-r="m">
-        <label><input type="checkbox" data-c="ml">Vẽ thêm đường MACD trên các cột</label>
-      </div>
+      <div class="pchk"><label><input type="checkbox" data-c="ml">Vẽ thêm đường MACD trên các cột</label></div>
     </div>
   </details>
-  <details class="psec" data-g="rsi" open>
-    <summary><h4>RSI</h4><span class="gs" data-phu=""></span><svg class="i mt" viewBox="0 0 20 20" aria-hidden="true"><path d="M5.5 8L10 12.5 14.5 8"/></svg></summary>
+  <details class="psec" data-g="rsi">
+    <summary><label class="ten"><input type="checkbox" class="bat" data-c="rsi"><h4>RSI</h4></label><span class="gs"></span><svg class="i mt" viewBox="0 0 20 20" aria-hidden="true"><path d="M5.5 8L10 12.5 14.5 8"/></svg></summary>
     <div class="gb">
       <div class="pgrid">
-        <span class="hd" data-r="rsi"></span><span class="hd" data-r="rsi">Độ dài</span><span class="hd" data-r="rsi">Quá mua</span><span class="hd" data-r="rsi">Quá bán</span>
-        <label class="pck"><input type="checkbox" data-c="rsi">Hiện RSI</label><input id="p_r0" data-r="rsi" type="number" min="2" max="200" inputmode="numeric" aria-label="RSI, độ dài"><input id="p_r1" data-r="rsi" type="number" min="51" max="99" inputmode="numeric" aria-label="RSI, ngưỡng quá mua"><input id="p_r2" data-r="rsi" type="number" min="1" max="49" inputmode="numeric" aria-label="RSI, ngưỡng quá bán">
+        <label>Độ dài<input id="p_r0" type="number" min="2" max="200" inputmode="numeric"></label><label>Quá mua<input id="p_r1" type="number" min="51" max="99" inputmode="numeric"></label><label>Quá bán<input id="p_r2" type="number" min="1" max="49" inputmode="numeric"></label>
       </div>
-      <div class="pchk" data-r="rsi">
+      <div class="pchk">
         <label><input type="checkbox" data-o="band">Tô nền giữa hai ngưỡng</label>
         <label><input type="checkbox" data-o="zone">Tô màu khi RSI vượt ngưỡng quá mua, quá bán</label>
         <label><input type="checkbox" data-o="mid">Kẻ đường giữa 50</label>
       </div>
-      <div class="prow" data-r="rsi">
+      <div class="prow">
         <label for="p_ma">Đường trung bình của RSI</label>
         <select id="p_ma"><option value="none">Không</option><option value="sma">SMA</option><option value="ema">EMA</option></select>
         <input id="p_maLen" type="number" min="2" max="200" inputmode="numeric" aria-label="Độ dài đường trung bình của RSI">
       </div>
-      <div class="prow" data-r="rsi">
+      <div class="prow">
         <label for="p_w">Độ dày đường RSI</label>
         <select id="p_w"><option value="1">Mảnh</option><option value="2">Vừa</option><option value="3">Dày</option></select>
       </div>
     </div>
   </details>
-  <details class="psec" data-g="gia" open>
-    <summary><h4>Biểu đồ giá</h4><span class="gs" data-phu=""></span><svg class="i mt" viewBox="0 0 20 20" aria-hidden="true"><path d="M5.5 8L10 12.5 14.5 8"/></svg></summary>
-    <div class="gb">
-      <div class="pchk">
-        <label><input type="checkbox" data-c="vol">Khối lượng</label>
-        <label><input type="checkbox" data-o="year">Dải màu đánh dấu đầu năm</label>
-      </div>
-    </div>
-  </details>
-  </div>
-  <div>
-  <details class="psec" data-g="imp" open>
-    <summary><h4>EMA 13, Impulse</h4><span class="gs" data-phu="theo Elder">theo Elder</span><svg class="i mt" viewBox="0 0 20 20" aria-hidden="true"><path d="M5.5 8L10 12.5 14.5 8"/></svg></summary>
-    <div class="gb">
-      <div class="pchk">
-        <label><input type="checkbox" data-c="e13">Đường EMA 13</label>
-        <label><input type="checkbox" data-c="imp">Impulse</label>
-        <label data-r="imp"><input type="checkbox" data-o="nen">Tô màu nến theo Impulse</label>
-      </div>
-    </div>
-  </details>
-  <details class="psec" data-g="atr" open>
-    <summary><h4>Kênh ATR</h4><span class="gs" data-phu="theo Elder">theo Elder</span><svg class="i mt" viewBox="0 0 20 20" aria-hidden="true"><path d="M5.5 8L10 12.5 14.5 8"/></svg></summary>
+  <details class="psec" data-g="atr">
+    <summary><label class="ten"><input type="checkbox" class="bat" data-c="atr"><h4>Kênh ATR</h4></label><span class="gs"></span><svg class="i mt" viewBox="0 0 20 20" aria-hidden="true"><path d="M5.5 8L10 12.5 14.5 8"/></svg></summary>
     <div class="gb">
       <div class="pgrid">
-        <span class="hd" data-r="atr dots"></span><span class="hd" data-r="atr dots">EMA</span><span class="hd" data-r="atr dots">ATR</span><span class="hd" data-r="atr dots">Hệ số</span>
-        <label class="pck"><input type="checkbox" data-c="atr">Kênh</label><input id="p_c0" data-r="atr" type="number" min="2" max="400" inputmode="numeric" aria-label="Kênh ATR, độ dài EMA"><input id="p_c1" data-r="atr" type="number" min="1" max="400" inputmode="numeric" aria-label="Kênh ATR, độ dài ATR"><span class="pfix" data-r="atr">±1 ±2 ±3</span>
-        <label class="pck"><input type="checkbox" data-c="dots">Chấm SL</label><span class="pfix" data-r="dots">đóng cửa</span><input id="p_d1" data-r="dots" type="number" min="1" max="400" inputmode="numeric" aria-label="Chấm SL, độ dài ATR"><input id="p_d0" data-r="dots" type="number" min="0.1" max="10" step="0.1" inputmode="decimal" aria-label="Chấm SL, hệ số nhân ATR">
+        <label>EMA<input id="p_c0" type="number" min="2" max="400" inputmode="numeric" aria-label="Kênh ATR, độ dài EMA"></label><label>ATR<input id="p_c1" type="number" min="1" max="400" inputmode="numeric" aria-label="Kênh ATR, độ dài ATR"></label>
       </div>
-      <div class="pchk">
-        <label><input type="checkbox" data-c="tp">Bảng giá ±1, ±2, ±3 ATR để đặt TP</label>
+      <p class="note">Bảng ATR để đặt TP cũng tính theo hai số này.</p>
+    </div>
+  </details>
+  <label class="psec phang" data-g="tp"><span class="ten"><input type="checkbox" class="bat" data-c="tp"><span class="h4">Bảng ATR để đặt TP</span></span><span class="gs">±1 ±2 ±3</span></label>
+  <details class="psec" data-g="dots">
+    <summary><label class="ten"><input type="checkbox" class="bat" data-c="dots"><h4>Chấm SL</h4></label><span class="gs"></span><svg class="i mt" viewBox="0 0 20 20" aria-hidden="true"><path d="M5.5 8L10 12.5 14.5 8"/></svg></summary>
+    <div class="gb">
+      <div class="pgrid">
+        <label>Hệ số<input id="p_d0" type="number" min="0.1" max="10" step="0.1" inputmode="decimal" aria-label="Chấm SL, hệ số nhân ATR"></label><label>ATR<input id="p_d1" type="number" min="1" max="400" inputmode="numeric" aria-label="Chấm SL, độ dài ATR"></label>
       </div>
-      <div class="prow" data-r="dots">
+      <div class="prow">
         <label for="p_side">Chấm SL cho</label>
-        <select id="p_side"><option value="short">Lệnh bán (SL đỏ trên giá)</option><option value="long">Lệnh mua (SL xanh dưới giá)</option><option value="both">Cả hai</option></select>
+        <select id="p_side"><option value="short">Lệnh bán (đỏ, trên giá)</option><option value="long">Lệnh mua (xanh, dưới giá)</option><option value="both">Cả hai</option></select>
       </div>
       <p class="note">Chấm SL của mỗi nến = giá đóng cửa nến trước ± hệ số × ATR.</p>
     </div>
   </details>
+  <label class="psec phang" data-g="e13"><span class="ten"><input type="checkbox" class="bat" data-c="e13"><span class="h4">EMA 13</span></span><span class="gs"></span></label>
+  <details class="psec" data-g="imp">
+    <summary><label class="ten"><input type="checkbox" class="bat" data-c="imp"><h4>Impulse</h4></label><span class="gs"></span><svg class="i mt" viewBox="0 0 20 20" aria-hidden="true"><path d="M5.5 8L10 12.5 14.5 8"/></svg></summary>
+    <div class="gb">
+      <div class="pchk"><label><input type="checkbox" data-o="nen">Tô màu nến theo Impulse</label></div>
+    </div>
+  </details>
+  <label class="psec phang" data-g="vol"><span class="ten"><input type="checkbox" class="bat" data-c="vol"><span class="h4">Khối lượng</span></span><span class="gs"></span></label>
+  <label class="psec phang" data-g="year"><span class="ten"><input type="checkbox" class="bat" data-o="year"><span class="h4">Dải màu đánh dấu đầu năm</span></span><span class="gs"></span></label>
   </div>
-  </div>
+  <details class="psec" data-g="tat">
+    <summary><h4>Đang tắt</h4><span class="gs"></span><svg class="i mt" viewBox="0 0 20 20" aria-hidden="true"><path d="M5.5 8L10 12.5 14.5 8"/></svg></summary>
+    <div id="mucTat"></div>
+  </details>
+  <details class="psec" data-g="db">
+    <summary><h4>Đồng bộ điện thoại, laptop</h4><span class="gs"></span><svg class="i mt" viewBox="0 0 20 20" aria-hidden="true"><path d="M5.5 8L10 12.5 14.5 8"/></svg></summary>
+    <div class="gb" id="dbO"></div>
+  </details>
   <div class="pfoot"><p class="perr" id="pErr"></p><span><button class="tb" id="pReset">Khôi phục mặc định</button> <button class="tb fill" id="pClose">Xong</button></span></div>
 </div>
 
@@ -269,43 +244,28 @@
   <details class="gm">
     <summary><h4>Các mục trong Thông số</h4><svg class="i mt" viewBox="0 0 20 20" aria-hidden="true"><path d="M5.5 8L10 12.5 14.5 8"/></svg></summary>
     <div class="gb">
-    <h5>MACD</h5>
     <ul>
-      <li><b>EMA nhanh, EMA chậm, Tín hiệu</b>: ba số để tính MACD. Phương pháp ở mục 2 dùng 12, 26, 9 nên cứ để vậy.</li>
-      <li><b>Vẽ thêm đường MACD trên các cột</b>: để xem đường này có phân kỳ không (bước 3 ở mục 2).</li>
-    </ul>
-    <h5>RSI</h5>
-    <ul>
-      <li><b>Độ dài</b>: RSI so sức tăng với sức giảm của 14 nến gần nhất, ra số từ 0 tới 100.</li>
-      <li><b>Quá mua, Quá bán</b>: trên 70 là giá đã tăng nhiều, dưới 30 là giá đã giảm nhiều. Phương pháp ở mục 2 không dùng RSI, chỉ để xem thêm.</li>
-      <li>Các ô còn lại (tô nền, tô màu, đường 50, đường trung bình, độ dày) chỉ đổi cách vẽ.</li>
-    </ul>
-    <h5>Biểu đồ giá</h5>
-    <ul>
+      <li><b>Lệnh phân kỳ MACD</b>: nhãn B, S app tự gắn khi đủ các bước ở mục 2, và đường cam nối hai đỉnh, hai đáy. Chỉ có ở BTC, khung 1D.</li>
+      <li><b>MACD</b>: EMA nhanh, EMA chậm, Tín hiệu là ba số để tính. Phương pháp ở mục 2 dùng 12, 26, 9 nên cứ để vậy. Vẽ thêm đường MACD trên các cột: để xem đường này có phân kỳ không (bước 3 ở mục 2).</li>
+      <li><b>RSI</b>: so sức tăng với sức giảm của 14 nến gần nhất (Độ dài), ra số từ 0 tới 100. Quá mua: trên 70 là giá đã tăng nhiều. Quá bán: dưới 30 là giá đã giảm nhiều. Phương pháp ở mục 2 không dùng RSI, chỉ để xem thêm. Các ô còn lại (tô nền, tô màu, đường 50, đường trung bình, độ dày) chỉ đổi cách vẽ.</li>
+      <li><b>Kênh ATR</b>: ATR là biên độ dao động trung bình của một nến. Đường tím là EMA 26; các đường trên và dưới cách đường tím 1, 2, 3 lần ATR 13.</li>
+      <li><b>Bảng ATR để đặt TP</b>: bảng nhỏ ở góc trên bên phải, ghi giá ở ±1, ±2, ±3 ATR: cột TP B màu xanh cho lệnh mua, TP S màu đỏ cho lệnh bán. Đang giữ lệnh thì bảng ghi ba giá TP của lệnh đó, mốc nào chạm rồi thì có dấu ✓.</li>
+      <li><b>Chấm SL</b>: chỗ đặt SL, bằng giá đóng cửa nến trước cộng (lệnh bán) hoặc trừ (lệnh mua) 2 lần ATR 26; số 2 là Hệ số. Chấm SL cho: hiện chấm của lệnh bán (đỏ, trên giá), lệnh mua (xanh, dưới giá) hay cả hai.</li>
+      <li><b>EMA 13</b>: đường cam, giá trung bình của 13 nến gần nhất, nến càng mới tính càng nặng. Vùng giữa đường này và đường tím EMA 26 dùng ở bước 7 mục 2.</li>
+      <li><b>Impulse</b>: màu cho biết chiều nào đang bị cấm. Xanh lá (EMA 13 và cột MACD cùng lên) thì đừng bán, đỏ (cùng xuống) thì đừng mua, xanh dương thì không cấm. Dải màu ở đáy ô giá là của khung lớn hơn: xem 1D thì là nến tuần đã đóng gần nhất. Tô màu nến theo Impulse: bỏ chọn thì nến về đen trắng, màu Impulse chuyển xuống một dải ở đáy ô giá.</li>
       <li><b>Khối lượng</b>: cột ở đáy ô giá, cho biết trong nến đó mua bán bao nhiêu BTC. Vàng giao ngay không có số này.</li>
       <li><b>Dải màu đánh dấu đầu năm</b>: vệt vàng nhạt ở nến đầu năm.</li>
+      <li><b>Đồng bộ điện thoại, laptop</b>: ghép hai máy bằng mã QR hay mã 12 ký tự. Từ đó hình vẽ, chỉ báo, thông số chỉnh ở máy nào thì máy kia đổi theo, cả hai máy cần có mạng. Đang xem BTC hay vàng, khung nào, phóng to cỡ nào thì mỗi máy một kiểu. Dữ liệu được khóa mã rồi mới gởi đi. Tắt đồng bộ thì hình vẽ vẫn còn đủ ở từng máy.</li>
     </ul>
-    <h5>EMA 13, Impulse</h5>
-    <ul>
-      <li><b>Đường EMA 13</b>: đường cam, giá trung bình của 13 nến gần nhất, nến càng mới tính càng nặng. Vùng giữa đường này và đường tím EMA 26 dùng ở bước 7 mục 2.</li>
-      <li><b>Impulse</b>: màu cho biết chiều nào đang bị cấm. Xanh lá (EMA 13 và cột MACD cùng lên) thì đừng bán, đỏ (cùng xuống) thì đừng mua, xanh dương thì không cấm. Dải màu ở đáy ô giá là của khung lớn hơn: xem 1D thì là nến tuần đã đóng gần nhất.</li>
-      <li><b>Tô màu nến theo Impulse</b>: bỏ chọn thì nến về đen trắng, màu Impulse chuyển xuống một dải ở đáy ô giá.</li>
-    </ul>
-    <h5>Kênh ATR</h5>
-    <ul>
-      <li><b>Kênh</b>: ATR là biên độ dao động trung bình của một nến. Đường tím là EMA 26; các đường trên và dưới cách đường tím 1, 2, 3 lần ATR 13.</li>
-      <li><b>Chấm SL</b>: chỗ đặt SL, bằng giá đóng cửa nến trước cộng (lệnh bán) hoặc trừ (lệnh mua) 2 lần ATR 26.</li>
-      <li><b>Bảng giá ±1, ±2, ±3 ATR</b>: bảng nhỏ ở góc trên bên phải để đặt TP: cột TP B cho lệnh mua, TP S cho lệnh bán. Đang giữ lệnh thì bảng ghi ba giá TP của lệnh đó, mốc nào chạm rồi thì có dấu ✓.</li>
-      <li><b>Chấm SL cho</b>: chọn hiện chấm của lệnh bán (đỏ, trên giá), lệnh mua (xanh, dưới giá) hay cả hai.</li>
-    </ul>
-    <p><b>Khôi phục mặc định</b> đưa mọi số của mã đang xem về như ban đầu. BTC và vàng có thông số riêng, chỉnh bên này thì bên kia không đổi.</p>
+    <p><b>Khôi phục mặc định</b> đưa chỉ báo và mọi số của mã đang xem về như ban đầu, hình vẽ thì không đụng tới. BTC và vàng có thông số riêng, chỉnh bên này thì bên kia không đổi.</p>
     </div>
   </details>
-  <p class="src">Giá lúc <span id="helpAsOf">…</span> giờ Việt Nam: BTC lấy từ Binance Futures; vàng là giá giao ngay XAUUSD, nến mới lấy từ OKX, nến cũ từ Dukascopy, mỗi tuần nghỉ thứ Bảy, Chủ nhật. Biểu đồ vẽ bằng Lightweight Charts™ của <a href="https://www.tradingview.com/" target="_blank" rel="noopener">TradingView</a>. Phiên bản 2.7.</p>
+  <p class="src">Giá lúc <span id="helpAsOf">…</span> giờ Việt Nam: BTC lấy từ Binance Futures; vàng là giá giao ngay XAUUSD, nến mới lấy từ OKX, nến cũ từ Dukascopy, mỗi tuần nghỉ thứ Bảy, Chủ nhật. Biểu đồ vẽ bằng Lightweight Charts™ của <a href="https://www.tradingview.com/" target="_blank" rel="noopener">TradingView</a>. Phiên bản 2.8.</p>
 </div>
 
 <script src="lib/lightweight-charts-5.2.1.js"></script>
 <script src="nen.js"></script>
+<script src="dong-bo.js"></script>
 <script src="app.js"></script>
 <script src="cai-dat.js"></script>
 </body>
