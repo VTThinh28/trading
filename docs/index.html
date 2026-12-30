@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <title>Trading BTC và vàng</title>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="description" content="Biểu đồ BTC và vàng: nến ngày, tuần, tháng, MACD, RSI, EMA 13, Impulse, kênh ATR. Giá chạy liên tục.">
+<meta name="description" content="Biểu đồ BTCUSDT.P, XAUUSD, XAUUSDT.P: nến ngày, tuần, tháng, MACD, RSI, EMA 13, Impulse, kênh ATR. Giá chạy liên tục.">
 <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff">
 <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#131722">
 <meta name="robots" content="noindex">
@@ -21,8 +21,9 @@
 <div class="inst" id="inst" hidden><span id="instTx"></span><button class="tb fill" id="instGo" type="button" hidden>Cài app</button><button class="tb" id="instX" type="button" aria-label="Đóng dòng này"><svg class="i" viewBox="0 0 20 20"><path d="M5.5 5.5l9 9M14.5 5.5l-9 9"/></svg></button></div>
 <div class="hdr">
 <div class="head">
-  <button class="st" data-sym="btc" aria-pressed="true" title="Bitcoin / Tether, hợp đồng vĩnh cửu USDⓈ-M trên Binance Futures (BTCUSDT.P)"><span class="coin" aria-hidden="true">₿</span><span>BTC</span><small>BTCUSDT.P</small></button>
-  <button class="st" data-sym="xau" aria-pressed="false" title="Vàng / Đô la Mỹ, giá giao ngay của một ounce vàng (XAUUSD)"><span class="coin au" aria-hidden="true">Au</span><span>Vàng</span><small>XAUUSD</small></button>
+  <button class="st" data-sym="btc" aria-pressed="true" title="Bitcoin / Tether, hợp đồng vĩnh cửu USDⓈ-M trên Binance Futures"><span class="coin" aria-hidden="true">₿</span><span>BTCUSDT.P</span></button>
+  <button class="st" data-sym="xaup" aria-pressed="false" title="Vàng / Tether, hợp đồng vĩnh cửu USDⓈ-M trên Binance Futures"><span class="coin au" aria-hidden="true">Au</span><span>XAUUSDT.P</span></button>
+  <button class="st" data-sym="xau" aria-pressed="false" title="Vàng / Đô la Mỹ, giá giao ngay của một ounce vàng, để theo dõi thị trường"><span class="coin au" aria-hidden="true">Au</span><span>XAUUSD</span></button>
   <span class="sep"></span>
 </div>
 <header class="top" role="toolbar" aria-label="Thanh công cụ biểu đồ">
@@ -33,11 +34,13 @@
   <button class="tb" data-type="candle" aria-pressed="true" title="Biểu đồ nến" aria-label="Biểu đồ nến"><svg class="i" viewBox="0 0 20 20"><path d="M6 2.5v3M6 14.5v3M14 3.5v2M14 12.5v3.5"/><rect x="3.8" y="5.5" width="4.4" height="9" rx=".6"/><rect x="11.8" y="5.5" width="4.4" height="7" rx=".6" fill="currentColor"/></svg><span class="t t2">Nến</span></button>
   <button class="tb" data-type="line" aria-pressed="false" title="Biểu đồ đường (giá đóng cửa)" aria-label="Biểu đồ đường"><svg class="i" viewBox="0 0 20 20"><path d="M2.5 14.5l4.3-5.2 3.6 3.2 7.1-8"/></svg><span class="t t2">Đường</span></button>
   <span class="sep"></span>
-  <button class="tb" id="bSet" aria-haspopup="dialog" aria-expanded="false" aria-controls="pSet" title="Bật, tắt chỉ báo, đổi thông số, đồng bộ hai máy" aria-label="Chỉ báo và thông số"><svg class="i" viewBox="0 0 20 20"><path d="M3 5h8M15 5h2M3 10h2M9 10h8M3 15h10"/><circle cx="13" cy="5" r="2"/><circle cx="7" cy="10" r="2"/><circle cx="15" cy="15" r="2"/></svg><span class="t">Thông số</span></button>
+  <button class="tb" id="bSet" aria-haspopup="dialog" aria-expanded="false" aria-controls="pSet" title="Chỉ báo: bật, tắt, chỉnh số" aria-label="Chỉ báo"><svg class="i" viewBox="0 0 20 20"><path d="M3 5h8M15 5h2M3 10h2M9 10h8M3 15h10"/><circle cx="13" cy="5" r="2"/><circle cx="7" cy="10" r="2"/><circle cx="15" cy="15" r="2"/></svg><span class="t">Chỉ báo</span></button>
   <span class="sep"></span>
   <button class="tb" id="bReplay" aria-pressed="false" title="Phát lại từng nến" aria-label="Phát lại"><svg class="i" viewBox="0 0 20 20"><path d="M4.5 10a5.5 5.5 0 1 0 1.8-4.1"/><path d="M4.5 3v3.6h3.6"/><path d="M9 7.6l3.6 2.4L9 12.4z" fill="currentColor"/></svg><span class="t">Phát lại</span></button>
 </header>
-<button class="upd" id="upd" type="button"><span id="updTx"></span><span class="xoay" role="img" aria-label="Tải lại biểu đồ"><svg class="i" viewBox="0 0 20 20" aria-hidden="true"><path d="M15.6 8.2A6 6 0 1 0 16 10.6"/><path d="M16.2 4v4.4h-4.4"/></svg></span></button>
+<button class="tb" id="bCai" aria-haspopup="dialog" aria-expanded="false" aria-controls="pCai" title="Cài đặt: đường lưới, đồng bộ hai máy" aria-label="Cài đặt"><svg class="i" viewBox="0 0 20 20"><circle cx="10" cy="10" r="2.6"/><path d="M8.7 2.8h2.6l.4 2.1 1.6.9 2-.7 1.3 2.2-1.6 1.4v2.6l1.6 1.4-1.3 2.2-2-.7-1.6.9-.4 2.1H8.7l-.4-2.1-1.6-.9-2 .7-1.3-2.2L5 11.3V8.7L3.4 7.3l1.3-2.2 2 .7 1.6-.9z"/></svg><span class="t">Cài đặt</span></button>
+<span class="updt" id="updTx"></span>
+<button class="upd" id="upd" type="button" aria-label="Tải lại biểu đồ"><svg class="i" viewBox="0 0 20 20" aria-hidden="true"><path d="M15.6 8.2A6 6 0 1 0 16 10.6"/><path d="M16.2 4v4.4h-4.4"/></svg></button>
 <button class="tb" id="bHelp" aria-haspopup="dialog" aria-expanded="false" aria-controls="pHelp" title="Hướng dẫn" aria-label="Hướng dẫn"><svg class="i" viewBox="0 0 20 20"><circle cx="10" cy="10" r="7.5"/><path d="M7.8 8a2.2 2.2 0 1 1 3.4 1.8c-.8.5-1.2.9-1.2 1.8"/><circle cx="10" cy="14" r=".5" fill="currentColor"/></svg></button>
 </div>
 
@@ -52,7 +55,7 @@
     <button class="tb" id="bMag" aria-pressed="false" title="Nam châm: điểm vẽ bám vào giá mở, cao, thấp, đóng (trên MACD, RSI thì bám vào giá trị chỉ báo)" aria-label="Nam châm"><svg class="i" viewBox="0 0 20 20"><path d="M5 3.5v6.5a5 5 0 0 0 10 0V3.5"/><path d="M5 7h3.2M11.8 7H15"/><path d="M8.2 3.5V10a1.8 1.8 0 0 0 3.6 0V3.5"/></svg></button>
     <hr>
     <button class="tb" id="bUndo" title="Hoàn tác (Ctrl+Z)" aria-label="Hoàn tác" disabled><svg class="i" viewBox="0 0 20 20"><path d="M7.5 4.5L4 8l3.5 3.5"/><path d="M4 8h7.5a4.5 4.5 0 0 1 0 9H9"/></svg></button>
-    <button class="tb" id="bClear" title="Xóa tất cả hình vẽ" aria-label="Xóa tất cả hình vẽ"><svg class="i" viewBox="0 0 20 20"><path d="M4 6h12M8 6V4h4v2M5.8 6l.9 10.5h6.6L14.2 6"/><path d="M8.5 9.5l3 4M11.5 9.5l-3 4"/></svg></button>
+    <button class="tb" id="bClear" aria-haspopup="dialog" aria-expanded="false" aria-controls="pXoa" title="Xóa hình vẽ" aria-label="Xóa hình vẽ"><svg class="i" viewBox="0 0 20 20"><path d="M4 6h12M8 6V4h4v2M5.8 6l.9 10.5h6.6L14.2 6"/><path d="M8.5 9.5l3 4M11.5 9.5l-3 4"/></svg></button>
     <div class="nets" id="nets" role="group" aria-label="Độ to nhỏ của nét vẽ" hidden>
       <hr>
       <button class="tb" data-w="1" aria-pressed="false" title="Nét mảnh" aria-label="Nét mảnh"><svg class="i" viewBox="0 0 20 20"><path d="M4 10h12" stroke-width="1.1"/></svg></button>
@@ -70,7 +73,7 @@
       <button class="sw" data-color="red" style="--c:var(--down)" title="Đỏ" aria-label="Màu đỏ"><i></i></button>
       <button class="sw" data-color="amber" style="--c:var(--amber)" title="Cam" aria-label="Màu cam"><i></i></button>
       <button class="sw" data-color="teal" style="--c:var(--up)" title="Xanh lá" aria-label="Màu xanh lá"><i></i></button>
-      <button class="sw" data-color="ink" style="--c:var(--ink)" title="Màu chữ" aria-label="Màu chữ"><i></i></button>
+      <button class="sw" data-color="ink" style="--c:var(--ink)" title="Đen (nền tối thì trắng)" aria-label="Màu đen"><i></i></button>
       <span class="vsep"></span>
       <button class="tb" id="bDel" title="Xóa hình này (Delete)" aria-label="Xóa hình đang chọn"><svg class="i" viewBox="0 0 20 20"><path d="M4 6h12M8 6V4h4v2M5.8 6l.9 10.5h6.6L14.2 6"/></svg></button>
     </div>
@@ -129,10 +132,12 @@
   <button class="tb" id="nNay" type="button">Hôm nay</button>
 </div>
 
-<div class="pop pset" id="pSet" hidden role="dialog" aria-label="Chỉ báo và thông số">
-  <div class="ghead"><h3><span id="setHd">Thông số</span> <span class="sub" id="setNote"></span></h3><button class="tb gaph" type="button">Mở hết</button></div>
+<div class="pop xoa" id="pXoa" hidden role="dialog" aria-label="Xóa hình vẽ"></div>
+
+<div class="pop pset" id="pSet" hidden role="dialog" aria-label="Chỉ báo">
+  <div class="ghead"><h3><span id="setHd">Chỉ báo</span> <span class="sub" id="setNote"></span></h3><button class="tb gaph" type="button">Mở hết</button></div>
   <div id="mucBat">
-  <label class="psec phang" data-g="pk"><span class="ten"><input type="checkbox" class="bat" data-c="pk"><span class="h4">Lệnh phân kỳ MACD</span></span><span class="gs">nhãn B, S ở khung 1D</span></label>
+  <label class="psec phang" data-g="pk"><span class="ten"><input type="checkbox" class="bat" data-c="pk"><span class="h4">Lệnh phân kỳ MACD</span></span><span class="gs">khung 1D</span></label>
   <details class="psec" data-g="m">
     <summary><label class="ten"><input type="checkbox" class="bat" data-c="m"><h4>MACD</h4></label><span class="gs"></span><svg class="i mt" viewBox="0 0 20 20" aria-hidden="true"><path d="M5.5 8L10 12.5 14.5 8"/></svg></summary>
     <div class="gb">
@@ -201,66 +206,75 @@
     <summary><h4>Đang tắt</h4><span class="gs"></span><svg class="i mt" viewBox="0 0 20 20" aria-hidden="true"><path d="M5.5 8L10 12.5 14.5 8"/></svg></summary>
     <div id="mucTat"></div>
   </details>
+  <div class="pfoot"><p class="perr" id="pErr"></p><span><button class="tb" id="pReset">Khôi phục mặc định</button> <button class="tb fill" id="pClose">Xong</button></span></div>
+</div>
+
+<div class="pop pset" id="pCai" hidden role="dialog" aria-label="Cài đặt">
+  <div class="ghead"><h3>Cài đặt</h3><button class="tb" id="cClose" title="Đóng (Esc)" aria-label="Đóng Cài đặt"><svg class="i" viewBox="0 0 20 20"><path d="M5.5 5.5l9 9M14.5 5.5l-9 9"/></svg></button></div>
+  <label class="phang luoi" data-g="luoi"><span class="h4">Đường lưới</span><span class="nho">nhạt</span><input type="range" id="cLuoi" min="0" max="100" step="5" aria-label="Độ đậm nhạt của đường lưới"><span class="nho">đậm</span></label>
   <details class="psec" data-g="db">
     <summary><h4>Đồng bộ điện thoại, laptop</h4><span class="gs"></span><svg class="i mt" viewBox="0 0 20 20" aria-hidden="true"><path d="M5.5 8L10 12.5 14.5 8"/></svg></summary>
     <div class="gb" id="dbO"></div>
   </details>
-  <div class="pfoot"><p class="perr" id="pErr"></p><span><button class="tb" id="pReset">Khôi phục mặc định</button> <button class="tb fill" id="pClose">Xong</button></span></div>
 </div>
 
 <div class="pop help" id="pHelp" hidden role="dialog" aria-label="Hướng dẫn">
   <div class="hhead"><h3>Hướng dẫn</h3><button class="tb gaph" type="button">Mở hết</button><button class="tb" id="hClose" title="Đóng (Esc)" aria-label="Đóng hướng dẫn"><svg class="i" viewBox="0 0 20 20"><path d="M5.5 5.5l9 9M14.5 5.5l-9 9"/></svg></button></div>
   <details class="gm">
-    <summary><h4>Histogram là gì?</h4><svg class="i mt" viewBox="0 0 20 20" aria-hidden="true"><path d="M5.5 8L10 12.5 14.5 8"/></svg></summary>
-    <div class="gb">
-    <p>Histogram là các cột ở ô MACD. Mỗi cột bằng đường MACD trừ đường tín hiệu, cho biết bên mua hay bên bán đang mạnh.</p>
-    <ul>
-      <li><b>Cột xanh</b> trên mức 0: bên mua mạnh hơn. <b>Cột đỏ</b> dưới mức 0: bên bán mạnh hơn.</li>
-      <li><b>Màu đậm</b>: cột dài hơn cột trước, bên đó đang mạnh lên. <b>Màu nhạt</b>: cột ngắn hơn cột trước, bên đó đang yếu đi.</li>
-    </ul>
-    <p><b>Phân kỳ</b> là lúc giá và cột đi ngược nhau. Giá lên đỉnh cao hơn mà cột lại ngắn hơn: bên mua đã yếu, giá có thể quay xuống. Giá xuống đáy thấp hơn mà cột lại ngắn hơn: bên bán đã yếu, giá có thể quay lên. Không phải chỗ phân kỳ nào cũng vào lệnh, phải đủ các bước ở mục 2.</p>
-    </div>
-  </details>
-  <details class="gm">
     <summary><h4>Phương pháp giao dịch</h4><svg class="i mt" viewBox="0 0 20 20" aria-hidden="true"><path d="M5.5 8L10 12.5 14.5 8"/></svg></summary>
     <div class="gb">
-    <p>Chỉ đánh BTC, khung <b>1D</b>, theo phân kỳ MACD. Đủ bước 1 tới bước 8 mới vào lệnh:</p>
+    <p>Dùng cho BTCUSDT.P, khung <b>1D</b>. Mười bước theo các phương pháp của Dr. Elder: chữ đậm là tên phương pháp, chữ nhạt là chỉ báo đang dùng. Đủ bước 1 tới bước 8 mới vào lệnh.</p>
     <ol>
-      <li>Cột MACD phân kỳ với giá đóng cửa: hai đỉnh (hai đáy) cột cách nhau 20 tới 40 nến, ở giữa cột có qua mức 0.</li>
-      <li>Cột sau không quá ba phần tư cột trước.</li>
-      <li>Có ít nhất hai trong ba dấu hiệu: cột sau không quá nửa cột trước; đường MACD cũng phân kỳ; Force Index 2 ngày cũng phân kỳ. Force Index đo sức đẩy của giá: mức giá đổi so với hôm trước nhân với khối lượng, app tự tính.</li>
-      <li>Nến ngày đóng cửa (7 giờ sáng) mà cột vừa nhạt màu là tín hiệu vào.</li>
-      <li>Impulse không cấm: nến ngày đó và nến tuần này, là nến cuối ở khung 1W, đang đỏ thì chưa mua, đang xanh lá thì chưa bán. Bị cấm thì chờ hết màu đó, tối đa 10 nến.</li>
-      <li>Lúc vào, xem cột MACD của nến tuần này (khung 1W): mua thì cột phải còn dưới mức 0, bán thì cột phải còn trên mức 0. Ngược phía thì bỏ lệnh đó.</li>
-      <li>Lúc vào, giá phải ở trong hoặc gần vùng giữa đường EMA 13 (cam) và đường EMA 26 (tím): cách vùng đó không quá 1 ATR, bằng khoảng cách giữa hai đường kênh nằm kề nhau. Còn xa thì chờ, cũng trong 10 nến đó.</li>
-      <li>Lúc vào, kênh phải đủ rộng: từ đường −3 ATR tới đường +3 ATR ít nhất bằng 15% giá. Hẹp hơn thì bỏ lệnh đó, vì giá không có chỗ để chạy.</li>
-      <li>SL đặt ở chấm SL ngay lúc vào, cách giá vào 2 lần ATR 26, không nới. Giá chạm TP2 thì dời SL về giá vào.</li>
-      <li>Chốt lời ba phần: 20% ở TP1, 50% ở TP2, 30% ở TP3, là đường 1, 2, 3 ATR của kênh (mua thì phía trên, bán thì phía dưới). Ba giá này lấy lúc vào lệnh rồi để yên, xem ở bảng ATR góc trên bên phải.</li>
+      <li><b>Phân kỳ MACD-Histogram</b> <span class="cb">MACD 12, 26, 9</span><br>Giá và cột MACD đi ngược nhau: hai đỉnh (hai đáy) cột cách nhau 20 tới 40 nến, ở giữa cột có qua mức 0, cột sau ngắn hơn mà giá đóng cửa lại lập đỉnh (đáy) mới. Giá chỉ ngang đỉnh (đáy) cũ, kém không quá nửa ATR, cũng tính, miễn là đường MACD cũng phân kỳ.</li>
+      <li><b>Máy quét phân kỳ (Divergence Scanner)</b> <span class="cb">MACD 12, 26, 9</span><br>Cột sau không quá ba phần tư cột trước.</li>
+      <li><b>Force Index, A/D (Accumulation/Distribution), nến trùm ngoài (Outside Bar)</b> <span class="cb">đường MACD, Force Index 2 ngày, A/D</span><br>Có ít nhất hai trong bốn dấu hiệu: cột sau không quá nửa cột trước; đường MACD cũng phân kỳ; Force Index cũng phân kỳ; A/D cũng phân kỳ. Hoặc chỉ cần có nến trùm ngoài ở đỉnh (đáy) sau: râu trên cao hơn và râu dưới thấp hơn nến trước, bán thì là nến giảm, mua thì là nến tăng.<br>Force Index đo sức đẩy của giá: mức giá đổi so với hôm trước nhân với khối lượng. A/D cộng dồn khối lượng của từng nến, nến tăng thì cộng, nến giảm thì trừ, thân nến càng dài so với cả cây thì tính càng nhiều. App tự tính hết các dấu hiệu này.</li>
+      <li><b>Vào khi cột MACD quay đầu</b> <span class="cb">MACD 12, 26, 9</span><br>Nến ngày đóng cửa (7 giờ sáng) mà cột vừa nhạt màu, tức là ngắn hơn cột trước, thì là tín hiệu vào.</li>
+      <li><b>Impulse System, xem hai khung theo Triple Screen (ba màn hình)</b> <span class="cb">EMA 13 và MACD 12, 26, 9, khung ngày và khung tuần</span><br>Impulse không cấm: nến ngày đó và nến tuần này, là nến cuối ở khung 1W, đang đỏ thì chưa mua, đang xanh lá thì chưa bán. Bị cấm thì chờ hết màu đó, tối đa 10 nến.</li>
+      <li><b>Bốn mùa của chỉ báo (Indicator Seasons)</b> <span class="cb">MACD 12, 26, 9, khung tuần</span><br>Lúc vào, xem cột MACD của nến tuần này (khung 1W): mua thì cột phải còn dưới mức 0, bán thì cột phải còn trên mức 0. Ngược phía thì bỏ lệnh đó.</li>
+      <li><b>Vùng giá trị (Value Zone)</b> <span class="cb">EMA 13, EMA 26, ATR 13</span><br>Lúc vào, giá phải ở trong hoặc gần vùng giữa đường EMA 13 (cam) và đường EMA 26 (tím): cách vùng đó không quá 1 ATR, bằng khoảng cách giữa hai đường kênh nằm kề nhau. Còn xa thì chờ, cũng trong 10 nến đó.</li>
+      <li><b>Đo bề cao kênh (Channel Height)</b> <span class="cb">kênh ATR: EMA 26, ATR 13</span><br>Lúc vào, kênh phải đủ rộng: từ đường −3 ATR tới đường +3 ATR ít nhất bằng 15% giá. Hẹp hơn thì bỏ lệnh đó, vì giá không có chỗ để chạy.</li>
+      <li><b>SL theo ATR (ATR Stop)</b> <span class="cb">ATR 26</span><br>SL đặt ở chấm SL ngay lúc vào, cách giá vào 2 lần ATR 26, không nới. Giá chạm TP2 thì dời SL về giá vào.</li>
+      <li><b>Chốt lời từng phần theo kênh ATR (ATR Channels)</b> <span class="cb">kênh ATR: EMA 26, ATR 13</span><br>Chốt lời ba phần: 20% ở TP1, 50% ở TP2, 30% ở TP3, là đường 1, 2, 3 ATR của kênh (mua thì phía trên, bán thì phía dưới). Ba giá này lấy lúc vào lệnh rồi để yên, xem ở bảng ATR góc trên bên phải.</li>
     </ol>
     <p>App tự tìm chỗ đủ luật: nhãn <b>B</b> (mua) hay <b>S</b> (bán) nằm ở nến vào lệnh, nét đứt màu cam nối hai đỉnh (hai đáy) phân kỳ. Nhãn nhạt có dấu hỏi là nến hôm nay chưa đóng, chưa chắc. Bấm vào nhãn thì hiện giá vào, SL, ngày chạm từng TP, lời hay lỗ bao nhiêu.</p>
     <p id="helpPk" hidden></p>
     </div>
   </details>
   <details class="gm">
-    <summary><h4>Các mục trong Thông số</h4><svg class="i mt" viewBox="0 0 20 20" aria-hidden="true"><path d="M5.5 8L10 12.5 14.5 8"/></svg></summary>
+    <summary><h4>Các mục trong Chỉ báo, Cài đặt</h4><svg class="i mt" viewBox="0 0 20 20" aria-hidden="true"><path d="M5.5 8L10 12.5 14.5 8"/></svg></summary>
     <div class="gb">
     <ul>
-      <li><b>Lệnh phân kỳ MACD</b>: nhãn B, S app tự gắn khi đủ các bước ở mục 2, và đường cam nối hai đỉnh, hai đáy. Chỉ có ở BTC, khung 1D.</li>
-      <li><b>MACD</b>: EMA nhanh, EMA chậm, Tín hiệu là ba số để tính. Phương pháp ở mục 2 dùng 12, 26, 9 nên cứ để vậy. Vẽ thêm đường MACD trên các cột: để xem đường này có phân kỳ không (bước 3 ở mục 2).</li>
-      <li><b>RSI</b>: so sức tăng với sức giảm của 14 nến gần nhất (Độ dài), ra số từ 0 tới 100. Quá mua: trên 70 là giá đã tăng nhiều. Quá bán: dưới 30 là giá đã giảm nhiều. Phương pháp ở mục 2 không dùng RSI, chỉ để xem thêm. Các ô còn lại (tô nền, tô màu, đường 50, đường trung bình, độ dày) chỉ đổi cách vẽ.</li>
+      <li><b>Lệnh phân kỳ MACD</b>: nhãn B, S app tự gắn khi đủ các bước ở mục 1, và đường cam nối hai đỉnh, hai đáy. Chỉ có ở BTCUSDT.P, khung 1D.</li>
+      <li><b>MACD</b>: EMA nhanh, EMA chậm, Tín hiệu là ba số để tính. Phương pháp ở mục 1 dùng 12, 26, 9 nên cứ để vậy. Vẽ thêm đường MACD trên các cột: để xem đường này có phân kỳ không (bước 3 ở mục 1).</li>
+      <li><b>RSI</b>: so sức tăng với sức giảm của 14 nến gần nhất (Độ dài), ra số từ 0 tới 100. Quá mua: trên 70 là giá đã tăng nhiều. Quá bán: dưới 30 là giá đã giảm nhiều. Phương pháp ở mục 1 không dùng RSI, chỉ để xem thêm. Các ô còn lại (tô nền, tô màu, đường 50, đường trung bình, độ dày) chỉ đổi cách vẽ.</li>
       <li><b>Kênh ATR</b>: ATR là biên độ dao động trung bình của một nến. Đường tím là EMA 26; các đường trên và dưới cách đường tím 1, 2, 3 lần ATR 13.</li>
       <li><b>Bảng ATR để đặt TP</b>: bảng nhỏ ở góc trên bên phải, ghi giá ở ±1, ±2, ±3 ATR: cột TP B màu xanh cho lệnh mua, TP S màu đỏ cho lệnh bán. Đang giữ lệnh thì bảng ghi ba giá TP của lệnh đó, mốc nào chạm rồi thì có dấu ✓.</li>
       <li><b>Chấm SL</b>: chỗ đặt SL, bằng giá đóng cửa nến trước cộng (lệnh bán) hoặc trừ (lệnh mua) 2 lần ATR 26; số 2 là Hệ số. Chấm SL cho: hiện chấm của lệnh bán (đỏ, trên giá), lệnh mua (xanh, dưới giá) hay cả hai.</li>
-      <li><b>EMA 13</b>: đường cam, giá trung bình của 13 nến gần nhất, nến càng mới tính càng nặng. Vùng giữa đường này và đường tím EMA 26 dùng ở bước 7 mục 2.</li>
+      <li><b>EMA 13</b>: đường cam, giá trung bình của 13 nến gần nhất, nến càng mới tính càng nặng. Vùng giữa đường này và đường tím EMA 26 dùng ở bước 7 mục 1.</li>
       <li><b>Impulse</b>: màu cho biết chiều nào đang bị cấm. Xanh lá (EMA 13 và cột MACD cùng lên) thì đừng bán, đỏ (cùng xuống) thì đừng mua, xanh dương thì không cấm. Dải màu ở đáy ô giá là của khung lớn hơn: xem 1D thì là nến tuần đã đóng gần nhất. Tô màu nến theo Impulse: bỏ chọn thì nến về đen trắng, màu Impulse chuyển xuống một dải ở đáy ô giá.</li>
-      <li><b>Khối lượng</b>: cột ở đáy ô giá, cho biết trong nến đó mua bán bao nhiêu BTC. Vàng giao ngay không có số này.</li>
+      <li><b>Khối lượng</b>: cột ở đáy ô giá, cho biết trong nến đó mua bán bao nhiêu BTC (ở XAUUSDT.P là bao nhiêu ounce vàng). XAUUSD là giá giao ngay nên không có số này.</li>
       <li><b>Dải màu đánh dấu đầu năm</b>: vệt vàng nhạt ở nến đầu năm.</li>
-      <li><b>Đồng bộ điện thoại, laptop</b>: ghép hai máy bằng mã QR hay mã 12 ký tự. Từ đó hình vẽ, chỉ báo, thông số chỉnh ở máy nào thì máy kia đổi theo, cả hai máy cần có mạng. Đang xem BTC hay vàng, khung nào, phóng to cỡ nào thì mỗi máy một kiểu. Dữ liệu được khóa mã rồi mới gởi đi. Tắt đồng bộ thì hình vẽ vẫn còn đủ ở từng máy.</li>
+      <li><b>Đường lưới</b>: các đường kẻ ngang, dọc ở nền biểu đồ. Nhạt hết cỡ thì không còn thấy.</li>
+      <li><b>Đồng bộ điện thoại, laptop</b>: ghép hai máy bằng mã QR hay mã 12 ký tự. Từ đó hình vẽ, chỉ báo, đường lưới chỉnh ở máy nào thì máy kia đổi theo, cả hai máy cần có mạng. Đang xem mã nào, khung nào, phóng to cỡ nào thì mỗi máy một kiểu. Dữ liệu được khóa mã rồi mới gởi đi. Tắt đồng bộ thì hình vẽ vẫn còn đủ ở từng máy.</li>
     </ul>
-    <p><b>Khôi phục mặc định</b> đưa chỉ báo và mọi số của mã đang xem về như ban đầu, hình vẽ thì không đụng tới. BTC và vàng có thông số riêng, chỉnh bên này thì bên kia không đổi.</p>
+    <p><b>Khôi phục mặc định</b> đưa chỉ báo và mọi số của mã đang xem về như ban đầu, hình vẽ thì không đụng tới. BTCUSDT.P, XAUUSDT.P, XAUUSD có chỉ báo và số riêng, chỉnh mã này thì hai mã kia không đổi.</p>
     </div>
   </details>
-  <p class="src">Giá lúc <span id="helpAsOf">…</span> giờ Việt Nam: BTC lấy từ Binance Futures; vàng là giá giao ngay XAUUSD, nến mới lấy từ OKX, nến cũ từ Dukascopy, mỗi tuần nghỉ thứ Bảy, Chủ nhật. Biểu đồ vẽ bằng Lightweight Charts™ của <a href="https://www.tradingview.com/" target="_blank" rel="noopener">TradingView</a>. Phiên bản 2.8.</p>
+  <details class="gm" id="chuY">
+    <summary><h4>Chú ý</h4><svg class="i mt" viewBox="0 0 20 20" aria-hidden="true"><path d="M5.5 8L10 12.5 14.5 8"/></svg></summary>
+    <div class="gb">
+    <ul>
+      <li><b>BTCUSDT.P</b>: giá hợp đồng tương lai trên Binance Futures, có nến từ ngày mở hợp đồng 8/9/2019.</li>
+      <li><b>XAUUSDT.P</b>: giá hợp đồng tương lai của vàng trên Binance Futures, có nến từ ngày mở hợp đồng 11/12/2025. Khung 1M còn ít nến nên chưa tính được MACD, RSI, EMA 26.</li>
+      <li><b>XAUUSD</b>: giá vàng giao ngay, để theo dõi thị trường. Có nến từ 5/2003: nến cũ lấy từ Dukascopy, nến mới lấy từ OKX.</li>
+      <li><b>Thứ Bảy, Chủ nhật</b>: BTCUSDT.P và XAUUSDT.P vẫn chạy, ngày nào cũng có nến. XAUUSD nghỉ, mỗi tuần chỉ có năm nến; ngày lễ lớn cũng nghỉ.</li>
+      <li><b>Giờ đóng nến ngày</b>, theo giờ Việt Nam: BTCUSDT.P, XAUUSDT.P lúc 7 giờ sáng; XAUUSD lúc 5 giờ sáng, mùa hè 4 giờ sáng.</li>
+      <li><b>Giá tạm tính</b>: lúc không vào được Binance hay OKX, app lấy giá ở nơi khác tính tạm và ghi chữ này màu cam. Vào lại được thì tự thay bằng giá thật.</li>
+      <li><b>Giá đang xem</b> lấy lúc <span id="helpAsOf">…</span>, giờ Việt Nam.</li>
+      <li>Phiên bản 2.9. Biểu đồ vẽ bằng <a href="https://www.tradingview.com/" target="_blank" rel="noopener">TradingView Lightweight Charts™</a>, © 2026 TradingView, Inc.</li>
+    </ul>
+    </div>
+  </details>
 </div>
 
 <script src="lib/lightweight-charts-5.2.1.js"></script>
