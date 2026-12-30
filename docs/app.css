@@ -8,6 +8,7 @@
   --cup:light-dark(#ffffff,#131722);--cdn:light-dark(#000000,#d1d4dc);--edge:light-dark(#000000,#d1d4dc);
   --chu:light-dark(#4caf50,#66bb6a);--chd:light-dark(#f23645,#f7525f);--che:light-dark(#9c27b0,#ce93d8);
   --e13:light-dark(#f57c00,#ffa726);--iup:light-dark(#17a34a,#30b068);--idn:light-dark(#c81030,#d92b44);--ib:light-dark(#2962ff,#5b8cff);--ml:light-dark(#2962ff,#7aa2ff);
+  --fi:light-dark(#2962ff,#7aa2ff);--ad:light-dark(#455a64,#a5b8c2);
   --rsi:light-dark(#7e57c2,#9e80e0);--rsima:light-dark(#e08600,#ffca28);--hup:#26a69a;--hdn:#ff5252;
   --yband:light-dark(rgba(255,171,0,.24),rgba(255,193,7,.17));
   --amber:light-dark(#f57c00,#ffa726);--dblue:light-dark(#2962ff,#4c7dff);--xlab:light-dark(#131722,#363a45);
@@ -22,11 +23,21 @@ button,select,input{font:inherit;color:inherit}
 .app{background:var(--gap) content-box;height:100vh;height:100dvh;min-height:340px;display:flex;flex-direction:column;gap:1px;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)}
 
 /* thanh công cụ: các mục quanh biểu đồ nhỏ, thanh mỏng, ưu tiên biểu đồ và chỉ báo; cỡ .tb gốc (to hơn) chỉ dùng trong các bảng bật lên */
-.top,.bot,.kh{display:flex;align-items:center;gap:1px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none}
-.top::-webkit-scrollbar,.kh::-webkit-scrollbar,.rail::-webkit-scrollbar{display:none}
+.top,.bot,.kh,.ve,.nets{display:flex;align-items:center;gap:1px}
+.top,.kh{overflow-x:auto;overflow-y:hidden;scrollbar-width:none}
+.top::-webkit-scrollbar,.kh::-webkit-scrollbar{display:none}
 .bot{flex:none;height:24px;background:var(--bg);padding:0 4px;overflow:hidden}
-.kh{flex:0 1 auto;align-self:stretch}   /* dãy nút khoảng thời gian: chật thì cuộn riêng dãy này, nút lịch và các nút bên phải đứng yên */
-#bNgay{margin-right:auto}
+/* thanh dưới (thầy nhờ 30/12/2026): khoảng thời gian, lịch, công cụ vẽ, rồi log, auto, Ẩn toàn bộ ở đầu bên phải. Màn rộng: tất cả một hàng (.bd không có khung
+   riêng, các nút trong đó xếp chung hàng với .ve). Điện thoại đứng: .ve là một hàng riêng ngay trên thanh dưới, bấm nút hình cây bút mới hiện, xem khối @media cuối tệp */
+.bd{display:contents}
+.kh{flex:0 1 auto;align-self:stretch}   /* dãy nút khoảng thời gian: chật thì cuộn riêng dãy này, các nút khác đứng yên */
+.ve,.nets{flex:none}
+.ve{order:1}
+.ve::before{content:'';flex:none;width:1px;height:14px;background:var(--line);margin:0 4px}
+.ve hr{flex:none;width:1px;height:14px;border:0;background:var(--line);margin:0 4px}
+.ve .tb[aria-pressed=true],.nets .tb[aria-pressed=true]{background:var(--accbg);color:var(--acc)}
+#bVe{display:none}
+#bLog,#bAuto,.goc{order:2}#bLog{margin-left:auto}
 .goc{flex:none;display:flex;align-items:center;gap:1px;margin-left:2px;padding-left:3px;border-left:1px solid var(--line)}
 .sep{flex:none;width:1px;height:14px;background:var(--line);margin:0 4px}
 .tb{flex:none;height:34px;min-width:34px;padding:0 9px;border:0;border-radius:4px;background:transparent;color:var(--ink);font:500 14px/1 var(--font);display:inline-flex;align-items:center;justify-content:center;gap:6px;cursor:pointer;white-space:nowrap}
@@ -37,12 +48,12 @@ button,select,input{font:inherit;color:inherit}
 .tb.fill{background:var(--accfill);color:#fff}
 .tb.fill:hover{background:#1e53e5}
 .tb:focus-visible,.sw:focus-visible,.lb:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
-.hdr .tb,.bot .tb,.rail .tb,.rbar .tb,.selbar .tb{position:relative;height:24px;min-width:26px;padding:0 6px;border-radius:3px;font-size:12px;gap:4px}
+.hdr .tb,.bot .tb,.rbar .tb,.selbar .tb{position:relative;height:24px;min-width:26px;padding:0 6px;border-radius:3px;font-size:12px;gap:4px}
 .hdr .tb::before,.bot .tb::before{content:'';position:absolute;inset:-3px 0}   /* nút nhỏ nhưng vùng bấm cao bằng cả thanh */
 .bot .tb{height:20px;min-width:22px;font-size:11.5px}
 .bot .tb::before{inset:-2px 0}
 svg.i{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
-.hdr svg.i,.rail svg.i,.rbar svg.i,.selbar svg.i{width:16px;height:16px}
+.hdr svg.i,.ve svg.i,.rbar svg.i,.selbar svg.i{width:16px;height:16px}
 .sf{display:none}
 
 /* hàng trên cùng: chọn mã, các nút của biểu đồ (nút Cài đặt nằm ngay sau nút Chỉ báo, thầy nhờ 30/12/2026), chữ Update, nút hướng dẫn.
@@ -74,13 +85,8 @@ svg.i{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-widt
 .inst{flex:none;display:flex;align-items:center;gap:6px;padding:6px 6px 6px 12px;background:var(--accbg);color:var(--ink);font-size:13px;line-height:1.35}
 .inst>span{flex:1 1 auto}
 
-/* cột công cụ vẽ và vùng biểu đồ */
-.mid{flex:1 1 auto;min-height:0;display:flex;gap:1px}
-.rail{flex:none;width:32px;background:var(--bg);display:flex;flex-direction:column;align-items:center;gap:1px;padding:3px 0;overflow-y:auto;scrollbar-width:none}
-.rail .tb{width:26px;height:26px;min-width:0;padding:0}
-.rail .tb[aria-pressed=true]{background:var(--accbg);color:var(--acc)}
-.rail hr{flex:none;width:18px;border:0;border-top:1px solid var(--line);margin:3px 0}
-.nets{flex:none;display:flex;flex-direction:column;align-items:center;gap:1px}
+/* vùng biểu đồ */
+.mid{flex:1 1 auto;min-height:0;display:flex}
 .cwrap{flex:1 1 auto;position:relative;background:var(--bg);overflow:hidden;touch-action:none}
 #chart{position:absolute;inset:0}
 
@@ -103,7 +109,7 @@ svg.i{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-widt
 .lg .tt{font-size:12px;font-weight:600}
 .lg .k,.lg .pv{color:var(--mute)}
 .lg em{font-style:normal}
-.lg .pk>span:empty{display:none}
+.lg .pk>:empty{display:none}
 .lr.off>span{opacity:.5}
 .lg.min .lr+.lr:not(.keep){display:none}
 /* bảng ATR ở góc trên bên phải ô giá: giá ở ±1, ±2, ±3 ATR để đặt TP; nằm bên phải, các dòng chú thích tự chạy quanh nó */
@@ -122,10 +128,13 @@ svg.i{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-widt
 .lg .cg{margin-left:3px}
 .lg .imc{display:inline-flex;align-items:center;gap:4px}.lg .imc i{width:10px;height:10px;border-radius:2px}.lg .imc .k{font-weight:600}
 .lg b{font-weight:600}
+.lg .lk{position:relative;pointer-events:auto;padding:0;border:0;background:none;color:var(--acc);font:inherit;cursor:pointer;white-space:nowrap}.lg .lk::after{content:'';position:absolute;inset:-6px -4px}   /* chữ bấm được ở chú thích: khung 1W, 1M thì qua khung 1D để xem phân kỳ, khung 1D thì tới lệnh gần nhất */
+@media (hover:hover){.lg .lk:hover{text-decoration:underline}}
 @media (pointer:coarse){.lg .lb{position:relative}.lg .lb::after{content:'';position:absolute;inset:-5px -1px}}   /* màn cảm ứng: nút nhỏ nhưng vùng chạm cao hơn */
+@media (pointer:coarse){.cam .lg button{pointer-events:none}.cam .lg .lb{visibility:hidden}}   /* đang cầm bút vẽ: các nút nhỏ ở chú thích tạm ẩn, chạm vào đâu trên biểu đồ cũng là vẽ, không lỡ tay tắt mất một ô chỉ báo */
 .pos{color:var(--up)}.neg{color:var(--down)}
 .c-rsi{color:var(--rsi)}.c-rsima{color:var(--rsima)}
-.c-chu{color:var(--chu)}.c-chd{color:var(--chd)}.c-che{color:var(--che)}.c-e13{color:var(--e13)}.c-ml{color:var(--ml)}
+.c-chu{color:var(--chu)}.c-chd{color:var(--chd)}.c-che{color:var(--che)}.c-e13{color:var(--e13)}.c-ml{color:var(--ml)}.c-fi{color:var(--fi)}.c-ad{color:var(--ad)}
 
 /* gợi ý, thanh hình đang chọn, màn tải */
 .hint{position:absolute;top:6px;left:50%;transform:translateX(-50%);z-index:5;background:var(--xlab);color:#fff;font-size:12px;line-height:1.35;padding:4px 10px;border-radius:4px;pointer-events:none;width:max-content;max-width:calc(100% - 110px);text-align:center}
@@ -138,6 +147,7 @@ svg.i{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-widt
 .sw[aria-pressed=true] i{box-shadow:0 0 0 2px var(--pop),0 0 0 3.5px var(--c)}
 .vsep{width:1px;height:16px;background:var(--line);margin:0 2px}
 .selbar .tb{min-width:24px;padding:0 4px}
+.selbar hr{flex:none;width:1px;height:16px;border:0;background:var(--line);margin:0 2px}   /* điện thoại: các nút nét vẽ nằm trong thanh này khi hàng công cụ vẽ đang cất */
 .load{position:absolute;inset:0;z-index:10;display:grid;place-items:center;background:var(--bg);color:var(--mute);font-size:14px;text-align:center;padding:20px}
 
 /* thanh phát lại */
@@ -273,6 +283,7 @@ kbd{font:600 12px var(--font);border:1px solid var(--line);border-bottom-width:2
 @media (min-width:641px) and (max-width:899px){.upd .lf{display:none}.upd .sf{display:inline}}
 @media (min-width:641px) and (max-width:767px) and (min-height:481px){.hdr{grid-template-columns:auto minmax(0,1fr) auto;grid-template-areas:"head head help" "top upd upd";grid-template-rows:32px 30px;height:auto}}
 @media (min-width:641px) and (max-width:767px) and (max-height:480px){.coin,.upd:has(.late) b,.upd:has(.nghi) .nam{display:none}.st{padding:0 7px}.upd{padding:0 2px}}   /* điện thoại nhỏ nằm ngang */
+@media (min-width:641px) and (max-width:767px){.bot .ve .tb{padding:0 3px}.ve hr,.ve::before{margin:0 2px}}   /* cửa sổ hẹp: công cụ vẽ sát lại, cầm bút vẫn thấy đủ các khoảng thời gian */
 @media (max-width:640px){
   .hdr{grid-template-columns:auto minmax(0,1fr) auto;grid-template-areas:"head head help" "top upd upd";grid-template-rows:34px 30px;height:auto;padding:0 3px}
   .head .sep{display:none}
@@ -283,10 +294,14 @@ kbd{font:600 12px var(--font);border:1px solid var(--line);border-bottom-width:2
   .hdr [data-tf]{min-width:27px;padding:0 5px}
   .hdr [data-type][aria-pressed=true]{display:none}   /* cho gọn: hai nút nến, đường còn một nút, bấm là đổi qua kiểu kia */
   .hdr .tb::before{inset:-2px 0}
-  .hdr svg.i,.rail svg.i{width:18px;height:18px}
+  .hdr svg.i,.ve svg.i{width:18px;height:18px}
   .sep{margin:0 3px}
-  .rail{width:36px}.rail .tb{width:30px;height:30px}
-  .bot{height:28px;padding:0 2px}.bot .tb{height:24px;min-width:28px;font-size:12px}
+  .bot{flex-direction:column;align-items:stretch;gap:0;height:auto;padding:0}.bot .tb{height:24px;min-width:28px;font-size:12px}
+  .bd{display:flex;align-items:center;gap:1px;height:28px;padding:0 2px}
+  #bVe{display:inline-flex}
+  .ve{order:0;display:none;gap:0;height:34px;padding:0 2px;border-bottom:1px solid var(--line)}.ve::before{content:none}.vb .ve{display:flex}
+  .bot .ve .tb{width:min(32px,calc((100vw - 21px)/12));min-width:0;height:30px;padding:0}   /* đủ chỗ cho cả bốn nút nét vẽ, nên lúc chúng hiện ra không nút nào bị đẩy đi */
+  .ve hr{margin:0 2px}.nets{gap:0}
   .lg{max-width:calc(100% - 74px)}.lg .x{display:none}
   .lg{display:flex;flex-wrap:wrap;column-gap:4px}.lr{column-gap:3px}.lg::before{content:'';flex:0 0 100%;order:-1}.lg .lr:first-child{order:-2}   /* chú thích trên màn hẹp: dòng ngắn thì nằm cạnh nhau, riêng dòng giá đứng một mình */
   .lg .trong,.lg .pk>.lb,.lg .pk>span:first-child{display:none}   /* dòng Lệnh: chưa có lệnh phân kỳ nào thì cất; có thì bỏ tên dòng và con mắt (ẩn, hiện trong bảng Chỉ báo) cho vừa một dòng */
@@ -297,7 +312,6 @@ kbd{font:600 12px var(--font);border:1px solid var(--line);border-bottom-width:2
   .rbar .tb,.rbar select,.rbar input[type=date]{height:28px}
   .pgrid{column-gap:6px}
 }
-@media (max-width:480px){.bot [data-range="ytd"]{display:none}}
 @media (max-width:400px){.sep{margin:0 2px}.bot .tb{padding:0 4px}}
 @media (max-width:411px){.upd:has(.late) .nam{display:none}}
 @media (max-width:383px){.upd:has(.late) b,.upd:has(.nghi) .nam{display:none}}
@@ -318,6 +332,7 @@ kbd{font:600 12px var(--font);border:1px solid var(--line);border-bottom-width:2
   .lg.cb .lr+.trong,.lg.cb .lr+.lr.off,.lg.cb .lr+.lr .lb{display:none}
 }
 @media (max-width:640px){.lg.cb .lr+.kenh{display:none}}
+@media (max-height:480px) and (min-width:641px){.lg .lr+.gan,.lg.cb .lr+.lr.gan{display:none}}   /* nằm ngang: màn thấp mà rộng, lệnh gần nhất thường đang thấy trên biểu đồ, nên cất chỗ bấm về lệnh đó */
 /* điện thoại đứng: tên mã với nút thu gọn luôn chung một dòng (chật quá thì cất chữ tên khung, thanh trên đã có), giá ở dòng dưới */
 @media (max-width:480px){
   .app:not(.an) .bt+.lr{display:grid;grid-template-columns:minmax(0,max-content) auto;justify-content:start}
@@ -325,18 +340,19 @@ kbd{font:600 12px var(--font);border:1px solid var(--line);border-bottom-width:2
   .app:not(.an) .bt+.lr>.lb~*{grid-column:1/-1}
   .bt{margin-left:2px}.app:not(.an) .bt+.lr{padding-right:0}.bt+.lr .cg{margin-left:0}   /* khung tháng: bảng rộng hơn, phần trăm hai chữ số vẫn vừa một dòng với giá */
 }
-@media (pointer:coarse){.bot{height:28px}.bot .tb{height:24px;min-width:28px}.goc .tb{min-width:34px}}
+@media (pointer:coarse){.bot .tb{height:24px;min-width:28px}.goc .tb{min-width:34px}}
+@media (pointer:coarse) and (min-width:641px){.bot{height:28px}}
 
 /* Ẩn toàn bộ: cất mọi thanh nút, chú thích, chỉ còn biểu đồ. Nút ở góc phải thanh dưới vẫn ở đúng chỗ đó trên màn hình, mờ đi, nằm trong
    góc trống giữa trục giá và trục thời gian nên không che nến */
 .app.an{gap:0;background:var(--bg)}
-.app.an>:not(.mid,.bot),.app.an .rail,.app.an .bot>:not(.goc),.app.an .goc .t,.app.an #selbar{display:none!important}
-.app.an .bot{position:absolute;z-index:7;right:env(safe-area-inset-right,0px);bottom:env(safe-area-inset-bottom,0px);background:none;padding:0 6px 0 0}
+.app.an>:not(.mid,.bot),.app.an .ve,.app.an .bd>:not(.goc),.app.an .goc .t,.app.an #selbar{display:none!important}
+.app.an .bot{position:absolute;z-index:7;right:env(safe-area-inset-right,0px);bottom:env(safe-area-inset-bottom,0px);background:none;padding:0 6px 0 0}.app.an .bd{padding:0}
 .app.an .goc{margin:0;padding:0;border:0}
 .app.an .goc .tb{opacity:.45;color:var(--ink)}
 .app.an .goc .tb:focus-visible{opacity:1}
 @media (hover:hover){.app.an .goc .tb:hover{opacity:1}}
-@media (hover:none){.goc .tb:hover,.gaph:hover,#bNgay:hover:not([aria-expanded=true]),.lich .tb:hover{background:transparent}}   /* điện thoại: bấm xong nút không giữ nền sáng */
+@media (hover:none){.goc .tb:hover,.gaph:hover,#bNgay:hover:not([aria-expanded=true]),#bVe:hover:not([aria-expanded=true]),.ve .tb:hover:not([aria-pressed=true]),.lich .tb:hover{background:transparent}}   /* điện thoại: bấm xong nút không giữ nền sáng */
 .app.an #lgs{display:none}
 .app.an .giu>#lgs{display:block}   /* đang chạm giữ một nến: hiện số của nến đó, mỗi ô một dòng */
 .app.an .lg .lr+.lr,.app.an .lg button,.app.an .bt{display:none}
