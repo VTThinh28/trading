@@ -1954,7 +1954,7 @@ function openPop(id, anchor, muc) {   // muc: bảng mở sẵn dòng này
   closePops();
   if (again) return;
   if (id === 'pSet') { fillParams(); xepMuc(muc); }
-  if (id === 'pCai') { veLuoi(); $('#pCai [data-g="db"]').open = muc === 'db'; dbVe(true); }
+  if (id === 'pCai') { veLuoi(); $$('#pCai details').forEach(d => { d.open = d.dataset.g === muc; }); dbVe(true); }
   if (id === 'pXoa') { if (!drawings.length) return; veXoa(); }
   if (id === 'pNgay') { if (!chart || !V) return; moLich(); }
   pop.hidden = false;
@@ -1995,7 +1995,7 @@ const DONG = [...$$('#mucBat > .psec')];   // các dòng chỉ báo, theo thứ 
 const tenDong = e => e.querySelector('h4,.h4').textContent;
 const batO = k => k === 'year' ? S.o.year : S.show[k];
 // Kênh ATR đang ẩn mà bảng ATR đang bật thì số của kênh vẫn được dùng, nên vẫn mở ra chỉnh được
-const canO = k => k === 'db' || k === 'tat' || batO(k) || (S.show.tp && k === 'atr');
+const canO = k => k === 'db' || k === 'ma' || k === 'tat' || batO(k) || (S.show.tp && k === 'atr');
 const GHI = {   // dòng tóm tắt khi thu gọn
   m: () => liet(S.p.m.join(' '), S.show.ml && 'có đường MACD'),
   rsi: () => `${S.p.rsi}, ngưỡng ${S.p.ob} và ${S.p.os}`,
@@ -2003,6 +2003,7 @@ const GHI = {   // dòng tóm tắt khi thu gọn
   dots: () => `${fmtK(S.p.sl[0])} ATR ${S.p.sl[1]}, ${{ short: 'lệnh bán', long: 'lệnh mua', both: 'cả hai' }[S.o.side]}`,
   imp: () => S.o.nen ? 'tô màu nến' : 'dải ở đáy ô giá',
   tat: () => DONG.filter(e => !e.hidden && !batO(e.dataset.g)).map(tenDong).join(', '),
+  ma: () => S.an.length ? dsMa().map(k => SYMS[k].name).join(', ') : 'cả ba mã',
   db: () => dbGhi()
 };
 const mucs = () => $$('#pSet details[data-g],#pCai details[data-g]');
