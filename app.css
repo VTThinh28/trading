@@ -45,9 +45,9 @@ svg.i{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-widt
 .hdr svg.i,.rail svg.i,.rbar svg.i,.selbar svg.i{width:16px;height:16px}
 .sf{display:none}
 
-/* hàng trên cùng: chọn mã, các nút của biểu đồ, dòng "đã cập nhật tới ngày nào", nút tải lại, nút hướng dẫn.
-   Màn rộng xếp một hàng; điện thoại tách hai hàng (ba mã và nút tải lại ở trên, các nút và dòng cập nhật ở dưới), xem khối @media cuối tệp */
-.hdr{flex:none;display:grid;grid-template-columns:auto auto auto minmax(0,1fr) auto auto;grid-template-areas:"head top cai updt upd help";align-items:center;height:30px;background:var(--bg);padding:0 4px}
+/* hàng trên cùng: chọn mã, các nút của biểu đồ, nút Cài đặt, chữ Update, nút hướng dẫn.
+   Màn rộng xếp một hàng; điện thoại tách hai hàng (các mã và nút Cài đặt ở trên, các nút và chữ Update ở dưới), xem khối @media cuối tệp */
+.hdr{flex:none;display:grid;grid-template-columns:auto auto auto minmax(0,1fr) auto;grid-template-areas:"head top cai upd help";align-items:center;height:30px;background:var(--bg);padding:0 4px}
 .head{grid-area:head;display:flex;align-items:center;gap:2px;white-space:nowrap}
 .top{grid-area:top;align-self:stretch}
 #bHelp{grid-area:help}
@@ -59,22 +59,21 @@ svg.i{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-widt
 .coin{flex:none;width:16px;height:16px;border-radius:50%;background:#f7931a;color:#fff;display:grid;place-items:center;font:700 10px/1 var(--font)}
 .coin.au{background:#c99a00;font-size:8.5px;letter-spacing:-.02em}
 .st[aria-pressed=false] .coin{opacity:.6}
-.updt{grid-area:updt;justify-self:end;max-width:100%;padding:0 6px 0 10px;font-size:11.5px;line-height:22px;color:var(--mute);font-variant-numeric:tabular-nums;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer}   /* bấm vào chữ cũng là tải lại */
-.upd{grid-area:upd;position:relative;width:22px;height:22px;padding:0;border:0;border-radius:50%;background:var(--accfill);color:#fff;display:grid;place-items:center;cursor:pointer}   /* nút tròn tải lại biểu đồ */
-.upd::before{content:'';position:absolute;inset:-4px}
-.upd svg.i{width:15px;height:15px;stroke-width:2.2}
-.upd.busy svg.i{animation:xoay .8s linear infinite}
-.upd.warn{background:var(--amber)}
-@keyframes xoay{to{transform:rotate(360deg)}}
-@media (prefers-reduced-motion:reduce){.upd.busy svg.i{animation:none;opacity:.4}}
-.upd:hover{filter:brightness(1.12)}
-.upd:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+/* chữ "Update 30/12/26" (thầy nhờ 30/12/2026, thay cho nút tròn xoay): bấm vào là tải lại biểu đồ, đang tải thì chữ nhấp nháy.
+   Các phần chữ bên trong không nhận cú bấm: chữ được viết lại liên tục, đúng lúc đang bấm mà chữ đổi thì mất cú bấm đó */
+.upd{grid-area:upd;justify-self:end;max-width:100%;height:24px;padding:0 6px;border:0;border-radius:3px;background:transparent;color:var(--mute);font:11.5px/1 var(--font);font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
+.upd *{pointer-events:none}
+.upd b{color:var(--ink);font-weight:600}
+.upd .late{color:var(--amber);font-weight:600}
+.upd:hover{background:var(--hover)}
+.upd:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
+.upd.busy{animation:nhay .8s ease-in-out infinite}
+@keyframes nhay{50%{opacity:.25}}
+@media (prefers-reduced-motion:reduce){.upd.busy{animation:none;opacity:.5}}
 
 /* dòng mời cài app, chỉ hiện khi đang mở trong trình duyệt */
 .inst{flex:none;display:flex;align-items:center;gap:6px;padding:6px 6px 6px 12px;background:var(--accbg);color:var(--ink);font-size:13px;line-height:1.35}
 .inst>span{flex:1 1 auto}
-.updt b{color:var(--ink);font-weight:600}
-.updt .late{color:var(--amber);font-weight:600}
 
 /* cột công cụ vẽ và vùng biểu đồ */
 .mid{flex:1 1 auto;min-height:0;display:flex;gap:1px}
@@ -212,10 +211,16 @@ svg.mt{width:14px;height:14px;margin-left:auto;color:var(--mute);transition:tran
 .pfoot{display:flex;gap:8px;justify-content:space-between;align-items:center;padding-top:7px;border-top:1px solid var(--line);flex-wrap:wrap}
 .pfoot .tb{height:26px;font-size:12px;border:1px solid var(--line)}
 .perr{color:var(--down);font-size:12px;margin:0}
-/* Cài đặt: đường lưới, đồng bộ hai máy */
-.luoi{border-top:1px solid var(--line);cursor:default}
+/* Cài đặt: mã giao dịch, đường lưới, đồng bộ hai máy */
+#pCai .phang{cursor:default}
+.mas{display:flex;flex-wrap:wrap;gap:0 9px;padding-bottom:5px}
+.mas label{display:flex;align-items:center;gap:5px;min-height:24px;cursor:pointer}
+.pset .mas input:disabled{opacity:1;cursor:default}
+.luoi{border-top:1px solid var(--line);padding:3px 0}
 .luoi input{flex:1 1 auto;margin:0;accent-color:var(--acc);cursor:pointer}
-.luoi .h4{margin-right:6px}.luoi .nho{flex:none;font-size:11.5px;color:var(--mute)}
+.luoi .h4{margin-right:4px}
+.luoi .tb{height:24px;min-width:28px;padding:0;border:1px solid var(--line)}.luoi svg.i{width:14px;height:14px;stroke-width:1.8}
+.luoi .nho{flex:none;min-width:34px;font-size:11.5px;text-align:right;color:var(--mute);font-variant-numeric:tabular-nums}
 #dbO p{margin:0 0 6px}
 .dbn,.dbf{display:flex;flex-wrap:wrap;gap:6px}.dbf{margin-bottom:6px}
 #dbO .tb{height:27px;padding:0 10px;border:1px solid var(--line);font-size:12px}#dbO .tb.fill{border-color:var(--accfill)}
@@ -241,7 +246,7 @@ svg.mt{width:14px;height:14px;margin-left:auto;color:var(--mute);transition:tran
   .pset input[type=checkbox]{width:16px;height:16px}
   .pset input[type=number],.pset select{height:29px}
   .pchk label{min-height:28px}
-  .pfoot .tb,#dbO .tb,.dbf input,.xoa .tb{height:31px}
+  .pfoot .tb,#dbO .tb,.dbf input,.xoa .tb,.luoi .tb{height:31px}.luoi .tb{min-width:36px}.mas label{min-height:32px}
   .xoa .xd{padding:8px}
 }
 .help{width:min(560px,calc(100vw - 16px));padding:10px 14px;font-size:12.5px;line-height:1.5;counter-reset:muc}
@@ -249,7 +254,7 @@ svg.mt{width:14px;height:14px;margin-left:auto;color:var(--mute);transition:tran
 .help .hhead h3{margin:0}
 .hhead .gaph{margin:0 6px 0 auto}
 .gm{counter-increment:muc}   /* số thứ tự đứng trước đề mục; thêm, bớt mục thì số tự chạy lại */
-.gm:first-of-type{border-top:0}
+.gm:first-of-type,.gm[hidden]+.gm{border-top:0}
 .gm h4{flex:1 1 auto;display:flex;font-size:12.5px;font-weight:500;margin:0}
 .gm h4::before{content:counter(muc) ".";flex:none;min-width:20px;font-variant-numeric:tabular-nums}
 .gm[open] h4{font-weight:600}
@@ -261,20 +266,18 @@ svg.mt{width:14px;height:14px;margin-left:auto;color:var(--mute);transition:tran
 .help a{color:var(--acc)}
 kbd{font:600 12px var(--font);border:1px solid var(--line);border-bottom-width:2px;border-radius:3px;padding:0 4px;background:var(--bg)}
 
-/* hàng trên cùng hẹp dần: bớt chữ theo thứ tự ít quan trọng trước, để ngày cập nhật và các nút luôn còn đủ.
-   .cn: chữ Cập nhật; .nam: năm; .gio: giờ phút giây (rê vào dòng này hay mở Hướng dẫn, mục Chú ý vẫn xem được); .late: báo màu cam; .nghi: vàng đang nghỉ; .lf, .sf: bản dài, bản ngắn của lời báo */
+/* hàng trên cùng hẹp dần: bớt chữ theo thứ tự ít quan trọng trước, để chữ Update có ngày và các nút luôn còn đủ.
+   .nam: năm, chỉ cất khi có lời báo mà chật, chật nữa thì cất luôn ngày; .late: báo màu cam; .nghi: vàng đang nghỉ; .lf, .sf: bản dài, bản ngắn của lời báo */
 @media (max-width:1063px){.t2{display:none}}
 @media (max-width:959px){.t{display:none}}
-@media (min-width:641px) and (max-width:1023px){.updt .gio{display:none}.updt:has(.late) .cn{display:none}}
-@media (min-width:641px) and (max-width:899px){.updt:has(.late,.nghi) .nam,.updt .lf{display:none}.updt .sf{display:inline}}
-@media (min-width:641px) and (max-width:767px) and (min-height:481px){.hdr{grid-template-columns:auto minmax(0,1fr) auto auto;grid-template-areas:"head head cai upd" "top updt updt help";grid-template-rows:32px 30px;height:auto}}
-@media (min-width:641px) and (max-width:767px) and (max-height:480px){.coin,.updt .cn,.updt .nam{display:none}.st{padding:0 7px}.updt{padding:0 2px}}   /* điện thoại nhỏ nằm ngang */
+@media (min-width:641px) and (max-width:899px){.upd .lf{display:none}.upd .sf{display:inline}}
+@media (min-width:641px) and (max-width:767px) and (min-height:481px){.hdr{grid-template-columns:auto minmax(0,1fr) auto;grid-template-areas:"head head cai" "top upd help";grid-template-rows:32px 30px;height:auto}}
+@media (min-width:641px) and (max-width:767px) and (max-height:480px){.coin,.upd:has(.late) b,.upd:has(.nghi) .nam{display:none}.st{padding:0 7px}.upd{padding:0 2px}}   /* điện thoại nhỏ nằm ngang */
 @media (max-width:640px){
-  .hdr{grid-template-columns:auto minmax(0,1fr) auto auto;grid-template-areas:"head head cai upd" "top updt updt help";grid-template-rows:34px 30px;height:auto;padding:0 3px}
+  .hdr{grid-template-columns:auto minmax(0,1fr) auto;grid-template-areas:"head head cai" "top upd help";grid-template-rows:34px 30px;height:auto;padding:0 3px}
   .head .sep{display:none}
   .st{height:26px;padding:0 7px 0 4px;border-radius:13px}
-  .upd{width:30px;height:30px}.upd svg.i{width:20px;height:20px;stroke-width:2}
-  .updt{padding:0 4px 0 6px;line-height:26px}.updt:has(.late) .nam{display:none}
+  .upd{height:30px;padding:0 5px;font-size:12px}
   .pset{font-size:12.5px}
   .hdr .tb{height:26px;min-width:30px;font-size:12.5px}
   .hdr [data-tf]{min-width:27px;padding:0 5px}
@@ -296,9 +299,9 @@ kbd{font:600 12px var(--font);border:1px solid var(--line);border-bottom-width:2
 }
 @media (max-width:480px){.bot [data-range="ytd"]{display:none}}
 @media (max-width:400px){.sep{margin:0 2px}.bot .tb{padding:0 4px}}
-@media (max-width:480px){.updt .gio{display:none}.updt:has(.late) .cn{display:none}.updt:has(.nghi) .nam{display:none}}
-@media (max-width:370px){.updt{padding:0 2px 0 0}}
-@media (max-width:359px){.coin,.updt .nam,.updt:has(.nghi) .cn{display:none}.st{padding:0 7px}}
+@media (max-width:411px){.upd:has(.late) .nam{display:none}}
+@media (max-width:383px){.upd:has(.late) b,.upd:has(.nghi) .nam{display:none}}
+@media (max-width:359px){.coin,.upd:has(.nghi) b{display:none}.st{padding:0 7px}.upd{padding:0 3px}}
 /* điện thoại nằm ngang: thấp, nên các dòng chú thích ngắn nằm cạnh nhau cho đỡ che nến; thanh dưới cao bằng lúc đứng cho dễ chạm */
 @media (max-height:480px) and (min-width:641px){
   .lg{display:flex;flex-wrap:wrap;column-gap:4px}.lg::before{content:'';flex:0 0 100%;order:-1}.lg .lr:first-child{order:-2}
