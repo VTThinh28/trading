@@ -1,8 +1,8 @@
-/* Nến ngày của BTCUSDT.P, XAUUSD, XAUUSDT.P cho app Trading (nến tuần, tháng thì app.js gộp từ nến ngày). Có các lớp, lớp sau bù cho lớp trước:
+/* Nến ngày của BTCUSDT.P, 1000LUNCUSDT.P, XAUUSDT.P, XAUUSD cho app Trading (nến tuần, tháng thì app.js gộp từ nến ngày). Có các lớp, lớp sau bù cho lớp trước:
    1. tệp gốc trong data/ (nến đã đóng tới lúc đóng gói app, xem được cả khi mất mạng);
    2. nến đã lấy ở những lần mở trước, giữ trong bộ nhớ của trình duyệt;
-   3. nến mới, app hỏi liên tục khi đang mở: hai hợp đồng BTCUSDT.P, XAUUSDT.P hỏi thẳng Binance Futures, XAUUSD hỏi chỉ số giá vàng giao ngay của OKX;
-   4. không vào được nơi đó thì dùng số tạm cho tới khi vào lại được. Hai hợp đồng: nến đã đóng lấy từ kho công khai data.binance.vision (số thật,
+   3. nến mới, app hỏi liên tục khi đang mở: ba hợp đồng (tên có chữ .P) hỏi thẳng Binance Futures, XAUUSD hỏi chỉ số giá vàng giao ngay của OKX;
+   4. không vào được nơi đó thì dùng số tạm cho tới khi vào lại được. Ba hợp đồng: nến đã đóng lấy từ kho công khai data.binance.vision (số thật,
       chậm một đến hai ngày), các ngày kho chưa có và nến đang chạy tính từ giá giao ngay. XAUUSD: tính từ chỉ số giá vàng của Binance.
    Một nến là [ngày (0 giờ UTC, tính bằng giây), mở, cao, thấp, đóng, khối lượng]; vàng giao ngay không có khối lượng nên ghi 0. */
 (() => {
@@ -11,6 +11,7 @@ const DAY = 86400, GIO = 3600;
 // key: chỗ giữ nến trong máy (tới bản 2.3 mã vàng là hợp đồng XAUUSDT.P, giữ ở 'xau', nay đã xóa; đừng dùng lại khóa đó)
 const SRC = {
   btc: { file: 'data/btcusdt-1d.json', key: 'btc' },
+  lunc: { file: 'data/1000luncusdt-1d.json', key: '1000luncusdt' },
   xau: { file: 'data/xauusd-1d.json', key: 'xauusd' },
   xaup: { file: 'data/xauusdt-1d.json', key: 'xauusdt' }
 };
@@ -20,7 +21,7 @@ const KHO = 'https://data.binance.vision/data/futures/um';
 const OKX = 'https://www.okx.com/api/v5/market/';
 const keyOf = sym => 'trading-app:nen:v1:' + SRC[sym].key;
 const nowS = () => Date.now() / 1000;
-const today = () => Math.floor(nowS() / DAY) * DAY;   // giờ mở của nến đang chạy (hai hợp đồng)
+const today = () => Math.floor(nowS() / DAY) * DAY;   // giờ mở của nến đang chạy (các hợp đồng)
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 // mã → { rows, closed, at, src, live, nghi, tu, goc }: closed = ngày của nến đã đóng gần nhất có số thật (nến sau đó đang chạy, hoặc là số tạm);
@@ -126,10 +127,12 @@ async function fromKho(pair, from) {
 /* ---------- dự phòng 2: giá giao ngay ---------- */
 // Giá giao ngay lệch giá hợp đồng nhưng hai giá đi gần như song song, nên nhân với tỉ lệ ở nến thật gần nhất. Khối lượng giao ngay không so được
 // với khối lượng hợp đồng nên ghi 0. BTC: giá giao ngay của Binance; đo trên 116 ngày (1/9 đến 25/12/2026), giá đóng cửa tính ra lệch trung bình 0,01%.
+// LUNC cũng vậy (giao ngay tính một LUNC, hợp đồng tính một nghìn, tỉ lệ lo luôn chỗ đó); đo trên 120 ngày tới 29/12/2026: lệch trung bình 0,08%, nhiều nhất 0,45%.
 // Vàng: Binance không có giá giao ngay, nên lấy chỉ số XAU-USD của OKX, cắt ngày lúc 0 giờ UTC, có cả thứ Bảy, Chủ nhật; đo trên 99 ngày tới
 // 30/12/2026, giá đóng cửa tính ra lệch trung bình 0,03%, nhiều nhất 0,11%.
-const nhan = k => p => Math.round(p * k * 100) / 100;
-const giaoNgay = { BTCUSDT: from => ask(SPOT, 'BTCUSDT', from), XAUUSDT: okxNgay };
+const nhan = (k, le = 2) => p => Math.round(p * k * 10 ** le) / 10 ** le;   // le: số chữ số lẻ của giá
+const giaoNgay = { BTCUSDT: from => ask(SPOT, 'BTCUSDT', from), '1000LUNCUSDT': from => ask(SPOT, 'LUNCUSDT', from), XAUUSDT: okxNgay };
+const SO_LE = { '1000LUNCUSDT': 5 };
 async function okxNgay(from) {
   let R = [];
   for (let truoc = 0; !R.length || R[0][0] > from; truoc = R[0][0]) {   // mỗi trang tối đa 100 ngày
@@ -140,7 +143,7 @@ async function okxNgay(from) {
   return check(R.filter(r => r[0] >= from), from);
 }
 async function fromSpot(pair, real) {   // real: nến thật gần nhất; trả về các nến sau nó
-  const rows = await giaoNgay[pair](real[0]), x = nhan(real[4] / rows[0][4]);
+  const rows = await giaoNgay[pair](real[0]), x = nhan(real[4] / rows[0][4], SO_LE[pair]);
   return rows.slice(1).map(r => [r[0], x(r[1]), x(r[2]), x(r[3]), x(r[4]), 0]);
 }
 const khoAt = {};                 // mã → lần xem kho gần nhất: kho mỗi ngày chỉ thêm một tệp nên 20 phút xem lại một lần
@@ -245,6 +248,7 @@ async function vangTam(s) {
 const hopDong = pair => ({ sau: mai, that: from => futThat(pair, from), tam: s => futTam(pair, s), lui: t => t - 90 * DAY });
 const LAY = {
   btc: hopDong('BTCUSDT'),
+  lunc: hopDong('1000LUNCUSDT'),
   xau: { sau: vangSau, that: vangThat, tam: vangTam, tinGoc: true, lui: t => { XONG.clear(); for (t -= 14 * DAY; !dong(t);) t -= DAY; return t; } },
   xaup: hopDong('XAUUSDT')
 };
@@ -312,7 +316,7 @@ if (window.caches) caches.delete('nen-trading-v1').catch(() => {});   // nến n
 try { localStorage.removeItem('trading-app:nen:v1:xau'); } catch (e) { /* cấm lưu thì cũng không có gì để bỏ */ }   // nến XAUUSDT.P mà các bản tới 2.3 giữ
 window.Nen = {
   load, update, keep: () => { for (const sym in CUR) keep(sym, true); },
-  // ngày d có nến không: hai hợp đồng ngày nào cũng có; vàng giao ngay thì những ngày đã qua xem trong bộ nến đang có, ngày sau đó mới tính theo lịch
+  // ngày d có nến không: các hợp đồng ngày nào cũng có; vàng giao ngay thì những ngày đã qua xem trong bộ nến đang có, ngày sau đó mới tính theo lịch
   coNen: (sym, d) => {
     if (sym !== 'xau') return true;
     const R = CUR.xau && CUR.xau.rows;
