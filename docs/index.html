@@ -35,10 +35,10 @@
   <button class="tb" data-type="line" aria-pressed="false" title="Biểu đồ đường (giá đóng cửa)" aria-label="Biểu đồ đường"><svg class="i" viewBox="0 0 20 20"><path d="M2.5 14.5l4.3-5.2 3.6 3.2 7.1-8"/></svg><span class="t t2">Đường</span></button>
   <span class="sep"></span>
   <button class="tb" id="bSet" aria-haspopup="dialog" aria-expanded="false" aria-controls="pSet" title="Chỉ báo: bật, tắt, chỉnh số" aria-label="Chỉ báo"><svg class="i" viewBox="0 0 20 20"><path d="M3 5h8M15 5h2M3 10h2M9 10h8M3 15h10"/><circle cx="13" cy="5" r="2"/><circle cx="7" cy="10" r="2"/><circle cx="15" cy="15" r="2"/></svg><span class="t">Chỉ báo</span></button>
+  <button class="tb" id="bCai" aria-haspopup="dialog" aria-expanded="false" aria-controls="pCai" title="Cài đặt: mã giao dịch, đường lưới, đồng bộ hai máy" aria-label="Cài đặt"><svg class="i" viewBox="0 0 20 20"><circle cx="10" cy="10" r="2.6"/><path d="M8.7 2.8h2.6l.4 2.1 1.6.9 2-.7 1.3 2.2-1.6 1.4v2.6l1.6 1.4-1.3 2.2-2-.7-1.6.9-.4 2.1H8.7l-.4-2.1-1.6-.9-2 .7-1.3-2.2L5 11.3V8.7L3.4 7.3l1.3-2.2 2 .7 1.6-.9z"/></svg><span class="t">Cài đặt</span></button>
   <span class="sep"></span>
   <button class="tb" id="bReplay" aria-pressed="false" title="Phát lại từng nến" aria-label="Phát lại"><svg class="i" viewBox="0 0 20 20"><path d="M4.5 10a5.5 5.5 0 1 0 1.8-4.1"/><path d="M4.5 3v3.6h3.6"/><path d="M9 7.6l3.6 2.4L9 12.4z" fill="currentColor"/></svg><span class="t">Phát lại</span></button>
 </header>
-<button class="tb" id="bCai" aria-haspopup="dialog" aria-expanded="false" aria-controls="pCai" title="Cài đặt: mã giao dịch, đường lưới, đồng bộ hai máy" aria-label="Cài đặt"><svg class="i" viewBox="0 0 20 20"><circle cx="10" cy="10" r="2.6"/><path d="M8.7 2.8h2.6l.4 2.1 1.6.9 2-.7 1.3 2.2-1.6 1.4v2.6l1.6 1.4-1.3 2.2-2-.7-1.6.9-.4 2.1H8.7l-.4-2.1-1.6-.9-2 .7-1.3-2.2L5 11.3V8.7L3.4 7.3l1.3-2.2 2 .7 1.6-.9z"/></svg><span class="t">Cài đặt</span></button>
 <button class="upd" id="upd" type="button" hidden></button>
 <button class="tb" id="bHelp" aria-haspopup="dialog" aria-expanded="false" aria-controls="pHelp" title="Hướng dẫn" aria-label="Hướng dẫn"><svg class="i" viewBox="0 0 20 20"><circle cx="10" cy="10" r="7.5"/><path d="M7.8 8a2.2 2.2 0 1 1 3.4 1.8c-.8.5-1.2.9-1.2 1.8"/><circle cx="10" cy="14" r=".5" fill="currentColor"/></svg></button>
 </div>
@@ -210,10 +210,10 @@
 
 <div class="pop pset" id="pCai" hidden role="dialog" aria-label="Cài đặt">
   <div class="ghead"><h3>Cài đặt</h3><button class="tb" id="cClose" title="Đóng (Esc)" aria-label="Đóng Cài đặt"><svg class="i" viewBox="0 0 20 20"><path d="M5.5 5.5l9 9M14.5 5.5l-9 9"/></svg></button></div>
-  <div class="psec" data-g="ma" role="group" aria-labelledby="maTx">
-    <div class="phang"><span class="h4" id="maTx">Mã giao dịch</span></div>
-    <div class="mas"><label><input type="checkbox" data-ma="btc">BTCUSDT.P</label><label><input type="checkbox" data-ma="xaup">XAUUSDT.P</label><label><input type="checkbox" data-ma="xau">XAUUSD</label></div>
-  </div>
+  <details class="psec" data-g="ma">
+    <summary><h4>Mã giao dịch</h4><span class="gs"></span><svg class="i mt" viewBox="0 0 20 20" aria-hidden="true"><path d="M5.5 8L10 12.5 14.5 8"/></svg></summary>
+    <div class="mas" role="group" aria-label="Mã giao dịch"><label><input type="checkbox" data-ma="btc">BTCUSDT.P</label><label><input type="checkbox" data-ma="xaup">XAUUSDT.P</label><label><input type="checkbox" data-ma="xau">XAUUSD</label></div>
+  </details>
   <div class="phang luoi" data-g="luoi"><span class="h4">Đường lưới</span><button class="tb" id="luoiTru" type="button" title="Nhạt hơn" aria-label="Đường lưới nhạt hơn"><svg class="i" viewBox="0 0 20 20"><path d="M5 10h10"/></svg></button><input type="range" id="cLuoi" min="0" max="100" step="5" aria-label="Độ đậm nhạt của đường lưới"><button class="tb" id="luoiCong" type="button" title="Đậm hơn" aria-label="Đường lưới đậm hơn"><svg class="i" viewBox="0 0 20 20"><path d="M5 10h10M10 5v10"/></svg></button><output class="nho" id="luoiSo" for="cLuoi"></output></div>
   <details class="psec" data-g="db">
     <summary><h4>Đồng bộ điện thoại, laptop</h4><span class="gs"></span><svg class="i mt" viewBox="0 0 20 20" aria-hidden="true"><path d="M5.5 8L10 12.5 14.5 8"/></svg></summary>
@@ -275,7 +275,7 @@
       <li><b>Giờ đóng nến ngày</b>, theo giờ Việt Nam: BTCUSDT.P, XAUUSDT.P lúc 7 giờ sáng; XAUUSD lúc 5 giờ sáng, mùa hè 4 giờ sáng.</li>
       <li><b>Giá tạm tính</b>: lúc không vào được Binance hay OKX, app lấy giá ở nơi khác tính tạm và ghi chữ này màu cam. Vào lại được thì tự thay bằng giá thật.</li>
       <li><b>Giá đang xem</b> lấy lúc <span id="helpAsOf">…</span>, giờ Việt Nam.</li>
-      <li>Phiên bản 3.0. Biểu đồ vẽ bằng <a href="https://www.tradingview.com/" target="_blank" rel="noopener">TradingView Lightweight Charts™</a>, © 2026 TradingView, Inc.</li>
+      <li>Phiên bản 3.1. Biểu đồ vẽ bằng <a href="https://www.tradingview.com/" target="_blank" rel="noopener">TradingView Lightweight Charts™</a>, © 2026 TradingView, Inc.</li>
     </ul>
     </div>
   </details>

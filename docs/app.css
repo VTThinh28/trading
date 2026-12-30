@@ -45,13 +45,12 @@ svg.i{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-widt
 .hdr svg.i,.rail svg.i,.rbar svg.i,.selbar svg.i{width:16px;height:16px}
 .sf{display:none}
 
-/* hàng trên cùng: chọn mã, các nút của biểu đồ, nút Cài đặt, chữ Update, nút hướng dẫn.
-   Màn rộng xếp một hàng; điện thoại tách hai hàng (các mã và nút Cài đặt ở trên, các nút và chữ Update ở dưới), xem khối @media cuối tệp */
-.hdr{flex:none;display:grid;grid-template-columns:auto auto auto minmax(0,1fr) auto;grid-template-areas:"head top cai upd help";align-items:center;height:30px;background:var(--bg);padding:0 4px}
+/* hàng trên cùng: chọn mã, các nút của biểu đồ (nút Cài đặt nằm ngay sau nút Chỉ báo, thầy nhờ 30/12/2026), chữ Update, nút hướng dẫn.
+   Màn rộng xếp một hàng; điện thoại tách hai hàng (các mã và nút hướng dẫn ở trên, các nút và chữ Update ở dưới), xem khối @media cuối tệp */
+.hdr{flex:none;display:grid;grid-template-columns:auto auto minmax(0,1fr) auto;grid-template-areas:"head top upd help";align-items:center;height:30px;background:var(--bg);padding:0 4px}
 .head{grid-area:head;display:flex;align-items:center;gap:2px;white-space:nowrap}
 .top{grid-area:top;align-self:stretch}
 #bHelp{grid-area:help}
-#bCai{grid-area:cai}
 .st{flex:none;height:22px;padding:0 8px 0 3px;border:0;border-radius:11px;background:transparent;color:var(--mute);font:600 12px/1 var(--font);display:inline-flex;align-items:center;gap:5px;cursor:pointer}
 .st:hover{background:var(--hover)}
 .st[aria-pressed=true]{background:var(--accbg);color:var(--ink)}
@@ -170,7 +169,7 @@ svg.i{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-widt
 #nNay{display:flex;height:28px;margin:4px auto 0;font-size:13px;color:var(--acc)}
 @media (pointer:coarse){.lich{width:296px}.ldau select,.ldau .tb,#nNay{height:34px}.ldau .tb{min-width:36px}.ldau select{font-size:14px}.lngay button{height:36px;font-size:15px}.lthu{font-size:12px}}   /* màn cảm ứng: ô ngày đủ to để chạm */
 /* bảng Chỉ báo, Cài đặt (thầy nhờ 30/12/2026): chữ nhỏ bằng chữ Nến, Đường ở thanh trên, các dòng nằm sát nhau */
-.pset{width:min(312px,calc(100vw - 16px));padding:7px 12px 8px;font-size:12px;line-height:1.4}
+.pset{--o:11px;width:min(312px,calc(100vw - 16px));padding:7px 12px 8px;font-size:12px;line-height:1.4}
 .pset h3,.help h3{font-size:13px;font-weight:600;margin:0}
 .pset h3 .sub{margin-left:4px;font-size:11.5px;font-weight:400;color:var(--mute)}
 .ghead{display:flex;align-items:center;justify-content:space-between;gap:6px;margin:0 0 4px}
@@ -192,7 +191,7 @@ svg.i{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-widt
 .phang .gs{margin-right:20px}   /* thẳng hàng với các dòng có dấu mở */
 #mucTat{padding-left:14px}#mucTat .psec:first-child{border-top:0}
 #mucBat .psec:first-child{border-top:0}
-.gb{padding:1px 0 7px}.pset .gb{padding-left:21px}.pset #dbO{padding-left:0}
+.gb{padding:1px 0 7px}.pset .gb{padding-left:calc(var(--o) + 7px)}.pset #dbO{padding-left:0}
 svg.mt{width:14px;height:14px;margin-left:auto;color:var(--mute);transition:transform .15s}
 [open]>summary>svg.mt,[aria-expanded=true]>svg.mt{transform:rotate(180deg)}
 @media (prefers-reduced-motion:reduce){svg.mt{transition:none}}
@@ -201,7 +200,7 @@ svg.mt{width:14px;height:14px;margin-left:auto;color:var(--mute);transition:tran
 .pset input[type=number],.pset select{height:25px;font:12px var(--font);color:var(--ink);padding:0 6px;border:1px solid var(--line);border-radius:4px;background:var(--bg);font-variant-numeric:tabular-nums}
 .pgrid input[type=number]{width:100%}
 .pset input:disabled{opacity:.45}
-.pset input[type=checkbox]{flex:none;width:14px;height:14px;margin:0;accent-color:var(--accfill);cursor:pointer}
+.pset input[type=checkbox]{flex:none;width:var(--o);height:var(--o);margin:0;accent-color:var(--accfill);cursor:pointer}
 .pchk{display:grid;gap:0}.pgrid+.pchk{margin-top:3px}
 .pchk label{display:flex;align-items:center;gap:7px;min-height:23px;cursor:pointer}
 .prow{display:flex;flex-wrap:wrap;align-items:center;gap:3px 8px;margin-top:3px}
@@ -219,7 +218,8 @@ svg.mt{width:14px;height:14px;margin-left:auto;color:var(--mute);transition:tran
 .luoi{border-top:1px solid var(--line);padding:3px 0}
 .luoi input{flex:1 1 auto;margin:0;accent-color:var(--acc);cursor:pointer}
 .luoi .h4{margin-right:4px}
-.luoi .tb{height:24px;min-width:28px;padding:0;border:1px solid var(--line)}.luoi svg.i{width:14px;height:14px;stroke-width:1.8}
+.luoi .tb{position:relative;width:18px;height:18px;min-width:0;padding:0;border:1px solid var(--line);border-radius:3px}.luoi svg.i{width:12px;height:12px;stroke-width:2}
+.luoi .tb::before{content:'';position:absolute;inset:-6px -5px}   /* ô nhỏ nhưng vùng bấm rộng hơn, cho dễ trúng */
 .luoi .nho{flex:none;min-width:34px;font-size:11.5px;text-align:right;color:var(--mute);font-variant-numeric:tabular-nums}
 #dbO p{margin:0 0 6px}
 .dbn,.dbf{display:flex;flex-wrap:wrap;gap:6px}.dbf{margin-bottom:6px}
@@ -243,10 +243,10 @@ svg.mt{width:14px;height:14px;margin-left:auto;color:var(--mute);transition:tran
 @media (pointer:coarse){   /* màn cảm ứng: dòng và ô cao hơn một chút cho dễ chạm */
   .psec>summary,.phang{min-height:32px}.gm>summary{min-height:34px}
   .ghead .tb,.hhead .tb{height:28px;min-width:30px}
-  .pset input[type=checkbox]{width:16px;height:16px}
+  .pset{--o:12px}
   .pset input[type=number],.pset select{height:29px}
   .pchk label{min-height:28px}
-  .pfoot .tb,#dbO .tb,.dbf input,.xoa .tb,.luoi .tb{height:31px}.luoi .tb{min-width:36px}.mas label{min-height:32px}
+  .pfoot .tb,#dbO .tb,.dbf input,.xoa .tb{height:31px}.luoi .tb{width:22px;height:22px}.mas label{min-height:32px}
   .xoa .xd{padding:8px}
 }
 .help{width:min(560px,calc(100vw - 16px));padding:10px 14px;font-size:12.5px;line-height:1.5;counter-reset:muc}
@@ -271,10 +271,10 @@ kbd{font:600 12px var(--font);border:1px solid var(--line);border-bottom-width:2
 @media (max-width:1063px){.t2{display:none}}
 @media (max-width:959px){.t{display:none}}
 @media (min-width:641px) and (max-width:899px){.upd .lf{display:none}.upd .sf{display:inline}}
-@media (min-width:641px) and (max-width:767px) and (min-height:481px){.hdr{grid-template-columns:auto minmax(0,1fr) auto;grid-template-areas:"head head cai" "top upd help";grid-template-rows:32px 30px;height:auto}}
+@media (min-width:641px) and (max-width:767px) and (min-height:481px){.hdr{grid-template-columns:auto minmax(0,1fr) auto;grid-template-areas:"head head help" "top upd upd";grid-template-rows:32px 30px;height:auto}}
 @media (min-width:641px) and (max-width:767px) and (max-height:480px){.coin,.upd:has(.late) b,.upd:has(.nghi) .nam{display:none}.st{padding:0 7px}.upd{padding:0 2px}}   /* điện thoại nhỏ nằm ngang */
 @media (max-width:640px){
-  .hdr{grid-template-columns:auto minmax(0,1fr) auto;grid-template-areas:"head head cai" "top upd help";grid-template-rows:34px 30px;height:auto;padding:0 3px}
+  .hdr{grid-template-columns:auto minmax(0,1fr) auto;grid-template-areas:"head head help" "top upd upd";grid-template-rows:34px 30px;height:auto;padding:0 3px}
   .head .sep{display:none}
   .st{height:26px;padding:0 7px 0 4px;border-radius:13px}
   .upd{height:30px;padding:0 5px;font-size:12px}
