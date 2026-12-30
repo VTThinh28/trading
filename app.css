@@ -37,7 +37,7 @@ button,select,input{font:inherit;color:inherit}
 .tb:disabled{opacity:.35;cursor:default;background:transparent}
 .tb.fill{background:var(--accfill);color:#fff}
 .tb.fill:hover{background:#1e53e5}
-.tb:focus-visible,.mi:focus-visible,.sw:focus-visible,.lb:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
+.tb:focus-visible,.sw:focus-visible,.lb:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
 .hdr .tb,.bot .tb,.rail .tb,.rbar .tb,.selbar .tb{position:relative;height:24px;min-width:26px;padding:0 6px;border-radius:3px;font-size:12px;gap:4px}
 .hdr .tb::before,.bot .tb::before{content:'';position:absolute;inset:-3px 0}   /* nút nhỏ nhưng vùng bấm cao bằng cả thanh */
 .bot .tb{height:20px;min-width:22px;font-size:11.5px}
@@ -115,6 +115,7 @@ svg.i{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-widt
 .bt th,.bt td{padding:0 4px;font-weight:400}
 .bt th{color:var(--mute);text-align:left}
 .bt tr:first-child th{font-size:10px;text-align:right;border-bottom:1px solid var(--line)}
+.bt th.c-chu{color:var(--chu);font-weight:700}.bt th.c-chd{color:var(--chd);font-weight:700}
 .bt tr:first-child th:first-child{text-align:left}
 .bt td+td{padding-left:2px}
 .bt .roi td{opacity:.5}
@@ -154,17 +155,6 @@ svg.i{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-widt
 
 /* bảng bật lên */
 .pop{position:fixed;z-index:50;background:var(--pop);color:var(--ink);border:1px solid var(--line);border-radius:6px;box-shadow:0 2px 4px rgba(0,0,0,.08),0 10px 28px rgba(0,0,0,.16);padding:6px;max-height:calc(100vh - 16px);overflow:auto}
-.menu{width:290px}
-.mh{font-size:12px;color:var(--mute);padding:6px 10px 4px;text-transform:uppercase;letter-spacing:.04em}
-.mi{display:flex;align-items:center;gap:10px;width:100%;min-height:36px;padding:0 10px;border:0;border-radius:4px;background:transparent;font:14px var(--font);color:var(--ink);cursor:pointer;text-align:left}
-.mi:hover{background:var(--hover)}
-.mi .pv{margin-left:auto;color:var(--mute);font-size:13px;font-variant-numeric:tabular-nums}
-.ck{flex:none;width:16px;height:16px;border:1.5px solid var(--mute);border-radius:3px;display:grid;place-items:center}
-.ck svg{width:12px;height:12px;stroke:#fff;stroke-width:2.2;fill:none;stroke-linecap:round;stroke-linejoin:round;opacity:0}
-.mi[aria-checked=true] .ck{background:var(--accfill);border-color:var(--accfill)}
-.mi[aria-checked=true] .ck svg{opacity:1}
-.msep{height:1px;background:var(--line);margin:4px 0}
-.mnote{margin:2px 10px 6px;font-size:12.5px;color:var(--mute)}
 /* lịch chọn ngày */
 .lich{width:252px;padding:6px 8px}
 .ldau{display:flex;align-items:center;gap:4px}
@@ -181,46 +171,58 @@ svg.i{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-widt
 #nThang{flex-grow:5}
 #nNay{display:flex;height:28px;margin:4px auto 0;font-size:13px;color:var(--acc)}
 @media (pointer:coarse){.lich{width:296px}.ldau select,.ldau .tb,#nNay{height:34px}.ldau .tb{min-width:36px}.ldau select{font-size:14px}.lngay button{height:36px;font-size:15px}.lthu{font-size:12px}}   /* màn cảm ứng: ô ngày đủ to để chạm */
-.pset{width:min(780px,calc(100vw - 16px));padding:14px 16px}
+.pset{width:min(400px,calc(100vw - 16px));padding:14px 16px}
 .pset h3,.help h3{font-size:15px;font-weight:600;margin:0}
-.pset h3 .sub{margin-left:6px;font-size:12.5px;font-weight:400;color:var(--mute)}
-.ghead{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:-4px 0 8px}
-.ghead .gaph{flex:none}
+.pset h3 .sub{margin-left:5px;font-size:12px;font-weight:400;color:var(--mute)}
+.ghead{display:flex;align-items:center;justify-content:space-between;gap:6px;margin:-4px 0 8px}
+.ghead .gaph{flex:none;padding:0 8px}
 .gaph{height:30px;padding:0 10px;border:1px solid var(--line);font-size:13px;color:var(--acc)}
-.pcols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 28px;align-items:start}
-/* mỗi mục có một dòng đầu, bấm vào thì mở ra hay thu gọn; thu gọn thì dòng đó ghi mục đang đặt thế nào */
+/* mỗi mục có một dòng đầu, bấm vào thì mở ra hay thu gọn. Bảng Thông số: mỗi chỉ báo một dòng, đầu dòng là ô bật tắt; thu gọn thì cuối dòng ghi các số đang đặt */
 .psec,.gm{border-top:1px solid var(--line)}
-.psec>summary,.gm>summary{display:flex;align-items:center;gap:8px;min-height:40px;border-radius:4px;cursor:pointer;list-style:none;user-select:none;-webkit-user-select:none}
+.psec>summary,.gm>summary,.phang{display:flex;align-items:center;gap:8px;min-height:36px;border-radius:4px;cursor:pointer;list-style:none;user-select:none;-webkit-user-select:none}
+.gm>summary{min-height:40px}
+.phang{border-radius:0}
 .psec>summary::-webkit-details-marker,.gm>summary::-webkit-details-marker{display:none}
 .psec>summary:focus-visible,.gm>summary:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
-.psec h4{flex:none;margin:0;font-size:13px;font-weight:600;text-transform:uppercase;letter-spacing:.04em}
-.gs{flex:1 1 auto;font-size:12.5px;color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.psec:not([open]) .gs{text-align:right}
-.psec:not([open]) h4{font-weight:500}
-.gb{padding:2px 0 12px}
+.psec .ten{flex:none;display:flex;align-items:center;gap:10px;min-height:inherit;padding-right:8px;cursor:pointer}
+.psec h4,.psec .h4{flex:none;margin:0;font-size:14px;font-weight:500}
+.psec[open]>summary h4{font-weight:600}
+.gs{flex:1 1 auto;font-size:12.5px;color:var(--mute);text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-variant-numeric:tabular-nums}
+.khoa>summary>svg.mt{visibility:hidden}   /* chỉ báo đang tắt: các số của nó cất đi, không mở ra được */
+.phang .gs{margin-right:24px}   /* thẳng hàng với các dòng có dấu mở */
+#mucTat{padding-left:16px}#mucTat .psec:first-child{border-top:0}
+#mucBat .psec:first-child{border-top:0}
+.gb{padding:2px 0 12px}.pset .gb{padding-left:27px}.pset #dbO{padding-left:0}
+@media (pointer:coarse){.psec>summary,.phang{min-height:40px}}
 svg.mt{width:16px;height:16px;margin-left:auto;color:var(--mute);transition:transform .15s}
 [open]>summary>svg.mt,[aria-expanded=true]>svg.mt{transform:rotate(180deg)}
 @media (prefers-reduced-motion:reduce){svg.mt{transition:none}}
-.mgap{color:var(--mute)}
-.pgrid{display:grid;grid-template-columns:minmax(max-content,1.5fr) repeat(3,minmax(0,1fr));gap:6px 10px;align-items:center;font-size:14px}
-.pgrid .hd{font-size:12.5px;color:var(--mute)}
-.pgrid .mot{grid-column:1/-1}   /* thứ không tích: chỉ còn ô tích, các ô số cất đi */
-.pck{min-height:32px}
+.pgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px 10px}
+.pgrid label{display:grid;gap:3px;font-size:12.5px;color:var(--mute)}
 .pset input[type=number],.pset select{height:32px;font:15px var(--font);color:var(--ink);padding:0 8px;border:1px solid var(--line);border-radius:4px;background:var(--bg);font-variant-numeric:tabular-nums}
-.pgrid input[type=number],.pgrid select{width:100%}
+.pgrid input[type=number]{width:100%}
 .pset input:disabled{opacity:.45}
 .pset input[type=checkbox]{flex:none;width:17px;height:17px;margin:0;accent-color:var(--accfill);cursor:pointer}
-.pck,.pchk label{display:flex;align-items:center;gap:9px;cursor:pointer;font-size:14px}
-.pchk{display:grid;gap:0;margin-top:6px}
+.pchk label{display:flex;align-items:center;gap:9px;cursor:pointer;font-size:14px}
+.pchk{display:grid;gap:0}.pgrid+.pchk{margin-top:6px}
 .pchk label{min-height:32px}
 .prow{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin-top:6px;font-size:14px}
 .prow>label{flex:1 1 150px}
 .prow input[type=number]{width:72px}
 .pset .note{margin:8px 0 0;font-size:12.5px;color:var(--mute)}
-.pfix{font-size:12.5px;color:var(--mute);text-align:center}
 .pfoot{display:flex;gap:8px;justify-content:space-between;align-items:center;margin-top:4px;padding-top:10px;border-top:1px solid var(--line);flex-wrap:wrap}
 .pfoot .tb{height:32px;border:1px solid var(--line)}
 .perr{color:var(--down);font-size:13px;margin:0}
+/* phần đồng bộ hai máy */
+#dbO p{margin:0 0 8px;font-size:13.5px;line-height:1.45}
+.dbn,.dbf{display:flex;flex-wrap:wrap;gap:6px}.dbf{margin-bottom:8px}
+#dbO .tb{height:34px;padding:0 12px;border:1px solid var(--line);font-size:14px}#dbO .tb.fill{border-color:var(--accfill)}
+.dbf input{flex:1 1 150px;min-width:0;height:34px;padding:0 8px;font:600 16px var(--font);letter-spacing:.04em;text-transform:uppercase;color:var(--ink);border:1px solid var(--line);border-radius:4px;background:var(--bg)}
+.dbf input::placeholder{font-weight:400;color:var(--mute);opacity:.6}
+.dbqr{width:196px;margin:2px auto 6px}.dbqr svg{display:block;width:100%;border-radius:4px}
+.nb{white-space:nowrap;font-weight:600}
+.dbm{margin:0 0 10px;text-align:center;font:600 19px var(--font);letter-spacing:.06em;font-variant-numeric:tabular-nums;user-select:text;-webkit-user-select:text}
+.dbv{display:block;width:100%;aspect-ratio:1;max-height:50vh;margin:0 0 8px;object-fit:cover;border-radius:6px;background:#000}
 .help{width:min(600px,calc(100vw - 16px));padding:16px 18px;font-size:14px;line-height:1.55;counter-reset:muc}
 .hhead{position:sticky;top:-16px;z-index:1;display:flex;align-items:center;justify-content:space-between;margin:-16px -18px 4px;padding:8px 8px 6px 18px;background:var(--pop);border-bottom:1px solid var(--line)}
 .help .hhead h3{margin:0}
@@ -233,7 +235,6 @@ svg.mt{width:16px;height:16px;margin-left:auto;color:var(--mute);transition:tran
 .gm .gb{padding:0 0 8px}
 .help p{margin:0 0 6px}
 .help ol,.help ul{margin:0 0 6px;padding-left:22px}
-.help h5{margin:10px 0 2px;font-size:13px;font-weight:600;color:var(--mute)}
 .help .src{color:var(--mute);font-size:13px;border-top:1px solid var(--line);margin:0;padding-top:10px}
 .help a{color:var(--acc)}
 kbd{font:600 12px var(--font);border:1px solid var(--line);border-bottom-width:2px;border-radius:3px;padding:0 4px;background:var(--bg)}
@@ -244,8 +245,8 @@ kbd{font:600 12px var(--font);border:1px solid var(--line);border-bottom-width:2
 @media (max-width:1279px){.upd .lf{display:none}.upd .sf{display:inline}.upd .l2{display:none}}
 @media (max-width:1023px){.t2{display:none}.st small{display:none}}
 @media (max-width:759px){.upd .s2{display:none}}
-@media (max-width:720px){.pcols{grid-template-columns:minmax(0,1fr)}.pset h3 .sub{display:block;margin:2px 0 0}}
 @media (max-width:699px){.t{display:none}}
+@media (max-width:480px){.pset h3 .sub{display:block;margin:0}.pset .ghead{margin:-6px 0 2px}}
 @media (max-width:640px){
   .hdr{grid-template-columns:auto minmax(0,1fr) auto;grid-template-areas:"head upd upd" "top top help";grid-template-rows:34px 30px;height:auto;padding:0 3px}
   .head .sep{display:none}
@@ -262,7 +263,7 @@ kbd{font:600 12px var(--font);border:1px solid var(--line);border-bottom-width:2
   .bot{height:28px;padding:0 2px}.bot .tb{height:24px;min-width:28px;font-size:12px}
   .lg{max-width:calc(100% - 74px)}.lg .x{display:none}
   .lg{display:flex;flex-wrap:wrap;column-gap:4px}.lr{column-gap:3px}.lg::before{content:'';flex:0 0 100%;order:-1}.lg .lr:first-child{order:-2}   /* chú thích trên màn hẹp: dòng ngắn thì nằm cạnh nhau, riêng dòng giá đứng một mình */
-  .lg .trong,.lg .pk>.lb,.lg .pk>span:first-child{display:none}   /* dòng Lệnh: chưa có lệnh phân kỳ nào thì cất; có thì bỏ tên dòng và con mắt (ẩn, hiện trong menu Chỉ báo) cho vừa một dòng */
+  .lg .trong,.lg .pk>.lb,.lg .pk>span:first-child{display:none}   /* dòng Lệnh: chưa có lệnh phân kỳ nào thì cất; có thì bỏ tên dòng và con mắt (ẩn, hiện trong bảng Thông số) cho vừa một dòng */
   .lg .lr+.lr .gr{display:none}   /* và bỏ nút bánh răng của các lớp trên ô giá (đã có nút Thông số ở thanh trên) cho vừa một dòng */
   .lg .lr:has(.c-ml) .gr{display:none}   /* dòng MACD có thêm số của đường MACD thì cũng vậy */
   .lf{display:none}.sf{display:inline}
@@ -279,7 +280,7 @@ kbd{font:600 12px var(--font);border:1px solid var(--line);border-bottom-width:2
   .lg .lr+.lr .gr,.lg .lr+.lr .x,.lg .trong{display:none}
 }
 /* điện thoại đứng, nằm mà có bảng ATR: dòng tên mã và giá đứng một mình, các dòng sau chảy như chữ quanh bảng, cao không hơn lúc chưa có bảng.
-   Bỏ con mắt và dòng của lớp đang ẩn (ẩn, hiện trong menu Chỉ báo); màn đứng bỏ thêm dòng Kênh (EMA 26 nằm giữa hai cột của bảng) */
+   Bỏ con mắt và dòng của lớp đang ẩn (ẩn, hiện trong bảng Thông số); màn đứng bỏ thêm dòng Kênh (EMA 26 nằm giữa hai cột của bảng) */
 @media (max-width:640px),(max-height:480px){
   .lg.cb{display:block}.lg.cb::before{content:none}
   .lg.cb .lr+.lr{display:inline;-webkit-box-decoration-break:clone;box-decoration-break:clone}
