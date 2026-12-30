@@ -249,13 +249,15 @@
   <details class="gm">
     <summary><h4>Phương pháp giao dịch</h4><svg class="i mt" viewBox="0 0 20 20" aria-hidden="true"><path d="M5.5 8L10 12.5 14.5 8"/></svg></summary>
     <div class="gb">
-    <p>Chỉ đánh BTC, khung <b>1D</b>, theo phân kỳ MACD:</p>
+    <p>Chỉ đánh BTC, khung <b>1D</b>, theo phân kỳ MACD. Đủ bước 1 tới bước 7 mới vào lệnh:</p>
     <ol>
       <li>Cột MACD phân kỳ với giá đóng cửa: hai đỉnh (hai đáy) cột cách nhau 20 tới 40 nến, ở giữa cột có qua mức 0.</li>
-      <li>Cột sau không quá nửa cột trước.</li>
-      <li>Đường MACD cũng phân kỳ.</li>
-      <li>Nến ngày đóng cửa (7 giờ sáng) mà cột vừa nhạt màu thì vào. Nến tuần này, là nến cuối ở khung 1W, đang đỏ thì chưa mua, đang xanh lá thì chưa bán: chờ hết màu đó, tối đa 10 nến.</li>
+      <li>Cột sau không quá ba phần tư cột trước.</li>
+      <li>Có ít nhất hai trong ba dấu hiệu: cột sau không quá nửa cột trước; đường MACD cũng phân kỳ; Force Index 2 ngày cũng phân kỳ. Force Index đo sức đẩy của giá: mức giá đổi so với hôm trước nhân với khối lượng, app tự tính.</li>
+      <li>Nến ngày đóng cửa (7 giờ sáng) mà cột vừa nhạt màu là tín hiệu vào.</li>
+      <li>Impulse không cấm: nến ngày đó và nến tuần này, là nến cuối ở khung 1W, đang đỏ thì chưa mua, đang xanh lá thì chưa bán. Bị cấm thì chờ hết màu đó, tối đa 10 nến.</li>
       <li>Lúc vào, xem cột MACD của nến tuần này (khung 1W): mua thì cột phải còn dưới mức 0, bán thì cột phải còn trên mức 0. Ngược phía thì bỏ lệnh đó.</li>
+      <li>Lúc vào, giá phải ở trong hoặc gần vùng giữa đường EMA 13 (cam) và đường EMA 26 (tím): cách vùng đó không quá 1 ATR, bằng khoảng cách giữa hai đường kênh nằm kề nhau. Còn xa thì chờ, cũng trong 10 nến đó.</li>
       <li>SL đặt ở chấm SL ngay lúc vào, cách giá vào 2 lần ATR 26, không nới. Giá chạm TP2 thì dời SL về giá vào.</li>
       <li>Chốt lời ba phần: 20% ở TP1, 50% ở TP2, 30% ở TP3, là đường 1, 2, 3 ATR của kênh (mua thì phía trên, bán thì phía dưới). Ba giá này lấy lúc vào lệnh rồi để yên, xem ở bảng ATR góc trên bên phải.</li>
     </ol>
@@ -284,7 +286,7 @@
     </ul>
     <h5>EMA 13, Impulse</h5>
     <ul>
-      <li><b>Đường EMA 13</b>: đường cam, giá trung bình của 13 nến gần nhất, nến càng mới tính càng nặng.</li>
+      <li><b>Đường EMA 13</b>: đường cam, giá trung bình của 13 nến gần nhất, nến càng mới tính càng nặng. Vùng giữa đường này và đường tím EMA 26 dùng ở bước 7 mục 2.</li>
       <li><b>Impulse</b>: màu cho biết chiều nào đang bị cấm. Xanh lá (EMA 13 và cột MACD cùng lên) thì đừng bán, đỏ (cùng xuống) thì đừng mua, xanh dương thì không cấm. Dải màu ở đáy ô giá là của khung lớn hơn: xem 1D thì là nến tuần đã đóng gần nhất.</li>
       <li><b>Tô màu nến theo Impulse</b>: bỏ chọn thì nến về đen trắng, màu Impulse chuyển xuống một dải ở đáy ô giá.</li>
     </ul>
@@ -298,7 +300,7 @@
     <p><b>Khôi phục mặc định</b> đưa mọi số của mã đang xem về như ban đầu. BTC và vàng có thông số riêng, chỉnh bên này thì bên kia không đổi.</p>
     </div>
   </details>
-  <p class="src">Giá lúc <span id="helpAsOf">…</span> giờ Việt Nam: BTC lấy từ Binance Futures; vàng là giá giao ngay XAUUSD, nến mới lấy từ OKX, nến cũ từ Dukascopy, mỗi tuần nghỉ thứ Bảy, Chủ nhật. Biểu đồ vẽ bằng Lightweight Charts™ của <a href="https://www.tradingview.com/" target="_blank" rel="noopener">TradingView</a>. Phiên bản 2.5.</p>
+  <p class="src">Giá lúc <span id="helpAsOf">…</span> giờ Việt Nam: BTC lấy từ Binance Futures; vàng là giá giao ngay XAUUSD, nến mới lấy từ OKX, nến cũ từ Dukascopy, mỗi tuần nghỉ thứ Bảy, Chủ nhật. Biểu đồ vẽ bằng Lightweight Charts™ của <a href="https://www.tradingview.com/" target="_blank" rel="noopener">TradingView</a>. Phiên bản 2.6.</p>
 </div>
 
 <script src="lib/lightweight-charts-5.2.1.js"></script>
