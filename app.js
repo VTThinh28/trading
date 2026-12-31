@@ -19,10 +19,11 @@ const TFS = {
 // 1000LUNCUSDT.P: thầy dặn "chỉ trong tháng 12 về sau thôi" nên hiện từ 1/12/2026; nến cũ từ 9/9/2022 vẫn nằm trong tệp gốc để chỉ báo, nến tuần tính đúng.
 // nguon: nơi có giá; tam: câu báo khi đang dùng số tạm; ld: số chữ số lẻ của các mức ở chú thích; unit: đơn vị khối lượng, mã không có khối lượng thì không ghi;
 // kl: một đơn vị khối lượng trên sàn là bấy nhiêu đồng (1000LUNC); le: số chữ số lẻ của giá, không ghi là 2; luat: mã có lệnh phân kỳ MACD (đã đo trên giá cũ của chính mã đó); lai: xem hàm phanKy; ngan: tên ngắn trong Hướng dẫn;
-// san: [số chữ số lẻ của số lượng một lệnh trên sàn, giá trị lệnh nhỏ nhất (USDT)], đọc ở exchangeInfo của Binance Futures ngày 30/12/2026, sàn đổi thì sửa ở đây
+// san: [số chữ số lẻ của số lượng một lệnh trên sàn, giá trị lệnh nhỏ nhất (USDT)], đọc ở exchangeInfo của Binance Futures ngày 30/12/2026, soát lại 31/12, sàn đổi thì sửa ở đây;
+// mm: tỷ lệ ký quỹ duy trì, để tính giá thanh lý; lấy bậc cao hơn cỡ lệnh thường đánh cho chắc (bảng bậc của Binance Futures 31/12/2026: LUNC tới 50.000 USDT là 2,5%, BTC tới 12 triệu USDT là 1%)
 const SYMS = {
-  btc: { name: 'BTCUSDT.P', ngan: 'BTC', tu: 1567900800, ghep: true, luat: true, nguon: 'Binance', ld: 0, unit: 'BTC', san: [3, 50], tam: 'Chưa vào được Binance Futures, nến mới nhất tạm tính theo giá giao ngay của Binance.' },
-  lunc: { name: '1000LUNCUSDT.P', ngan: 'LUNC', tu: 1796083200, luat: true, lai: true, nguon: 'Binance', ld: 5, le: 5, unit: 'LUNC', kl: 1000, san: [0, 5], tam: 'Chưa vào được Binance Futures, nến mới nhất tạm tính theo giá giao ngay của Binance.' },
+  btc: { name: 'BTCUSDT.P', ngan: 'BTC', tu: 1567900800, ghep: true, luat: true, nguon: 'Binance', ld: 0, unit: 'BTC', san: [3, 50], mm: .01, tam: 'Chưa vào được Binance Futures, nến mới nhất tạm tính theo giá giao ngay của Binance.' },
+  lunc: { name: '1000LUNCUSDT.P', ngan: 'LUNC', tu: 1796083200, luat: true, lai: true, nguon: 'Binance', ld: 5, le: 5, unit: 'LUNC', kl: 1000, san: [0, 5], mm: .025, tam: 'Chưa vào được Binance Futures, nến mới nhất tạm tính theo giá giao ngay của Binance.' },
   xaup: { name: 'XAUUSDT.P', tu: 0, nguon: 'Binance', ld: 1, unit: 'XAU', tam: 'Chưa vào được Binance Futures, nến mới nhất tạm tính theo giá vàng giao ngay của OKX.' },
   xau: { name: 'XAUUSD', tu: 0, nguon: 'OKX', ld: 1, tam: 'Chưa vào được OKX, nến mới nhất tạm tính theo chỉ số giá vàng của Binance.' }
 };
@@ -42,10 +43,10 @@ const KINDS = ['line', 'arrow', 'hline', 'rect'];   // các loại hình vẽ: �
 // (kênh EMA 26 ± 1, 2, 3 ATR 13 và chấm đỏ = đóng cửa nến trước + 2 ATR 26 đo lại từ chỉ báo Entry_SL_TP trên TradingView, 4/12/2026)
 // show (người dùng chốt ngày 27 và 28/12/2026): hiện sẵn RSI, MACD, kênh ATR, chấm SL, EMA 13, Impulse; khối lượng và đường MACD (ml) ẩn sẵn.
 // tp (từ 2.2, thầy nhờ 29/12/2026): bảng nhỏ góc trên bên phải ghi giá ở ±1, ±2, ±3 ATR để đặt TP.
-// von (từ 3.4, thầy nhờ 30/12/2026): bảng nhập vốn ngay dưới bảng ATR; S.von là số vốn thầy gõ, tính bằng USDT, dùng chung cho mọi mã, 0 là chưa gõ
+// von (từ 3.4, thầy nhờ 30/12/2026): bảng nhập vốn ngay dưới bảng ATR; S.von là số vốn thầy gõ, S.nap (từ 3.5) là số tiền nạp vào sàn, đều tính bằng USDT, dùng chung cho mọi mã, 0 là chưa gõ
 // Từ 2.3 (thầy bảo bỏ thứ không xài, 29/12/2026) không còn SMA, MACD nhanh, MACD chậm, Entry theo Elder, công cụ Lệnh; RSI và khối lượng thầy bảo giữ
 // fi, ad (Force Index, A/D, từ 3.2, thầy nhờ 30/12/2026): mỗi thứ một ô riêng, hiện sẵn ở mã nào thì xem hienSan; p.fi là độ dài EMA của Force Index
-const DEF = { sym: 'btc', tf: '1d', type: 'candle', show: { m: true, ml: false, fi: false, ad: false, rsi: true, vol: false, atr: true, dots: true, e13: true, imp: true, pk: true, tp: true, von: true }, p: { m: [12, 26, 9], fi: 2, rsi: 14, ob: 70, os: 30, atr: [26, 13], sl: [2, 26] }, o: { band: true, zone: false, mid: true, ma: 'none', maLen: 14, w: 1, year: true, side: 'short', lg: '', nen: true, mau: 'ink' }, log: false, magnet: false, luoi: 25, an: [], von: 0 };
+const DEF = { sym: 'btc', tf: '1d', type: 'candle', show: { m: true, ml: false, fi: false, ad: false, rsi: true, vol: false, atr: true, dots: true, e13: true, imp: true, pk: true, tp: true, von: true }, p: { m: [12, 26, 9], fi: 2, rsi: 14, ob: 70, os: 30, atr: [26, 13], sl: [2, 26] }, o: { band: true, zone: false, mid: true, ma: 'none', maLen: 14, w: 1, year: true, side: 'short', lg: '', nen: true, mau: 'ink' }, log: false, magnet: false, luoi: 25, an: [], von: 0, nap: 0 };
 // bút vẽ (thầy chốt 28/12/2026): cầm bút lên lúc nào cũng là nét mảnh nhất, màu cam; muốn khác thì chọn cho riêng hình đó, lần sau lại về như vậy
 const BUT = { color: 'amber', w: 1 };
 const SIDES = ['short', 'long', 'both'];
@@ -56,7 +57,7 @@ const EL = { f: 13, s: 26, mp: [12, 26, 9] };   // Elder: Impulse = EMA 13 và c
 // sl: mấy lần ATR 26; tp: các mốc chốt lời, mỗi mốc là [đường kênh thứ mấy (ATR 13), mấy phần trăm của lệnh]; ve: chạm mốc ở đường kênh này rồi thì dời SL về giá vào
 const PK = { xa: [20, 40], ngang: .5, cot: .75, can: 2, nua: .5, fi: 2, cho: 10, gan: 1, kenh: .15, sl: 2, tp: [[1, 20], [2, 50], [3, 30]], ve: 2, atr: 13, atrSl: 26 };
 const KEY = 'btcusdt-binance-chart:v1';    // bản lưu tới bản 18 (một bộ dùng chung cho các mã); hình vẽ vẫn lưu dưới khóa này
-const KEY2 = 'btcusdt-binance-chart:v2';   // từ bản 19: { v: 2, def, sym, magnet, luoi, an, von, per: { btc: {phần riêng}, lunc: …, xau: …, xaup: … } }
+const KEY2 = 'btcusdt-binance-chart:v2';   // từ bản 19: { v: 2, def, sym, magnet, luoi, an, von, nap, per: { btc: {phần riêng}, lunc: …, xau: …, xaup: … } }
 const DEFV = 2;   // đời của bộ mặc định DEF.show. Bản lưu có def nhỏ hơn thì các chỉ báo đang bật được đưa về mặc định mới một lần, thông số giữ nguyên
 const clone = o => JSON.parse(JSON.stringify(o));
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -66,7 +67,7 @@ function store(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return 
 function fetchStore(k) { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } }
 
 // Riêng từng mã (chốt ngày 6/12/2026: các mã chạy độc lập, chỉnh mã này thì mã kia không đổi theo): khung thời gian,
-// kiểu nến hay đường, các ô và lớp đang bật, mọi thông số, cách hiện, màu đường giá, thang log. Dùng chung: mã đang xem, nam châm, đường lưới, các mã đang tắt, vốn.
+// kiểu nến hay đường, các ô và lớp đang bật, mọi thông số, cách hiện, màu đường giá, thang log. Dùng chung: mã đang xem, nam châm, đường lưới, các mã đang tắt, vốn, số tiền nạp.
 const OWN = ['tf', 'type', 'show', 'p', 'o', 'log'];
 const isObj = o => !!o && typeof o === 'object';
 // các chỉ báo hiện sẵn của một mã. Force Index, A/D là dấu hiệu ở bước 3 của luật phân kỳ nên hiện sẵn ở mã có luật; hai mã vàng chưa có luật thì để tắt
@@ -112,7 +113,7 @@ function docAn(a) {
 }
 const laVon = x => typeof x === 'number' && x >= 0 && x <= 1e9;
 // phần dùng chung cho mọi mã
-const chungCua = o => ({ magnet: isObj(o) && typeof o.magnet === 'boolean' ? o.magnet : DEF.magnet, luoi: isObj(o) && isInt(o.luoi, 0, 100) ? o.luoi : DEF.luoi, an: docAn(isObj(o) ? o.an : null), von: isObj(o) && laVon(o.von) ? o.von : DEF.von });
+const chungCua = o => ({ magnet: isObj(o) && typeof o.magnet === 'boolean' ? o.magnet : DEF.magnet, luoi: isObj(o) && isInt(o.luoi, 0, 100) ? o.luoi : DEF.luoi, an: docAn(isObj(o) ? o.an : null), von: isObj(o) && laVon(o.von) ? o.von : DEF.von, nap: isObj(o) && laVon(o.nap) ? o.nap : DEF.nap });
 const PER = {};    // phần riêng của từng mã; phần của mã đang xem cũng chính là S.tf, S.type, S.show, S.p, S.o, S.log
 const SEEN = {};   // phần riêng của từng mã như lần cuối trang này đọc hoặc ghi được vào bộ nhớ trình duyệt (chuỗi JSON)
 function loadState() {
@@ -149,7 +150,7 @@ function ghiS() {
     const cur = JSON.stringify(o.per[k]);
     if (cur !== SEEN[k]) { PER[k] = ownOf(o.per[k], k); SEEN[k] = cur; }
   }
-  if (store(KEY2, { v: 2, def: DEFV, sym: S.sym, magnet: S.magnet, luoi: S.luoi, an: S.an, von: S.von, per: PER })) for (const k in SYMS) SEEN[k] = JSON.stringify(PER[k]);
+  if (store(KEY2, { v: 2, def: DEFV, sym: S.sym, magnet: S.magnet, luoi: S.luoi, an: S.an, von: S.von, nap: S.nap, per: PER })) for (const k in SYMS) SEEN[k] = JSON.stringify(PER[k]);
 }
 
 const SY = () => SYMS[S.sym];
@@ -1039,88 +1040,204 @@ function syncPk() {   // Hướng dẫn: kết quả của luật trên khung ng
 }
 
 /* ---------- bảng nhập vốn ngay dưới bảng ATR (từ 3.4, thầy nhờ 30/12/2026): gõ vốn bằng USDT, app tính rủi ro theo Dr. Elder rồi ghi Entry, SL, ba TP, số lượng.
-   Bảng luôn hiện; không có lệnh vào được thì ghi đúng câu thầy đặt: "Hiện tại không có lệnh giao dịch" ---------- */
+   Từ 3.5 (thầy nhờ 31/12/2026): không có lệnh thì chỉ còn đúng một dòng "Hiện tại không có lệnh giao dịch", có lệnh mới bày đủ; lệnh vào được tới 48 giờ kể từ lúc nến tín hiệu đóng và
+   Entry là giá đang chạy; ô Nạp Binance để biết đòn bẩy; nút Mở lệnh để xác nhận đã vào rồi, từ đó bảng theo dõi lệnh ấy. App chỉ ghi lại, không đặt lệnh trên sàn ---------- */
 // RUI: chạm SL thì cả lệnh không lỗ quá 2% vốn, tính cả phí (quy tắc 2%); THANG: lỗ trong tháng cộng rủi ro của các lệnh đang giữ mà tới 6% vốn thì nghỉ tới hết
 // tháng (quy tắc 6%); cả hai ở Come Into My Trading Room tr. 228–235. PHI: phí một lần khớp trên Binance Futures, 0,05% là mức cao (lệnh thị trường), tính cho cả lúc vào lẫn lúc ra
-const RUI = .02, THANG = .06, PHI = .0005;
-const VON = { el: mk('div', 'von'), o: mk('input'), cu: '', mo: false, hen: 0 };   // cu: nội dung đang hiện; mo: đang mở xem số của lệnh cũ còn giữ; hen: vừa gõ, chờ lưu
-{
-  const l = mk('label', '', 'Vốn'), { o, el } = VON;
-  Object.assign(o, { type: 'text', inputMode: 'decimal', enterKeyHint: 'done', autocomplete: 'off', spellcheck: false, maxLength: 16, placeholder: 'nhập vốn' });
-  o.setAttribute('aria-label', 'Vốn giao dịch, tính bằng USDT');
-  l.append(o, 'USDT');
-  const d = mk('div', 'vd'); d.append(l);
-  el.setAttribute('role', 'group'); el.setAttribute('aria-label', 'Bảng nhập vốn');
-  el.append(d);
+// HAN: lệnh còn vào được trong mấy ngày kể từ lúc nến tín hiệu đóng (đo 31/12/2026 trên nến ngày của altcoin: trễ tới 48 giờ, vào ở giá lúc đó, SL và TP giữ nguyên thì không kém; 72 giờ thì kém)
+// BAY, XA: đòn bẩy nhiều nhất BAY lần, và giá thanh lý lúc ký quỹ Cô lập phải cách giá vào ít nhất XA lần quãng từ giá vào tới SL. Hai số này app tự đặt cho an toàn, sách chỉ dặn tránh đòn bẩy cao
+const RUI = .02, THANG = .06, PHI = .0005, HAN = 2, BAY = 10, XA = 1.5;
+/* Các lệnh đã bấm Mở lệnh, cất riêng một khóa: { 'lunc.b1798502400': { S, tp: [[đường kênh thứ mấy, phần trăm, giá], …], g giá vào, n số lượng (0 là không ghi), l lúc bấm, x lúc đóng (0 là đang giữ) } }.
+   Tên lệnh gồm mã, b (mua) hay s (bán), giờ mở của nến tín hiệu, nên hai máy gọi giống nhau. SL, TP chép lại lúc bấm rồi để yên. l, x tính bằng giây */
+const KLENH = 'trading-app:lenh:v1', tenLenh = (sym, e, D) => `${sym}.${e.ch > 0 ? 'b' : 's'}${D.t[e.i]}`;
+const chLenh = ma => ma.split('.')[1][0] === 'b' ? 1 : -1, ngayLenh = ma => Number(ma.split('.')[1].slice(1));   // mua hay bán; giờ mở của nến tín hiệu
+function docMotLenh(ma, r) {   // một lệnh đọc từ bản lưu hay từ máy kia: sai số liệu thì null
+  const m = /^(\w+)\.[bs]\d{9,10}$/.exec(ma), so = x => typeof x === 'number' && x > 0 && x < 1e12, giay = x => Number.isSafeInteger(x) && x >= 0;
+  if (!m || !has(SYMS, m[1]) || !SYMS[m[1]].luat || !isObj(r) || !so(r.S) || !so(r.g) || !(r.n === 0 || so(r.n)) || !giay(r.l) || !giay(r.x) || !Array.isArray(r.tp) || !r.tp.length) return null;
+  const ch = chLenh(ma), dung = r.tp.every((t, i) => Array.isArray(t) && t.length === 3 && t.every(so) && ch * (t[2] - (i ? r.tp[i - 1][2] : r.g)) > 0);
+  return dung && ch * (r.g - r.S) > 0 ? { S: r.S, tp: r.tp.map(t => t.slice()), g: r.g, n: r.n, l: r.l, x: r.x } : null;
 }
-// "1000", "1.000", "1,000", "1.234,5", "1,234.5" → số. Có cả chấm lẫn phẩy thì dấu sau cùng là dấu lẻ; chỉ có một dấu mà đúng ba chữ số theo sau thì là dấu ngăn hàng nghìn
-function docVon(s) {
+function docLenh() { const o = fetchStore(KLENH), r = {}; if (isObj(o)) for (const k in o) { const v = docMotLenh(k, o[k]); if (v) r[k] = v; } return r; }
+let LENH = docLenh();
+function ghiLenh(ma, r) {   // r null là bỏ hẳn. Đọc lại trước khi ghi, vì cửa sổ khác của app trên máy này có khi vừa ghi
+  LENH = docLenh();
+  if (r) LENH[ma] = r; else delete LENH[ma];
+  store(KLENH, LENH); DongBo.doi(); veVon();
+}
+// Theo lệnh r đã mở, trên nến ngày D, tới nến j, cùng cách tính với phanKy: nến chạm cả SL lẫn TP thì tính là SL, chạm TP2 thì từ nến sau SL về giá vào thật. Lúc bấm Mở lệnh giá chưa chạm
+// SL, chưa chạm TP nào, nên nến của chính ngày đó mà có chạm thì là chạm sau khi đã vào. Trả về cùng dạng với một lệnh của phanKy
+function theoLenh(r, ch, D, j) {
+  let i = j, z = 0, s = r.S;
+  while (i > 0 && D.t[i] > r.l) i--;
+  const o = { ch, i, E: r.g, S: r.S, tp: r.tp.map(([k, p, g]) => ({ k, p, g, j: -1 })), x: -1, X: NaN, out: '' };
+  for (let q = i; q <= j && o.x < 0; q++) {
+    if (ch > 0 ? D.l[q] <= s : D.h[q] >= s) { o.x = q; o.out = s === r.S ? 'SL' : 'hòa vốn'; o.X = q === i ? s : ch > 0 ? Math.min(D.o[q], s) : Math.max(D.o[q], s); break; }
+    for (; z < o.tp.length && (ch > 0 ? D.h[q] >= o.tp[z].g : D.l[q] <= o.tp[z].g); z++) { o.tp[z].j = q; if (o.tp[z].k >= PK.ve) s = r.g; }
+    if (z === o.tp.length) { o.x = q; o.out = 'TP'; o.X = o.tp[z - 1].g; }
+  }
+  return o;
+}
+const motLenh = (ch, E, g) => ch * (g - E) - PHI * (E + g);   // lời (âm là lỗ) của một đơn vị vào ở E, ra ở g, đã trừ phí hai lần khớp
+const laiLenh = (o, Q, P) => o.tp.reduce((x, m, i) => x + Q[i] * motLenh(o.ch, o.E, m.j >= 0 ? m.g : P), 0);   // cả lệnh: phần đã chạm TP tính ở TP đó, phần còn lại tính ở giá P; Q: số lượng chia cho từng TP
+const chiaTP = (tp, n) => { let cong = 0, da = 0; return tp.map(m => { const den = Math.round(n * (cong += m.p) / 100), q = den - da; da = den; return q; }); };   // làm tròn cộng dồn, nên các phần cộng lại đúng bằng cả lệnh
+
+// "1000", "1.000", "1,000", "1.234,5", "1,234.5" → số. Có cả chấm lẫn phẩy thì dấu sau cùng là dấu lẻ; một dấu lặp lại thì là dấu ngăn hàng nghìn. Chỉ có một dấu mà đúng ba chữ số theo sau ("3.958")
+// thì hiểu cách nào cũng được: lấy dấu ngăn hàng nghìn, trừ khi biết trước số đó cỡ bao nhiêu (gan: giá đang chạy, số lượng app tính) mà đọc thành số lẻ lại gần hơn
+function docSo(s, gan) {
   s = s.replace(/[^\d.,]/g, '');
-  const i = Math.max(s.lastIndexOf('.'), s.lastIndexOf(',')), c = s[i], hai = s.includes('.') && s.includes(','), le = s.slice(i + 1);
-  const nghin = !hai && i >= 0 && (s.split(c).length > 2 || (le.length === 3 && /^[1-9]\d{0,2}$/.test(s.slice(0, i))));
-  const x = i < 0 || nghin ? Number(s.replace(/[.,]/g, '')) : Number(s.slice(0, i).replace(/[.,]/g, '') + '.' + le);
-  return laVon(x) ? Math.round(x * 100) / 100 : 0;
+  const i = Math.max(s.lastIndexOf('.'), s.lastIndexOf(',')), le = s.slice(i + 1), tron = Number(s.replace(/[.,]/g, '')), co = i < 0 ? tron : Number(s.slice(0, i).replace(/[.,]/g, '') + '.' + le);
+  if (s.includes('.') && s.includes(',')) return co;
+  if (i >= 0 && s.split(s[i]).length > 2) return tron;
+  return le.length === 3 && /^[1-9]\d{0,2}$/.test(s.slice(0, Math.max(0, i))) && !(gan > 0 && Math.abs(Math.log(co / gan)) < Math.abs(Math.log(tron / gan))) ? tron : co;
 }
-const vonO = () => { const { o } = VON; o.value = !S.von ? '' : document.activeElement === o ? String(S.von).replace('.', ',') : fmtK(S.von); };   // đang gõ thì số trơn, gõ xong thì có dấu chấm hàng nghìn
+const docVon = s => { const x = docSo(s); return laVon(x) ? Math.round(x * 100) / 100 : 0; };
+// o, n: ô gõ vốn, ô gõ số tiền nạp vào sàn; g, k: ô giá vào, ô số lượng lúc xác nhận. Bốn ô làm một lần, nằm yên đó dù bảng vẽ lại, để đang gõ không mất chữ
+// cu: nội dung đang hiện; mo: { tên lệnh: thầy đã bấm mở hay cất các con số }; hen: vừa gõ, chờ lưu; hoi: đang hỏi lại { ma, viec: 'mo' hay 'dong', e, P, kl, loi };
+// vua: việc vừa làm, còn hoàn tác được { ma, r bản cũ, chu, den }; luc: lúc bấm nút gần nhất
+const VON = { el: mk('div', 'von'), o: mk('input'), n: mk('input'), g: mk('input'), k: mk('input'), cu: '', mo: {}, hen: 0, hoi: null, vua: null, vuaT: 0, luc: -1e4 };
+for (const [i, ten, goi] of [[VON.o, 'Vốn giao dịch, tính bằng USDT', 'nhập vốn'], [VON.n, 'Số tiền nạp vào Binance, tính bằng USDT', 'số tiền'], [VON.g, 'Giá vào', ''], [VON.k, 'Số lượng', 'để trống']]) {
+  Object.assign(i, { type: 'text', inputMode: 'decimal', enterKeyHint: 'done', autocomplete: 'off', spellcheck: false, maxLength: 16, placeholder: goi });
+  i.setAttribute('aria-label', ten);
+}
+VON.el.setAttribute('role', 'group'); VON.el.setAttribute('aria-label', 'Bảng nhập vốn');
+const vonO = () => { for (const [k, o] of [['von', VON.o], ['nap', VON.n]]) o.value = !S[k] ? '' : document.activeElement === o ? String(S[k]).replace('.', ',') : fmtK(S[k]); };   // đang gõ thì số trơn, gõ xong thì có dấu chấm hàng nghìn
 function luuVon() { if (VON.hen) { clearTimeout(VON.hen); VON.hen = 0; save(); } }
-// Cỡ của lệnh e: số lượng làm tròn xuống theo bước của sàn, chia cho các TP theo phần trăm từng mốc (làm tròn cộng dồn nên các phần cộng lại đúng bằng cả lệnh). Tính trên
-// đúng các giá ghi ở bảng, để thầy bấm máy tính lại cũng ra như vậy. du: đủ lệnh nhỏ nhất của sàn; can: vốn ít nhất để đủ
-function coLenh(e, { ld, san: [le, toi] }) {
-  const tr = x => Number(x.toFixed(ld)), b = 10 ** -le, E = tr(e.E), lo = s => Math.abs(E - s) + PHI * (E + s), it = Math.max(1, Math.ceil(toi / E / b - 1e-9)), l1 = lo(tr(e.S));
-  const n = Math.floor(S.von * RUI / l1 / b + 1e-9);
-  let cong = 0, da = 0;
-  const tp = e.tp.map(m => { const den = Math.round(n * (cong += m.p) / 100), q = (den - da) * b, g = tr(m.g); da = den; return { ...m, g, q, loi: q * (Math.abs(g - E) - PHI * (E + g)) }; });
-  return { E, tr, lo, n: n * b, tp, du: n >= it, can: Math.ceil(it * b * l1 / RUI) };
+/* Cỡ của lệnh e nếu vào ở giá P: số lượng làm tròn xuống theo bước của sàn. Giá đang chạy mà gần SL hơn giá tín hiệu thì vẫn không lấy nhiều hơn số lượng ở giá tín hiệu, kẻo SL sát quá thì
+   lệnh phình to. Tính trên đúng các giá ghi ở bảng, để thầy bấm máy tính lại cũng ra như vậy. Có ghi số tiền nạp thì lệnh còn phải vừa số tiền đó ở đòn bẩy cao nhất được phép.
+   tp: ba mốc chốt lời như ghi ở bảng; n: số lượng; q: chia cho từng TP; du: đủ lệnh nhỏ nhất của sàn; bay: đòn bẩy thấp nhất đủ tiền vào lệnh, max: cao nhất được phép; ky: tiền sàn giữ, kể cả phí; nhac: câu nhắc */
+function coLenh(e, { ld, mm, san: [le, toi] }, P) {
+  const tr = x => Number(x.toFixed(ld)), b = 10 ** -le, E = tr(P), s = tr(e.S), it = Math.max(1, Math.ceil(toi / E / b - 1e-9)), lo = -Math.min(motLenh(e.ch, E, s), motLenh(e.ch, tr(e.E), s));
+  let max = 1; while (max < BAY && e.ch * (E - E * (1 - e.ch / (max + 1)) / (1 - e.ch * mm)) >= XA * Math.abs(E - s)) max++;   // giá thanh lý ở đòn bẩy L, ký quỹ Cô lập: E × (1 ∓ 1/L) / (1 ∓ mm)
+  const ky = L => E * (1 / L + 2 * PHI) * b, du2 = Math.floor(S.von * RUI / lo / b + 1e-9), vua = S.nap ? Math.floor(S.nap / ky(max) + 1e-9) : Infinity, n = Math.min(du2, vua), du = n >= it;
+  let bay = 1; while (bay < max && n * ky(bay) > (S.nap || Math.max(S.von, n * ky(max))) + 1e-9) bay++;
+  const len = x => fmt(Math.ceil(x), 0), nhac = !S.von || (du && n === du2) ? '' : du2 < it ? `Cần vốn từ ${len(it * b * lo / RUI)} USDT mới đủ lệnh nhỏ nhất`
+    : du ? `Nạp từ ${len(du2 * ky(max))} USDT mới đủ cỡ lệnh 2%` : `Cần nạp từ ${len(it * ky(max))} USDT mới đủ lệnh nhỏ nhất`;
+  return { E, S: s, tp: e.tp.map(m => ({ k: m.k, p: m.p, g: tr(m.g), j: -1 })), n: n * b, q: chiaTP(e.tp, n).map(x => x * b), du, bay, max, ky: n * ky(bay), nhac };
 }
-// Lệnh của mã sym lúc này (đang phát lại thì là lúc đang phát tới), luôn xét trên nến ngày dù đang xem khung nào. vao: lệnh vào được, là lệnh vừa đủ luật ở nến đóng gần nhất mà giá
-// chưa chạm TP1 hay SL; giu: lệnh cũ chưa xong; dong: nến đóng gần nhất; cu: nến đang có đã cũ (chưa lấy được giá) nên chưa biết. null: mã chưa có luật, hay chưa có nến
+// Mã sym lúc này (đang phát lại thì là lúc đang phát tới), luôn xét trên nến ngày dù đang xem khung nào. vao: lệnh vào được, nến tín hiệu đóng chưa quá 48 giờ, giá chưa chạm TP1 hay SL,
+// thầy cũng chưa bấm Mở lệnh; j: nến đang chạy, dong: nến đóng gần nhất; cu: nến đang có đã cũ (chưa lấy được giá) nên chưa biết. null: mã chưa có luật, hay chưa có nến
 const PKC = {};   // lệnh phân kỳ của mã khác, hay của khung 1D lúc đang xem 1W, 1M: có nến mới thì tính lại
 function lenhMa(sym) {
   if (!SYMS[sym].luat || !RAW[sym]) return null;
-  const D = getD(sym, '1d'), xem = sym === S.sym;
+  const D = getD(sym, '1d'), xem = sym === S.sym, phat = xem && R.on;
   if (!(xem && V.D === D && V.raw.pk) && (PKC[sym] || {}).D !== D) PKC[sym] = { D, pk: phanKy(D, sym) };
   const { ds } = xem && V.D === D && V.raw.pk || PKC[sym].pk;
   let j = D.N - 1;
-  if (xem && R.on) { const den = barEnd(V.times[shown() - 1], S.tf); while (j && D.t[j] >= den) j--; }
-  const dong = D.forming && j === D.N - 1 ? j - 1 : j, r = { D, j, dong, vao: null, giu: null, cu: !(xem && R.on) && Date.now() / 1000 >= D.t[dong] + 2 * DAY };
-  for (const e of ds) if (e.i >= 0 && e.i <= dong && !(e.x >= 0 && e.x <= j)) r[e.i === dong && !pkCham(e, j).length ? 'vao' : 'giu'] = e;
+  if (phat) { const den = barEnd(V.times[shown() - 1], S.tf); while (j && D.t[j] >= den) j--; }
+  const dong = D.forming && j === D.N - 1 ? j - 1 : j, r = { D, j, dong, vao: null, cu: !phat && Date.now() / 1000 >= D.t[dong] + 2 * DAY };
+  for (const e of ds) if (e.i >= 0 && e.i <= dong && e.i > dong - HAN && !(e.x >= 0 && e.x <= j) && !pkCham(e, j).length && (phat || !has(LENH, tenLenh(sym, e, D)))) r.vao = e;
   return r;
 }
+function veCham() {   // chấm nhỏ ở góc tên mã trên thanh trên: mã đó đang có lệnh vào được, xanh là B, đỏ là S
+  for (const b of $$('.head [data-sym]')) {
+    const x = S.show.von && !R.on ? lenhMa(b.dataset.sym) : null, co = x && x.vao && !x.cu ? pkBS(x.vao) : '';
+    if ((b.dataset.lenh || '') === co) continue;
+    b.dataset.lenh = co;
+    b.title = (b.dataset.goc ||= b.title) + (co ? `. Đang có lệnh ${co} vào được.` : '');
+  }
+}
+// Vẽ lại tại chỗ: phần tử nào cùng loại thẻ thì giữ, chỉ thay chữ. Giá chạy ba giây một lần: nút hay ô gõ mà bị thay đúng lúc đang bấm, đang gõ là mất cú bấm, mất chữ
+function va(cha, ds) {   // ds: từng con là [thẻ, lớp, chữ hay danh sách con, { thuộc tính }], một chữ trơn, hay một phần tử làm sẵn (bốn ô gõ)
+  ds = ds.filter(x => x != null && x !== '' && x !== false);
+  ds.forEach((d, i) => {
+    let e = cha.childNodes[i];
+    if (d instanceof Node) { if (e !== d) cha.insertBefore(d, e || null); return; }
+    if (typeof d === 'string') { if (!e || e.nodeType !== 3) cha.insertBefore(document.createTextNode(d), e || null); else if (e.data !== d) e.data = d; return; }
+    const [the, lop = '', con, tt = {}] = d;
+    if (!e || e.localName !== the) { const m = mk(the); cha.insertBefore(m, e || null); e = m; }
+    if (e.className !== lop) e.className = lop;
+    for (const a of [...e.attributes]) if (a.name !== 'class' && !has(tt, a.name)) e.removeAttribute(a.name);
+    for (const k in tt) if (e.getAttribute(k) !== tt[k]) e.setAttribute(k, tt[k]);
+    va(e, Array.isArray(con) ? con : [con]);
+  });
+  while (cha.childNodes.length > ds.length) cha.lastChild.remove();
+}
+const tien = x => { const a = Math.abs(x); return fmt(x, a >= 100 ? 0 : a >= 10 ? 1 : 2); };
+const nutVon = (chu, v, ma, lop = '') => ['button', 'nv' + lop, chu, { type: 'button', 'data-v': v, 'data-ma': ma }];
+// Lưới số của một lệnh: tên, Entry, SL, các TP, mỗi thứ một cột gồm giá, số lượng, tiền đã trừ phí. Không có số lượng thì chỉ còn giá. Q: số lượng từng TP; mốc chạm rồi (m.j) thì mờ
+function luoiVon(ch, ngay, E, sl, n, tp, Q) {
+  const sy = SY(), con = tp.reduce((x, m, i) => m.j >= 0 ? x : x + Q[i], 0), usd = (q, g) => { const x = q * motLenh(ch, E, g); return (x > 0 ? '+' : '') + tien(x); }, o = (k, t) => !n ? [] : k ? [fmt(k, sy.san[0]), t] : ['–', '–'];
+  const cot = [[pkBS({ ch }), 'Giá', ...n ? [(sy.kl || '') + sy.unit, 'USDT'] : []], ['Entry', fmtL(E), ...o(n, tien(n * E))], ['SL', fmtL(sl), ...o(con, usd(con, sl))], ...tp.map((m, i) => [`TP${m.k} ${m.p}%`, fmtL(m.g), ...o(Q[i], usd(Q[i], m.g))])];
+  return ['div', 'vl' + (n ? '' : ' it'), cot.map((c, i) => ['div', 'vh' + (i > 2 && tp[i - 3].j >= 0 ? ' roi' : ''), c.map((x, k) => ['span', !i ? k ? '' : ch > 0 ? 'c-chu' : 'c-chd' : i > 1 && k === 3 && x !== '–' ? x[0] === '+' ? 'pos' : 'neg' : '',
+    !i && !k ? [x, ['i', 'rong', ' ' + ngay]] : !i && k === 2 ? [['i', 'hep', 'KL'], ['i', 'rong', x]] : x, { role: k ? 'cell' : 'rowheader' }]), { role: 'row' }]), { role: 'table', 'aria-label': `Lệnh ${pkBS({ ch })} ${ngay}` }];
+}
 function veVon() {
-  if (!V || !S.show.von) return;
-  const sy = SY(), q = lenhMa(S.sym), { vao, giu } = q || {}, cu = !!q && q.cu, gon = R.on && narrow();   // gon: phát lại trên điện thoại thì ô giá còn thấp, bấm mới mở các con số ra
-  const e = cu ? null : (vao && !gon) || VON.mo ? vao || giu : null, nm = t => { const p = dt(t); return `${p.d}/${p.m}`; };
-  const ten = e => `${pkBS(e)} ${nm(q.D.t[e.i])}`, tien = x => { const a = Math.abs(x); return fmt(x, a >= 100 ? 0 : a >= 10 ? 1 : 2); }, co = x => S.von ? x : '–';
-  const khac = R.on ? [] : dsMa().filter(k => k !== S.sym).map(k => [k, lenhMa(k)]).filter(([, x]) => x && x.vao && !x.cu).map(([k, x]) => [k, `${tenGon(k)} đang có lệnh ${pkBS(x.vao)}`]);
-  // câu báo; các cột của lệnh: tên, giá, số lượng, tiền
-  const cau = cu ? 'Đang chờ giá mới…' : vao ? `Có lệnh ${pkBS(vao)}, vào được tới 7:00 ${nm(q.D.t[q.dong] + 2 * DAY)}` : 'Hiện tại không có lệnh giao dịch';
-  let cot = null, it = '';
+  if (!V) return;
+  veCham();
+  if (!S.show.von) return;
+  const { hoi: h0 } = VON, hoi = VON.hoi = R.on || !h0 || (h0.viec === 'mo' ? has(LENH, h0.ma) : !LENH[h0.ma] || LENH[h0.ma].x) ? null : h0;   // máy kia, cửa sổ kia vừa mở hay đóng đúng lệnh đang hỏi: thôi hỏi
+  const sy = SY(), q = lenhMa(S.sym), { D, j } = q || {}, P = q ? D.c[j] : NaN, gon = R.on && narrow(), ks = [];   // gon: phát lại trên điện thoại thì ô giá còn thấp, bấm mới mở các con số ra
+  const nm = t => { const p = dt(t); return `${p.d}/${p.m}`; }, so = x => ['em', '', S.von ? tien(x) : '–'], muc = (lop, ...con) => ['span', 'vr' + lop, con];
+  // ks: mỗi lệnh một khối { k tên, tren: các hàng trên câu báo, cau: câu báo, lop, nut: các nút, nhac: câu nhắc dưới câu báo, duoi: lưới số, tin: giờ mở của nến tín hiệu }
+  if (VON.vua && !R.on && VON.vua.ma.startsWith(S.sym + '.') && Date.now() < VON.vua.den) ks.push({ k: 'vua', cau: [VON.vua.chu], nut: [nutVon('Hoàn tác', 'lai', VON.vua.ma)] });
+  const dangMo = hoi && hoi.viec === 'mo' ? hoi : null, e = dangMo ? dangMo.e : q && !q.cu ? q.vao : null;
   if (e) {
-    const c = coLenh(e, sy), sl = c.tr(pkSL(e, q.j)), cham = m => m.j >= 0 && m.j <= q.j, con = c.n - c.tp.filter(cham).reduce((x, m) => x + m.q, 0), so = (n, t) => !c.du ? [] : n ? [fmt(n, sy.san[0]), t] : ['–', '–'];
-    if (S.von && !c.du) it = `Cần vốn từ ${fmt(c.can, 0)} USDT mới đủ lệnh nhỏ nhất`;
-    cot = [[[[pkBS(e), ' ' + nm(q.D.t[e.i])], 'Giá', ...c.du ? [['KL', (sy.kl || '') + sy.unit], 'USDT'] : []]], [['Entry', fmtL(c.E), ...so(c.n, tien(c.n * c.E))]], [['SL', fmtL(sl), ...so(con, tien(-con * c.lo(sl)))]],
-      ...c.tp.map(m => [[`TP${m.k} ${m.p}%`, fmtL(m.g), ...so(m.q, '+' + tien(m.loi))], cham(m)])];   // mỗi cột: [các ô từ trên xuống, giá chạm mốc này rồi thì mờ]; chưa đủ vốn cho một lệnh thì chỉ có tên và giá
+    const ma = dangMo ? dangMo.ma : tenLenh(S.sym, e, D), tin = ngayLenh(ma), c = coLenh(e, sy, dangMo ? dangMo.P : P);   // đang hỏi thì các con số đứng yên ở giá lúc bấm
+    ks.push({ k: ma, tin, lop: e.ch > 0 ? ' c-chu' : ' c-chd', cau: [`Có lệnh ${pkBS(e)}, vào được tới 7:00 ${nm(tin + (1 + HAN) * DAY)}`], nut: R.on ? [] : [nutVon('Mở lệnh', 'mo', ma, ' fill')],
+      tren: [['div', 'vd', [['label', '', [['span', 'vn0', 'Vốn'], VON.o, ['span', 'dv', 'USDT']]], muc('', 'Rủi ro 2% ', so(S.von * RUI)), muc(' x', 'Cả tháng 6% ', so(S.von * THANG))]],
+        ['div', 'vd', [['label', '', [['span', 'vn0', 'Nạp Binance'], VON.n, ['span', 'dv x', 'USDT']]], muc('', 'Đòn bẩy ', ['em', '', c.bay + 'x'], ...S.nap && c.du ? [' Cô lập', ['span', 'x', `, ký quỹ ${fmt(Math.ceil(c.ky), 0)}`]] : c.max > c.bay ? [`, tối đa ${c.max}x`] : [])]]],
+      nhac: c.nhac, duoi: [luoiVon(e.ch, nm(tin), c.E, c.S, c.du ? c.n : 0, c.tp, c.q)] });
   }
-  const mo = cu ? '' : vao ? gon ? 'Entry, SL, TP' : '' : giu ? `Lệnh ${ten(giu)} đang giữ` : '';   // chỗ bấm mở, đóng các con số
-  if (VON.el.parentNode) VON.el.parentNode.classList.toggle('tr', !!e && !!pkDong && pkDong.i === e.i);   // tr: dòng Lệnh trùng lệnh trong bảng, điện thoại khỏi ghi SL, TP hai lần
-  const moi = JSON.stringify([S.sym, S.von, cau, cot, it, khac, mo, VON.mo]);
-  if (moi === VON.cu) return;   // không đổi gì thì để yên, kẻo đúng lúc đang bấm mà nút bị thay thì mất cú bấm đó
+  if (q && q.cu) ks.push({ k: 'cho', cau: ['Đang chờ giá mới…'], nut: [] });
+  if (q && !R.on) for (const ma of Object.keys(LENH).filter(k => k.startsWith(S.sym + '.') && !LENH[k].x).sort((a, b) => LENH[b].l - LENH[a].l)) {
+    const r = LENH[ma], ch = chLenh(ma), o = theoLenh(r, ch, D, j), ngay = nm(r.l + VN), ten = `${pkBS(o)} ${ngay}`, le = sy.san[0], Q = r.n ? chiaTP(o.tp, Math.round(r.n * 10 ** le)).map(x => x * 10 ** -le) : o.tp.map(m => m.p / 100 / o.E);
+    const l = laiLenh(o, Q, o.x < 0 ? P : o.X), lai = ['em', l < 0 ? 'neg' : 'pos', (l < 0 ? 'lỗ ' : 'lời ') + (r.n ? tien(Math.abs(l)) + ' USDT' : fmt(Math.abs(l) * 100, 1) + '%')];
+    if (o.x >= 0) ks.push({ k: ma, cau: [`Lệnh ${ten} ${o.out === 'SL' ? 'chạm SL' : o.out === 'TP' ? 'chạm TP' + o.tp.at(-1).k : 'về giá vào'} ${nm(D.t[o.x])}, `, lai], nut: [nutVon('Cất', 'cat', ma)] });
+    else ks.push({ k: ma, tin: ngayLenh(ma), giu: true, cau: [`Đang giữ ${pkBS(o)} từ ${ngay}, `, lai], nut: [nutVon('Đóng lệnh', 'dong', ma)],
+      duoi: [luoiVon(ch, ngay, o.E, pkSL(o, j), r.n, o.tp, Q), pkSL(o, j) === o.E && ['p', 'vn', `Đã chạm TP${PK.ve}: dời SL về giá vào`]] });
+  }
+  if (!ks.length) ks.push({ k: 'khong', cau: ['Hiện tại không có lệnh giao dịch'], nut: [] });
+  // khối nào đang bày số: mặc định khối đầu; có từ hai lệnh, đang giữ lệnh, hay đang phát lại trên điện thoại thì bấm vào câu báo để mở, cất
+  const so1 = ks.filter(x => x.duoi);
+  for (const x of ks) {
+    const hd = hoi && hoi.ma === x.k, mo = !!x.duoi && (VON.mo[x.k] ?? (!gon && x === so1[0])), chu = 'vc' + (x.lop || '');
+    const dau = x.duoi && !hd && (gon || x.giu || so1.length > 1) ? ['button', chu + ' vm', x.cau, { type: 'button', 'data-v': 'gon', 'data-ma': x.k, 'aria-expanded': String(mo) }] : ['span', chu, x.cau];
+    const giua = !hd ? [['div', 'vt', [dau, ...x.nut, mo && x.nhac && ['p', 'vn', x.nhac]]]] : hoi.viec === 'dong' ? [['div', 'vt', [['span', chu, `Đóng lệnh ${pkBS({ ch: chLenh(x.k) })} ${nm(LENH[x.k].l + VN)}?`], ['span', 'vp', [nutVon('Đã đóng', 'roi', x.k, ' fill'), nutVon('Chưa vào', 'chua', x.k), nutVon('Thôi', 'thoi', x.k)]]]]]
+      : [['div', 'vt vf', [['label', '', [`Đã ${hoi.e.ch > 0 ? 'mua' : 'bán khống'} giá`, VON.g]], ['label', '', ['KL', VON.k]], ['span', 'vp', [nutVon('Đúng', 'dung', x.k, ' fill'), nutVon('Thôi', 'thoi', x.k)]]]], hoi.loi && ['p', 'vn loi', hoi.loi]];
+    x.mo = mo; x.con = [...mo && x.tren || [], ...giua, ...mo ? x.duoi : []].filter(Boolean);
+  }
+  if (VON.el.parentNode) VON.el.parentNode.classList.toggle('tr', !!pkDong && pkDong.i >= 0 && ks.some(x => x.mo && x.tin === D.t[pkDong.i]));   // tr: dòng Lệnh trùng lệnh đang bày số, điện thoại khỏi ghi SL, TP hai lần
+  const moi = JSON.stringify([S.sym, ks.map(x => [x.k, x.con])]);
+  if (moi === VON.cu) return;
   VON.cu = moi;
-  const { el } = VON, vd = el.firstChild, nut = (chu, viec) => { const b = mk('button', 'lk', chu); b.type = 'button'; b.addEventListener('click', viec); return b; }, rui = (chu, x, lop) => { const s = mk('span', 'vr' + (lop || '')); s.append(chu + ' ', mk('em', '', co(tien(x)))); return s; };
-  for (const x of [...vd.children].slice(1)) x.remove();
-  vd.append(rui('Rủi ro 2%', S.von * RUI), rui('Cả tháng 6%', S.von * THANG, ' x'));
-  for (const x of [...el.children].slice(1)) x.remove();
-  el.append(mk('p', 'vc' + (vao && !cu ? vao.ch > 0 ? ' c-chu' : ' c-chd' : ''), cau));
-  for (const [k, chu] of khac) el.append(nut(chu, () => setSym(k)));
-  if (mo) { const b = nut(mo, () => { VON.mo = !VON.mo; veVon(); }); b.setAttribute('aria-expanded', String(VON.mo)); b.insertAdjacentHTML('beforeend', ICON[VON.mo ? 'up' : 'down']); el.append(b); }
-  if (cot) {
-    const l = mk('div', 'vl' + (cot[0][0].length < 4 ? ' it' : '')); l.setAttribute('role', 'table'); l.setAttribute('aria-label', 'Lệnh ' + ten(e));
-    cot.forEach(([o, roi], i) => { const h = mk('div', 'vh' + (roi ? ' roi' : '')); h.setAttribute('role', 'row'); h.append(...o.map((x, k) => { const c = mk('span', !i && !k ? e.ch > 0 ? 'c-chu' : 'c-chd' : i > 1 && k === 3 && x !== '–' ? i === 2 ? 'neg' : 'pos' : ''); c.append(...!i && !k ? [x[0], mk('i', 'rong', x[1])] : !i && k === 2 ? [mk('i', 'hep', x[0]), mk('i', 'rong', x[1])] : [x]); c.setAttribute('role', k ? 'cell' : 'rowheader'); return c; })); l.append(h); });
-    el.append(l);
-  }
-  if (it) el.append(mk('p', 'vn', it));
+  // mỗi lệnh một khối, nhận ra theo tên: khối nào hết thì bỏ trước, nên các khối còn lại không phải dời chỗ, ô đang gõ không mất con trỏ
+  const { el } = VON, cu = new Map([...el.children].map(x => [x.dataset.k, x]));
+  for (const [k, x] of cu) if (!ks.some(y => y.k === k)) x.remove();
+  ks.forEach((x, i) => { let g = cu.get(x.k); if (!g) { g = mk('div', 'vg'); g.dataset.k = x.k; } if (el.children[i] !== g) el.insertBefore(g, el.children[i] || null); va(g, x.con); });
   lgSoat();   // bảng vừa cao lên hay thấp xuống: nến nằm sau nó phải tránh ra
 }
+// Các nút trong bảng. Mở lệnh, Đóng lệnh thì hỏi lại trước; đóng, bỏ, cất rồi vẫn hoàn tác được
+const hoiVon = h => { VON.hoi = { ...h, loi: '' }; veVon(); const t = VON.el.querySelector('[data-v=thoi]'); if (t) t.focus({ preventScroll: true }); };
+function doiLenh(ma, r, chu) {
+  if (!LENH[ma]) { VIEC.thoi(); return; }
+  VON.vua = { ma, r: LENH[ma], chu: `${chu} ${pkBS({ ch: chLenh(ma) })} ${(p => `${p.d}/${p.m}`)(dt(LENH[ma].l + VN))}`, den: Date.now() + 15e3 };
+  clearTimeout(VON.vuaT); VON.vuaT = setTimeout(veVon, 15100);
+  VON.hoi = null; ghiLenh(ma, r);
+}
+const VIEC = {
+  gon(ma, b) { VON.mo[ma] = b.getAttribute('aria-expanded') !== 'true'; veVon(); },
+  mo(ma) {
+    const q = lenhMa(S.sym), e = q && !q.cu && !R.on && q.vao;
+    if (!e || tenLenh(S.sym, e, q.D) !== ma) { veVon(); return; }   // vừa hết hạn đúng lúc bấm
+    const P = q.D.c[q.j], c = coLenh(e, SY(), P);
+    VON.g.value = fmtL(c.E); VON.k.value = c.du ? fmt(c.n, SY().san[0]) : '';
+    hoiVon({ ma, viec: 'mo', e, P, kl: c.du ? c.n : 0 });
+  },
+  dung(ma) {
+    if (!VON.hoi) return;
+    const { e, P, kl } = VON.hoi, c = coLenh(e, SY(), P), chu = VON.k.value.trim(), g = docSo(VON.g.value, P), n = chu ? Number(docSo(chu, kl).toFixed(SY().san[0])) : 0;
+    const r = docMotLenh(ma, { S: c.S, tp: c.tp.map(m => [m.k, m.p, m.g]), g, n, l: Math.floor(Date.now() / 1000), x: 0 });   // SL, TP ghi đúng số ở bảng, vì thầy đặt trên sàn theo số đó
+    if (!r || (chu && !n)) { VON.hoi.loi = chu && !n ? 'KL chưa đúng' : `Giá phải ở giữa SL và TP${e.tp[0].k}`; veVon(); (chu && !n ? VON.k : VON.g).focus(); return; }
+    VON.hoi = VON.vua = null; delete VON.mo[ma]; ghiLenh(ma, r);
+    flash('Đã ghi lệnh. App chỉ theo dõi, không đặt lệnh trên Binance.', true, 5000);
+  },
+  dong(ma) { hoiVon({ ma, viec: 'dong' }); },
+  roi(ma) { doiLenh(ma, { ...LENH[ma], x: Math.floor(Date.now() / 1000) }, 'Đã đóng lệnh'); },
+  chua(ma) { doiLenh(ma, null, 'Đã bỏ lệnh'); },
+  cat(ma) { doiLenh(ma, { ...LENH[ma], x: Math.floor(Date.now() / 1000) }, 'Đã cất lệnh'); },
+  thoi() { VON.hoi = null; veVon(); },
+  lai(ma) { const v = VON.vua; VON.vua = null; if (v && v.ma === ma) ghiLenh(ma, v.r); else veVon(); }
+};
 let layers = [];
 const redraw = () => { for (const L of layers) if (L.req) L.req(); };
 
@@ -2044,7 +2161,7 @@ async function setSym(sym) {
   flushParams();                 // số vừa gõ trong bảng Chỉ báo còn chờ áp dụng là của mã cũ
   VIEW[S.sym] = snapView();
   R.on = false; R.picking = false; pickX = null; pickDown = null; showRbar();
-  draft = null; downAt = null; drag = null; sel = null; hist = [];
+  draft = null; downAt = null; drag = null; sel = null; hist = []; VON.hoi = null; VON.mo = {};
   save();                        // cất phần của mã cũ; đồng thời nhận bản mới nhất của mã sắp mở nếu một cửa sổ khác vừa sửa
   S.sym = sym;
   for (const k of OWN) S[k] = PER[sym][k];
@@ -2472,6 +2589,7 @@ function onKey(e) {
   const tag = e.target && e.target.tagName;
   if (e.key === 'Escape' && popA) { closePops(); return; }
   if (e.key === 'Escape' && AN) { datAn(false); return; }
+  if (e.key === 'Escape' && VON.hoi) { VIEC.thoi(); return; }
   if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
   if (e.altKey && !e.ctrlKey && !e.metaKey && e.code === 'KeyR') { e.preventDefault(); applyAuto(); return; }
   if (e.altKey && !e.ctrlKey && !e.metaKey && e.code === 'KeyG') { e.preventDefault(); if (!AN) openPop('pNgay', $('#bNgay')); return; }
@@ -2540,24 +2658,35 @@ function bind() {
   $('#cLuoi').addEventListener('change', save);
   for (const [id, d] of [['#luoiTru', -5], ['#luoiCong', 5]]) $(id).addEventListener('click', () => { S.luoi = clamp(S.luoi + d, 0, 100); veLuoi(); save(); });
   $$('[data-ma]').forEach(c => c.addEventListener('change', () => { S.an = docAn([...S.an.filter(k => k !== c.dataset.ma), ...c.checked ? [] : [c.dataset.ma]]); save(); theoMa(); }));
-  // ô nhập vốn: gõ tới đâu tính tới đó, ngừng tay hơn nửa giây hay gõ xong thì lưu; Enter là xong, Esc là trả lại số cũ
-  let vonCu = 0, vuaVao = false;   // vuaVao: vừa chạm vào ô, chưa gõ gì: bôi hết số cũ để gõ là thay luôn (trình duyệt đặt con trỏ sau lúc chạm nên phải bôi lại ở click)
-  VON.o.addEventListener('focus', () => { vonCu = S.von; vuaVao = true; vonO(); VON.o.select(); });
-  VON.o.addEventListener('click', () => { if (vuaVao) VON.o.select(); vuaVao = false; });
-  VON.o.addEventListener('input', () => { vuaVao = false; S.von = docVon(VON.o.value); veVon(); clearTimeout(VON.hen); VON.hen = setTimeout(luuVon, 600); });
-  VON.o.addEventListener('blur', () => { luuVon(); vonO(); });
-  VON.o.addEventListener('keydown', e => {
-    if (e.key === 'Escape' && S.von !== vonCu) { S.von = vonCu; veVon(); clearTimeout(VON.hen); VON.hen = setTimeout(luuVon); }
-    if (e.key === 'Enter' || e.key === 'Escape') { e.stopPropagation(); VON.o.blur(); }
-  });
+  // ô vốn, ô số tiền nạp: gõ tới đâu tính tới đó, ngừng tay hơn nửa giây hay gõ xong thì lưu; Enter là xong, Esc là trả lại số cũ
+  for (const [k, o] of [['von', VON.o], ['nap', VON.n]]) {
+    let cu = 0;
+    o.addEventListener('focus', () => { cu = S[k]; vonO(); });
+    o.addEventListener('input', () => { S[k] = docVon(o.value); veVon(); clearTimeout(VON.hen); VON.hen = setTimeout(luuVon, 600); });
+    o.addEventListener('blur', () => { luuVon(); vonO(); });
+    o.addEventListener('keydown', e => { if (e.key === 'Escape' && S[k] !== cu) { S[k] = cu; veVon(); clearTimeout(VON.hen); VON.hen = setTimeout(luuVon); } });
+  }
+  for (const o of [VON.o, VON.n, VON.g, VON.k]) {
+    let vua = false;   // vừa chạm vào ô, chưa gõ gì: bôi hết số cũ để gõ là thay luôn (trình duyệt đặt con trỏ sau lúc chạm nên phải bôi lại ở click)
+    o.addEventListener('focus', () => { vua = true; o.select(); });
+    o.addEventListener('click', () => { if (vua) o.select(); vua = false; });
+    o.addEventListener('input', () => { vua = false; });
+    o.addEventListener('keydown', e => {
+      if (e.key === 'Enter' || e.key === 'Escape') { e.stopPropagation(); o.blur(); }
+      if (e.key === 'Escape' && (o === VON.g || o === VON.k)) VIEC.thoi();
+    });
+  }
+  // bấm đúp thì chỉ tính một lần: nút vừa bấm đã đổi thành nút khác, cú thứ hai không được trúng nút mới
+  VON.el.addEventListener('click', e => { const b = e.target.closest('button[data-v]'), t = performance.now(); if (!b || t - VON.luc < 500) return; VON.luc = t; VIEC[b.dataset.v](b.dataset.ma, b); });
   vonO();
   HEP.addEventListener('change', veVon);
   // cửa sổ khác của app trên máy này vừa đổi phần dùng chung: theo luôn, kẻo lần lưu sau ở đây ghi đè lại số cũ
-  window.addEventListener('storage', e => { const o = e.key === KEY2 && fetchStore(KEY2); if (isObj(o)) { Object.assign(S, chungCua(o), has(o, 'von') && !VON.hen ? null : { von: S.von }); veLuoi(); syncRail(); vonO(); theoMa(); } });
+  window.addEventListener('storage', e => { const o = e.key === KEY2 && fetchStore(KEY2); if (isObj(o)) { Object.assign(S, chungCua(o), has(o, 'von') && !VON.hen ? null : { von: S.von }, has(o, 'nap') && !VON.hen ? null : { nap: S.nap }); veLuoi(); syncRail(); vonO(); theoMa(); } });
+  window.addEventListener('storage', e => { if (e.key === KLENH) { LENH = docLenh(); veVon(); } });   // cửa sổ kia vừa mở, vừa đóng một lệnh
   $('#pReset').addEventListener('click', () => { S.p = clone(DEF.p); S.o = clone(DEF.o); S.show = hienSan(S.sym); save(); fillParams(); syncTop(); if (V) rebuildView(); });
   $$('#pSet input, #pSet select').forEach(i => i.addEventListener(i.type === 'number' ? 'input' : 'change', onParam));
   document.addEventListener('pointerdown', e => {
-    if (document.activeElement === VON.o && !VON.el.contains(e.target)) VON.o.blur();   // gõ vốn xong chạm vào biểu đồ là xong, bàn phím cụp xuống
+    const a = document.activeElement; if (a && a.tagName === 'INPUT' && VON.el.contains(a) && !VON.el.contains(e.target)) a.blur();   // gõ xong chạm vào biểu đồ là xong, bàn phím cụp xuống
     const open = $$('.pop').find(p => !p.hidden);
     if (open && !open.contains(e.target) && !(popA && popA.contains(e.target))) closePops();
   });
@@ -2626,16 +2755,17 @@ function bind() {
 }
 
 /* ---------- đồng bộ điện thoại, laptop (đường truyền ở dong-bo.js) ---------- */
-// Đồng bộ: hình vẽ, bật tắt chỉ báo, thông số, nến hay đường, màu đường giá, thang log, nam châm, đường lưới, vốn, mã nào đang tắt. Mỗi máy một kiểu: mã và khung đang xem, mức phóng to, chú thích thu gọn, ẩn toàn bộ.
+// Đồng bộ: hình vẽ, bật tắt chỉ báo, thông số, nến hay đường, màu đường giá, thang log, nam châm, đường lưới, vốn, số tiền nạp, mã nào đang tắt, các lệnh đã mở. Mỗi máy một kiểu: mã và khung đang xem, mức phóng to, chú thích thu gọn, ẩn toàn bộ.
 const hinhGon = d => ({ type: d.type, pane: d.pane, a: { t: d.a.t, p: d.a.p }, b: { t: d.b.t, p: d.b.p }, color: d.color, w: d.w });
-function dbLay() {   // trạng thái app thành các khóa: mag, luoi, von, btc.hien, btc.type, btc.show.rsi, btc.p.atr, btc.o.side, btc.d.<tên hình>, xau.…
-  const o = { mag: S.magnet, luoi: S.luoi, von: S.von };
+function dbLay() {   // trạng thái app thành các khóa: mag, luoi, von, nap, btc.hien, btc.type, btc.show.rsi, btc.p.atr, btc.o.side, btc.d.<tên hình>, btc.l.<tên lệnh>, xau.…
+  const o = { mag: S.magnet, luoi: S.luoi, von: S.von, nap: S.nap };
   for (const s in SYMS) {
     const q = s === S.sym ? S : PER[s];
     o[s + '.hien'] = !S.an.includes(s); o[s + '.type'] = q.type; o[s + '.log'] = q.log;
     for (const n of ['show', 'p', 'o']) for (const k in DEF[n]) if (k !== 'lg') o[`${s}.${n}.${k}`] = q[n][k];
     for (const d of s === hinhCua ? drawings : docHinh(s).ds) o[`${s}.d.${d.id}`] = hinhGon(d);
   }
+  for (const k in LENH) o[k.replace('.', '.l.')] = LENH[k];
   return o;
 }
 const dbCho = new Set();   // các khóa máy kia vừa đổi, chờ đưa vào app
@@ -2645,15 +2775,16 @@ function dbAp() {
   clearTimeout(dbHen);
   if (!dbCho.size) return;
   if (draft || drag || ptrDown || paramT || VON.hen) { dbHen = setTimeout(dbAp, 300); return; }   // tay đang vẽ, đang kéo, đang gõ số: xong đã
-  const truoc = JSON.stringify(OWN.map(k => S[k])), per = {}, hinh = {}, hien = {};
+  const truoc = JSON.stringify(OWN.map(k => S[k])), per = {}, hinh = {}, hien = {}, lenh = {};
   for (const k of dbCho) {
     const v = DongBo.lay(k), [s, n, ...c] = k.split('.'), t = c.join('.');
     if (v === undefined) continue;
     if (k === 'mag') { if (typeof v === 'boolean') S.magnet = v; continue; }
     if (k === 'luoi') { if (isInt(v, 0, 100)) { S.luoi = v; veLuoi(); } continue; }
-    if (k === 'von') { if (laVon(v)) { S.von = v; vonO(); veVon(); } continue; }
+    if (k === 'von' || k === 'nap') { if (laVon(v)) { S[k] = v; vonO(); veVon(); } continue; }
     if (n === 'hien') { if (typeof v === 'boolean') hien[s] = v; continue; }
     if (n === 'd') { (hinh[s] ||= {})[t] = v; continue; }
+    if (n === 'l') { lenh[`${s}.${t}`] = v; continue; }
     if (!per[s]) { per[s] = {}; for (const x of OWN) per[s][x] = clone((s === S.sym ? S : PER[s])[x]); }
     if (n === 'type' || n === 'log') per[s][n] = v; else if (has(DEF[n], t) && t !== 'lg') per[s][n][t] = v;
   }
@@ -2673,6 +2804,11 @@ function dbAp() {
     drawings = ds;
     hist = hist.map(h => JSON.stringify(vao(JSON.parse(h))));   // Hoàn tác chỉ lùi việc làm ở máy này, không đụng hình máy kia vừa vẽ
     if (sel && !byId(sel)) sel = null;
+  }
+  if (Object.keys(lenh).length) {   // lệnh máy kia vừa mở, vừa đóng, vừa bỏ
+    LENH = docLenh();
+    for (const k in lenh) { const r = lenh[k] && docMotLenh(k, lenh[k]); if (r) LENH[k] = r; else if (lenh[k] === null) delete LENH[k]; }
+    store(KLENH, LENH); veVon();
   }
   DongBo.soatApp(dbLay());
   if (docAn(S.an).length < S.an.length) { S.an = docAn(S.an); save(); }   // hai máy mỗi máy tắt một ít, gộp lại thành tắt hết: để lại BTC, báo cho máy kia luôn
