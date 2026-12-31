@@ -63,10 +63,11 @@ svg.i{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-widt
 .head{grid-area:head;display:flex;align-items:center;gap:2px;white-space:nowrap}
 .top{grid-area:top;align-self:stretch}
 #bHelp{grid-area:help}
-.st{flex:none;height:22px;padding:0 8px 0 3px;border:0;border-radius:11px;background:transparent;color:var(--mute);font:600 12px/1 var(--font);display:inline-flex;align-items:center;gap:5px;cursor:pointer}
+.st{position:relative;flex:none;height:22px;padding:0 8px 0 3px;border:0;border-radius:11px;background:transparent;color:var(--mute);font:600 12px/1 var(--font);display:inline-flex;align-items:center;gap:5px;cursor:pointer}
 .st:hover{background:var(--hover)}
 .st[aria-pressed=true]{background:var(--accbg);color:var(--ink)}
 .st:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
+.st[data-lenh=B]::after,.st[data-lenh=S]::after{content:'';position:absolute;top:0;right:1px;width:6px;height:6px;border-radius:50%;background:var(--up);box-shadow:0 0 0 1.5px var(--bg)}.st[data-lenh=S]::after{background:var(--down)}   /* chấm nhỏ: mã đó đang có lệnh vào được, màu như nhãn B, S (từ 3.5) */
 .coin{flex:none;width:16px;height:16px;border-radius:50%;background:#f7931a;color:#fff;display:grid;place-items:center;font:700 10px/1 var(--font)}
 .coin.au{background:#c99a00;font-size:8.5px;letter-spacing:-.02em}
 .coin.lu{background:#1f4fd8}
@@ -124,18 +125,29 @@ svg.i{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-widt
 .bt tr:first-child th:first-child{text-align:left}
 .bt td+td{padding-left:2px}
 .bt .roi td{opacity:.5}
-/* bảng nhập vốn (từ 3.4, thầy nhờ 30/12/2026): ngay dưới bảng ATR. Hàng đầu là ô gõ vốn và mức rủi ro, rồi câu báo, rồi Entry, SL, ba TP mỗi thứ một cột (giá, số lượng, tiền)
-   cho thấp, đỡ đẩy nến xuống. Chỉ ô gõ vốn và chỗ chữ xanh nhận cú chạm, còn lại chạm xuyên qua xuống biểu đồ như bảng ATR */
+/* bảng nhập vốn (từ 3.4, thầy nhờ 30/12/2026): ngay dưới bảng ATR. Không có lệnh thì chỉ là một dòng chữ (từ 3.5). Có lệnh thì mỗi lệnh một khối: hàng gõ vốn và mức rủi ro, hàng số tiền
+   nạp và đòn bẩy, câu báo với nút Mở lệnh, rồi Entry, SL, ba TP mỗi thứ một cột (giá, số lượng, tiền) cho thấp, đỡ đẩy nến xuống. Chỉ ô gõ, nút và chỗ chữ bấm được nhận cú chạm,
+   còn lại chạm xuyên qua xuống biểu đồ như bảng ATR */
 .von{float:right;clear:right;margin:2px 0 2px 6px;padding:2px 4px 3px;border-radius:3px;background:color-mix(in srgb,var(--bg) 92%,transparent);box-shadow:0 0 0 1px var(--line);font-size:11px;line-height:14px;white-space:nowrap}
-.vd{display:flex;align-items:center;column-gap:9px;height:18px}
-.vd label{position:relative;display:flex;align-items:center;gap:4px;font-weight:600;pointer-events:auto;cursor:text}
-.vd label::after{content:'';position:absolute;inset:-3px -5px -10px}   /* vùng chạm cao thêm về phía dưới; phía trên là chú thích, có các nút nhỏ */
-.vd input{position:relative;z-index:1;width:74px;height:17px;padding:0 4px;border:1px solid var(--acc);border-radius:3px;background:var(--bg);color:var(--ink);font:700 11.5px/1 var(--font);font-variant-numeric:tabular-nums;text-align:right}
-.vd input::placeholder{font-weight:400;color:var(--mute);opacity:1}
+.vg+.vg{margin-top:3px;padding-top:2px;border-top:1px solid var(--line)}
+.vd,.vt{display:flex;align-items:center;column-gap:9px}.vd{height:19px}
+.vt{flex-wrap:wrap;gap:2px 6px}.vt>:first-child{margin-right:auto}.vt>.nv{margin-left:auto}.vt>.vn{flex:none}
+.vd label,.vf label{position:relative;display:flex;align-items:center;gap:4px;font-weight:600;pointer-events:auto;cursor:text}
+.vd label::after,.vf label::after{content:'';position:absolute;inset:-3px -5px}.vd:has(+.vt) label::after{bottom:-6px}   /* vùng chạm rộng hơn ô một chút; phía trên là chú thích, có các nút nhỏ */
+.von input{position:relative;z-index:1;width:74px;height:17px;padding:0 4px;border:1px solid var(--acc);border-radius:3px;background:var(--bg);color:var(--ink);font:700 11.5px/1 var(--font);font-variant-numeric:tabular-nums;text-align:right}
+.von input::placeholder{font-weight:400;color:var(--mute);opacity:1}.vf{column-gap:9px;padding:2px 0}.vt.vf>:first-child{margin-right:0}.vp{display:flex;gap:7px;margin-left:auto}.vf input{width:62px;height:19px}
+@media (min-width:641px) and (min-height:481px){.vn0{min-width:67px}}   /* hai ô gõ thẳng hàng nhau */
 .vr{color:var(--mute)}.vr em{color:var(--ink);font-weight:700}
-.vc,.vn{margin:0}.vc{font-weight:600}
+.vc,.vn{margin:0}.vc{font-weight:600;white-space:normal}
 .vn{width:0;min-width:100%;white-space:normal;color:var(--mute)}   /* câu dài tự xuống dòng, không làm bảng rộng ra */
-.von .lk{display:flex;align-items:center;font-weight:600}.von .lk svg{width:13px;height:13px}
+.von .loi{color:var(--down)}
+.von .nv{position:relative;flex:none;height:19px;padding:0 7px;border:1px solid var(--line);border-radius:4px;background:var(--bg);color:var(--ink);font:600 11px/1 var(--font);white-space:nowrap;cursor:pointer;pointer-events:auto}
+.von .nv.fill{border-color:var(--accfill);background:var(--accfill);color:#fff}
+.von .nv::before,.vm::before{content:'';position:absolute;inset:-6px -3px}
+.von .nv:focus-visible,.vm:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+@media (hover:hover){.von .nv:hover{background:var(--hover)}.von .nv.fill:hover{background:#1e53e5}}
+.vm{position:relative;display:inline-flex;align-items:center;gap:0;padding:0;border:0;background:none;color:inherit;font:inherit;font-weight:600;white-space:pre;cursor:pointer;pointer-events:auto}   /* câu báo bấm được: mở, cất các con số */
+.vm::after{content:'';flex:none;width:5px;height:5px;margin:-3px 2px 0 6px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg)}.vm[aria-expanded=true]::after{margin-top:3px;transform:rotate(-135deg)}
 .vl{--g:8px;display:grid;grid-template-rows:repeat(4,auto);grid-auto-flow:column;column-gap:var(--g);margin-top:1px;text-align:right;font-weight:700}.vl.it{grid-template-rows:repeat(2,auto)}.vl i{font-style:normal}.vl .hep{display:none}
 .vh{display:contents}
 .vh>:first-child{font-size:10px;border-bottom:1px solid var(--line);margin-right:calc(-1*var(--g));padding-right:var(--g)}.vh:last-child>:first-child{margin-right:0;padding-right:0}
@@ -359,13 +371,15 @@ kbd{font:600 12px var(--font);border:1px solid var(--line);border-bottom-width:2
 @media (max-width:640px){.lg.cb .lr+.kenh{display:none}
   .lg .von{position:absolute;float:none;top:100%;right:0;margin:3px 0 0}   /* màn đứng: nằm dưới cả bảng ATR lẫn chú thích, vì hai thứ đó đã đầy bề ngang; cột tên dòng ghi gọn */
   .vl{--g:6px;font-size:10.5px}.vl .rong{display:none}.vl .hep{display:inline}}
-@media (max-width:372px){.vl{--g:4px;font-size:10px}.vh>:first-child{font-size:9px}}
-@media (max-width:352px){.vl{--g:4px;font-size:9.2px;letter-spacing:-.1px}.vh>:first-child{font-size:8px}}
+@media (max-width:372px){.vd{column-gap:6px}.vd input{width:60px}.vl{--g:4px;font-size:10px}.vh>:first-child{font-size:9px}}
+@media (max-width:352px){.vd{font-size:10.4px}.vl{--g:4px;font-size:9.2px;letter-spacing:-.1px}.vh>:first-child{font-size:8px}}
 @media (max-width:640px),(max-height:480px){.von .x,.lg.cv.tr .pk>span{display:none}}   /* tr: bảng nhập vốn đang bày đúng lệnh ở dòng Lệnh, nên dòng đó cất SL, TP đi, đỡ một hàng */
 /* điện thoại nằm ngang: ô giá thấp nên bảng nhập vốn nằm bên trái bảng ATR (tắt bảng ATR thì ngay góc phải), cột tên dòng ghi gọn; chú thích chảy quanh nó.
    Đang bày giá của một lệnh thì cất Mở, Cao, Thấp, nên chú thích không cao hơn bảng */
 @media (max-height:480px) and (min-width:641px){
   .von{clear:none;margin-top:0}
+  .vd{display:inline-flex;vertical-align:top}.vd+.vd{margin-left:9px}.vd:has(+.vd) .vr,.vd .dv{display:none}.vd input{width:70px}.vf{padding:0}.vf input{height:17px}   /* hai ô gõ chung một hàng; tiền rủi ro đã có ở cột SL */
+  .vg:has(.vl:not(.it)) .vt:has(>.vn)>.vc{display:none}.vt>.vn{width:auto;min-width:0;order:-1;margin-right:auto}   /* có câu nhắc thì câu nhắc thế chỗ câu báo, khỏi thêm một hàng */
   .vl{--g:6px;font-size:10.5px}.vl .rong{display:none}.vl .hep{display:inline}
   .lg.cv:has(.vl) .dau .x{display:none}
   .lg.cv{display:block}.lg.cv::before{content:none}
