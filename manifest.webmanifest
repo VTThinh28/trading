@@ -1,7 +1,7 @@
 {
   "name": "Trading BTC và vàng",
   "short_name": "Trading",
-  "description": "Biểu đồ BTCUSDT.P, 1000LUNCUSDT.P, XAUUSDT.P, XAUUSD, tự lấy giá mới mỗi lần mở.",
+  "description": "Biểu đồ BTCUSDT.P, XAUUSDT.P, XAUUSD, tự lấy giá mới mỗi lần mở.",
   "lang": "vi",
   "dir": "ltr",
   "id": "./",
