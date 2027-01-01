@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Dựng tệp nến gốc của ba hợp đồng trên Binance Futures, trong docs/data: btcusdt-1d.json (BTCUSDT.P), 1000luncusdt-1d.json (1000LUNCUSDT.P), xauusdt-1d.json (XAUUSDT.P).
+"""Dựng tệp nến gốc của hai hợp đồng trên Binance Futures, trong docs/data: btcusdt-1d.json (BTCUSDT.P), xauusdt-1d.json (XAUUSDT.P).
 
 Chạy: python3 -I tools/nen-binance.py [ngày cuối, ví dụ 2026-12-29; không ghi thì hôm qua]
 
-Nến lấy thẳng từ Binance Futures, từ nến đầu tiên của từng hợp đồng (BTCUSDT 8/9/2019, 1000LUNCUSDT 9/9/2022, XAUUSDT 11/12/2025). Trước 8/9/2019 chưa có hợp đồng BTC: ghép thêm nến giao ngay
+Nến lấy thẳng từ Binance Futures, từ nến đầu tiên của từng hợp đồng (BTCUSDT 8/9/2019, XAUUSDT 11/12/2025). Trước 8/9/2019 chưa có hợp đồng BTC: ghép thêm nến giao ngay
 từ 17/8/2017 chỉ để chỉ báo khởi động, app không hiện (`tu` trong SYMS ở app.js)."""
 import datetime as D, json, os, subprocess, sys
 
@@ -40,5 +40,4 @@ def ghi(ten, ma, r):
 
 mo = giay('2019-09-08')
 ghi('btcusdt-1d.json', 'BTCUSDT.P', lay(SPOT, 'BTCUSDT', giay('2017-08-17'), mo - DAY) + lay(FUT, 'BTCUSDT', mo, het))
-ghi('1000luncusdt-1d.json', '1000LUNCUSDT.P', lay(FUT, '1000LUNCUSDT', giay('2022-09-09'), het))   # app chỉ hiện từ 1/12/2026, phần trước để tính chỉ báo
 ghi('xauusdt-1d.json', 'XAUUSDT.P', lay(FUT, 'XAUUSDT', giay('2025-12-11'), het))
